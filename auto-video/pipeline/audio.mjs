@@ -171,7 +171,7 @@ function hum(dur) { const n = Math.ceil(dur * SR), o = new Float32Array(n); let 
 function bubbles(dur) { const o = new Float32Array(Math.ceil(dur * SR)); for (let t = 0; t < dur; t += 0.15 + rnd() * 0.4) { let ph = 0; const k = new Float32Array(Math.floor(0.06 * SR)); const f0 = 400 + rnd() * 700; for (let i = 0; i < k.length; i++) { ph += 2 * Math.PI * f0 * (1 + i / k.length) / SR; k[i] = Math.sin(ph) * Math.exp(-i / k.length * 4); } add(o, k, t, 0.25); } const lo = new Float32Array(o.length); let a = 0; for (let i = 0; i < lo.length; i++) { a += 0.005 * (noise() - a); lo[i] = a * 4; } for (let i = 0; i < o.length; i++) o[i] += lo[i]; return o; }
 function sting() { const o = new Float32Array(Math.floor(3 * SR)); for (const m of [50, 57, 62, 66]) add(o, tone(mtof(m), 3, { type: 'bell', decay: 1.1 }), 0, 0.15); return o; }
 
-// tl.mix (timeline editor): { voice, music, sfx: volumes 0..1.5 (0 = mute), mutedLines: [line ids], lineVol: {id: v}, mood, musicWav: file, musicFrom }
+// tl.mix (timeline editor): { voice, music, sfx: volumes 0..1.5 (0 = mute), mutedLines: [line ids], lineVol: {id: v}, mood, musicWav: file, musicFrom, sceneMusic: {i: wav or "none"}, sfxList: [{t, gen or file, vol}] }
 export function mixAll(tl, mood, outFile) {
   const dur = tl.duration, n = Math.ceil(dur * SR), mix = new Float32Array(n); const MX = tl.mix || {}; const vol = (k) => (MX[k] == null ? 1 : Math.max(0, Math.min(1.5, Number(MX[k]))));
   if (MX.mood) mood = MX.mood;
@@ -188,6 +188,10 @@ export function mixAll(tl, mood, outFile) {
   lowpass(duck, 0.0004);
   let music; if (MX.musicWav) { try { const w = readWav(MX.musicWav); const r = w.rate / SR; music = new Float32Array(n); const len = Math.floor(w.samples.length / r); for (let i = 0; i < n; i++) music[i] = w.samples[Math.floor((i % Math.max(1, len)) * r)] * 0.7; } catch { music = null; } } /* your own music file (loops) */
   music ||= makeMusic(mood, dur); const mv = vol('music');
+  // editor: another music for some scenes (library track, looped, soft fades) or no music in a scene
+  const loadLoop = (f) => { try { const w = readWav(f); const r = w.rate / SR; return { s: w.samples, r, len: Math.max(1, Math.floor(w.samples.length / r)) }; } catch { return null; } };
+  for (const sc of tl.scenes) { const sm_ = MX.sceneMusic?.[sc.index]; if (!sm_) continue; const a = Math.max(0, Math.floor(sc.start * SR)), b = Math.min(n, Math.floor(sc.end * SR)); const L = sm_ === 'none' ? null : loadLoop(sm_);
+    for (let i = a; i < b; i++) { const tt = (i - a) / SR, left = (b - i) / SR; const f = Math.min(1, tt / 1, left / 1); const own = L ? L.s[Math.floor(((i - a) % L.len) * L.r)] * 0.7 : 0; music[i] = music[i] * (1 - f) + own * f; } }
   for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv; }
   const fvol = vol('sfx'); const base = fvol !== 1 ? mix.slice() : null; /* everything added after this line is ambience / effects */
   // ambience per scene
@@ -204,6 +208,9 @@ export function mixAll(tl, mood, outFile) {
     if (tl.backgrounds?.[sc.background]?.seats?.some((m) => m.type === 'cell')) add(mix, clank(), sc.start + 0.3, 0.4);
   }
   for (const c of tl.cues) if (c.kind === 'thunder') add(mix, thunder(), c.t, 0.55);
+  // editor: sound effects dropped on the timeline (library files or built-in sounds)
+  const GEN = { door: () => door(), knock: () => knockSnd(), thud: () => thud(), whoosh: () => whoosh(), sting: () => sting(), slap: () => slapSnd(), boom: () => boom(), bark: () => bark(), meow: () => meow(), cheer: () => cheer(3), clank: () => clank(), gavel: () => gavel(), click: () => metalClick(), screech: () => screech(), brake: () => brake(), cardoor: () => carDoor(true), heartbeat: () => heartbeat(), step: () => step(), thunder: () => thunder(), bell: () => templeBell(2) };
+  for (const x of MX.sfxList || []) { let buf = null; if (x.gen && GEN[x.gen]) buf = GEN[x.gen](); else if (x.file) { try { const w = readWav(x.file); const r = w.rate / SR; buf = new Float32Array(Math.floor(w.samples.length / r)); for (let i = 0; i < buf.length; i++) buf[i] = w.samples[Math.floor(i * r)]; } catch {} } if (buf) add(mix, buf, x.t, 0.8 * (Number(x.vol) || 1)); }
   for (const sc of tl.scenes) { const place = tl.backgrounds?.[sc.background]?.place; const a = place ? stageAmbience(PLACE_AMB[place] || 'street', sc.time_of_day === 'night', sc.end - sc.start + 0.6) : ambience(sc.location, sc.time_of_day, sc.end - sc.start + 0.6); for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] *= 0.18 * Math.min(1, t / 0.6, (a.length / SR - t) / 0.6); } add(mix, a, sc.start - 0.3); }
   // effects
   if (!tl._part) add(mix, sting(), 0.2, 0.9); /* only at the very start of the movie */
@@ -263,7 +270,7 @@ export function mixAuto(tl, mood, outFile) {
     const sub = { ...tl, _part: i > 0, duration: t1 - t0,
       lines: tl.lines.filter((l) => inPart(l.start)).map((l) => sh(l, ['start', 'end'])),
       scenes: tl.scenes.filter((sc) => inPart(sc.start)).map((sc) => ({ ...sh(sc, ['start', 'end']), events: (sc.events || []).map((e) => sh(e, ['t0', 't1'])) })),
-      cues: (tl.cues || []).filter((c) => inPart(c.t)).map((c) => sh(c, ['t', 't1'])) };
+      cues: (tl.cues || []).filter((c) => inPart(c.t)).map((c) => sh(c, ['t', 't1'])), mix: { ...(tl.mix || {}), sfxList: (tl.mix?.sfxList || []).filter((x) => inPart(x.t)).map((x) => sh(x, ['t'])) } };
     const f = outFile.replace(/\.wav$/i, `.part${i}.wav`); mixAll(sub, mood, f); files.push(f);
   });
   // join the parts (same format: 16-bit mono) into one WAV

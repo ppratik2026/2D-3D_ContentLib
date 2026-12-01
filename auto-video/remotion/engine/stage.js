@@ -214,10 +214,16 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     return out;
   }
   const C_OK = (w) => !!actors[w.char];
+  // editor actions (palette): gestures / sit / stand / lie … placed on the Actions track, relative to the scene start
+  const MOVE_ACTS = new Set(['sit', 'stand', 'lie', 'sleep', 'faint', 'exit', 'enter', 'run_exit']);
+  const evCache = new Map();
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); if (!acts.length) return sc.events; const key = sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
+    const ev = [...sc.events, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
+    evCache.set(sc.index, { key, ev }); return ev; }
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {
     if (plan.has(sc)) return plan.get(sc);
-    const b = B(sc); const ms = marks(b); const ev = [...sc.events, ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, t0: sc.start + w.at, t1: sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
+    const b = B(sc); const ms = marks(b); const ev = [...evOf(sc), ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, t0: sc.start + w.at, t1: sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
     const vkeys = [...new Set(ev.map((e) => e.vehicle).concat(ev.map((e) => e.chaser)).filter(Boolean))].filter((k) => vehicles[k]);
     const chase = ev.some((e) => e.kind === 'car_chase' || e.kind === 'foot_chase');
     const involved = new Set(ev.filter((e) => e.kind === 'car_chase' || e.kind === 'foot_chase').flatMap((e) => [e.char, ...(e.chasers || [])]));
@@ -466,6 +472,14 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (m.emissive && m.emissive.getHex() && m.emissiveIntensity) f.color.add(m.emissive.clone().multiplyScalar(m.emissiveIntensity * 0.6));
       f.userData.outlineParameters = m.userData.outlineParameters || { thickness: 0.0032 }; flatMats.set(m, f); } return f; });
     o.material = Array.isArray(o.material) ? nm : nm[0]; }); }
+  // where the camera of a simple shot looks (for smooth moves)
+  function camOf(s, vis, st, t, sc) { let zoom = 1 + 0.04 * sm(sc.start, sc.end ?? sc.start + 20, t), cx = AR / 2, cy = 0.5;
+    if (s.char && vis.includes(s.char)) { const hp = headPos(actors[s.char]);
+      if (s.type === 'speaker') { zoom = 1.75; cx = hp.x; cy = hp.y - 0.12; }
+      else if (s.type === 'two') { const o = vis.filter((x) => x !== s.char).sort((p_, q) => Math.abs(st[p_].x - st[s.char].x) - Math.abs(st[q].x - st[s.char].x))[0]; const ho = o ? headPos(actors[o]) : hp; zoom = 1.35; cx = (hp.x + ho.x) / 2; cy = (hp.y + ho.y) / 2 - 0.15; }
+      else if (['ots', 'cu', 'react'].includes(s.type)) { const lid = s.listener && vis.includes(s.listener) && Math.abs(st[s.listener].x - st[s.char].x) <= 0.36 ? s.listener : null;
+        if (s.type === 'ots' && lid) { const ho = headPos(actors[lid]); zoom = 1.75; cx = hp.x * 0.62 + ho.x * 0.38; cy = Math.max(hp.y, ho.y) - 0.13; } else { zoom = 2.3; cx = hp.x; cy = hp.y - 0.07; } } }
+    return { zoom, cx, cy }; }
   function renderAt(t) {
     if (tl.flat) flattenScene();
     const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[sc.background] || null; if (bgMat.map !== tex) { bgMat.map = tex; bgMat.needsUpdate = true; }
@@ -527,11 +541,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         if (v < 0.22) { c.walk = 0; c.run = 0; } else if (c.run || v > 2.6) { c.run = 1; c.walk = 0; } else { c.walk = 1; c.run = 0; } }
       const pp = { visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob) };
       pp.look = lookId && !c.lie ? headPos(actors[lookId]).clone() : null;
-      if (speaking) { const f = Math.floor((t - line.start) * 30); pp.mouth = line.mouth[f] || 0; pp.talk = c.walk || c.run || c.cuffed || c.inV || c.lie ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); pp.emotion = line.emotion; }
+      if (speaking) { const f = Math.floor((t - line.start) * 30); pp.mouth = line.mouth[f] || 0; pp.vw = line.vw?.[f] || 0; pp.vr = line.vr?.[f] || 0; pp.talk = c.walk || c.run || c.cuffed || c.inV || c.lie ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); pp.emotion = line.emotion; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) pp.emotion = lastLine.emotion;
-      const g = sc.events.find((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1); if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
+      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop(); if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
       if (c.worry) pp.emotion = 'worried';
+      for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const a0 = sc.start + fe.at, a1 = a0 + Math.max(0.3, fe.dur || 2); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp;
     }
@@ -640,6 +655,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       const hp = headPos(actors[who]); const push = 1 + 0.05 * sm(shot.t0, shot.t1, t);
       if (shot.type === 'ots' && lid) { const ho = headPos(actors[lid]); zoom = 1.75 * push; cx = hp.x * 0.62 + ho.x * 0.38; cy = Math.max(hp.y, ho.y) - 0.13; }
       else { zoom = 2.3 * push; cx = hp.x; cy = hp.y - 0.07; } }
+    if (tl.flat && !S.chasing && !tl._forceWide && shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { // smooth camera move from the previous shot (zoom / pan) instead of a hard cut
+      let prev = null; const tp = shot.t0 - 0.02; for (const x of tl.shots) if (tp >= x.t0 && tp < x.t1) prev = x; for (const x of tl.edits?.cams || []) if (tp >= x.t0 && tp < x.t1) prev = x;
+      const pc = prev && sceneAt(tp) === sc ? camOf(prev, vis, st, t, sc) : null;
+      if (pc && (shot.move === 'smooth' || Math.abs(pc.zoom - zoom) > 0.3)) { const k = sm(shot.t0, shot.t0 + 0.9, t); zoom = lerp(pc.zoom, zoom, k); cx = lerp(pc.cx, cx, k); cy = lerp(pc.cy, cy, k); } }
     if (S.shake) { cx += Math.sin(t * 23) * 0.003; cy += Math.sin(t * 31) * 0.003; }
     const hw = AR / 2 / zoom, hh = 0.5 / zoom; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy));
     cam.left = cx - hw; cam.right = cx + hw; cam.top = cy + hh; cam.bottom = cy - hh; cam.updateProjectionMatrix();
@@ -730,5 +749,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   function toStage(nx, ny, t) { const sc = sceneAt(t); const b = B(sc); const wx = cam.left + nx * (cam.right - cam.left), wy = cam.top - ny * (cam.top - cam.bottom); const fy = 1 - wy;
     return { x: Math.min(1.05, Math.max(-0.05, wx / AR)), row: Math.min(1, Math.max(0, (fy - b.groundNear) / Math.min(-0.001, b.groundFar - b.groundNear))), feetY: fy }; }
   function invalidate() { plan.clear(); bCache.clear(); for (const k of Object.keys(odo)) delete odo[k]; }
-  return { renderAt: _render, pick, toStage, invalidate, editorInfo, characters: () => Object.keys(actors) };
+  // Video Doctor: who is where at time t, which shot, who speaks
+  function inspect(t) { const sc = sceneAt(t); const S = stateAt(sc, t); const b = B(sc); let shot = { type: 'wide' }; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) shot = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) shot = x;
+    const line = lineAt(t); return { scene: sc.index, t, shot: { type: shot.type, char: shot.char, t0: shot.t0, t1: shot.t1 }, speaker: line?.char || null, gapNear: (0.42 * b.heightNear) / AR,
+      chars: Object.entries(S.C).filter(([, c]) => c.visible && !c.inV).map(([id, c]) => ({ id, x: c.x, row: c.row, feetY: c.feetY ?? rowY(b, c.row), sit: c.sit > 0.5, lie: c.lie > 0.5, face: c.face, back: !!c.back, leaving: !!c.leaving, touch: !!(c.link || c.linkLead || c._touch || c.grab) })) }; }
+  return { renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

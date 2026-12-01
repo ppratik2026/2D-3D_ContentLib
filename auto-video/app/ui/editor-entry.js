@@ -12,5 +12,6 @@ window.AVEditor = {
   toStage: (nx, ny, t) => E?.eng.toStage?.(nx, ny, t) || null,
   info: (t) => E?.eng.editorInfo?.(t) || null,
   invalidate: () => E?.eng.invalidate?.(),
+  inspect: (t) => E?.eng.inspect?.(t) || null,
   ready: () => !!E,
 };

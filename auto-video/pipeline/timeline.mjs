@@ -36,7 +36,7 @@ export function buildTimeline(story, opts) {
     let lineInScene = 0;
     for (const b of sc.beats) {
       if (b.type === 'line') {
-        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t };
+        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}) };
         lines.push(l); l._beat = b;
         // camera: first line of a scene = two-shot, then mostly the speaker, a wide every 5th line
         const type = b.char === 'narrator' ? 'wide' : lineInScene === 0 ? 'two' : lineInScene % 5 === 4 ? 'wide' : 'speaker';
@@ -150,7 +150,7 @@ export function finalize(tl) {
     sc.events = []; const busy = {}; let lineN = 0, prevSpeaker = null; // a character finishes one gesture before the next action / gesture
     for (const e of sc._events) {
       if (e.kind === 'line') {
-        const l = e.ref; l.start = t; l.end = t + l.duration; t = l.end + 0.32;
+        const l = e.ref; t += Math.max(0, Math.min(5, Number(l.pause) || 0)); /* editor: a pause before the line */ l.start = t; l.end = t + l.duration; t = l.end + 0.32;
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
         const dir = director(sc, l, lineN++, prevSpeaker, tl.story);
         if (dir.react && l.duration > 3.6) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }

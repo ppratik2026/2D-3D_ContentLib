@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { FPS } from './config.mjs';
-import { readWav, writeWav, envelope } from './wav.mjs';
+import { readWav, writeWav, envelope, visemes } from './wav.mjs';
 import { BIN, VOICES_DIR } from './paths.mjs';
 import { loadKokoro, phonemesViaPiper, synthKokoro } from './kokoro.mjs';
 
@@ -101,7 +101,7 @@ async function shape(file, pitch, speed) {
 export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgress = () => {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const lib = Object.fromEntries([...VOICE_LIB, ...VOICE_LIB_EN].map((v) => [v.id, v]));
-  for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); l.voice = lib[voices[l.char]] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; }
+  for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; }
   let done = 0; const tick = () => onProgress(done, lines.length);
   // Piper groups
   const piperGroups = {}; for (const l of lines) if (l.voice.engine === 'piper') (piperGroups[l.voice.base] ||= []).push(l);
@@ -111,6 +111,13 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
     try { await runPiper(base, items.map((l) => ({ text: l.say, file: path.resolve(l.file) }))); } finally { clearInterval(timer); }
     done = d0 + items.length; tick();
   }
+  // ElevenLabs lines (paid, optional: Settings → Premium voices)
+  const el = lines.filter((l) => l.voice.engine === 'eleven');
+  if (el.length) { const key = process.env.AV_ELEVEN_KEY; if (!key) throw new Error('A character uses an ElevenLabs voice but no ElevenLabs key is saved (Settings → Premium voices).');
+    onLog(`ElevenLabs voices: ${el.length} lines`);
+    for (const l of el) { const text = l.hindi && /[\u0900-\u097F]/.test(l.hindi) && !(l.voice.lang === 'en' && l.english) ? l.hindi : (l.english || l.hinglish || l.hindi); const style = { angry: 0.6, surprised: 0.5, scared: 0.55, happy: 0.45, sad: 0.5 }[l.emotion] ?? 0.25;
+      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(l.voice.base)}?output_format=pcm_24000`, { method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: l.say && l.voice.lang === 'en' ? l.say : text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.45, similarity_boost: 0.8, style, use_speaker_boost: true } }) });
+      if (!r.ok) throw new Error('ElevenLabs: ' + (await r.text()).slice(0, 200)); const pcm = Buffer.from(await r.arrayBuffer()); const f = new Float32Array(pcm.length / 2 + 3600); for (let i = 0; i < pcm.length / 2; i++) f[i] = pcm.readInt16LE(i * 2) / 32768; writeWav(l.file, [f], 24000); done++; tick(); } }
   // Kokoro lines (phonemes from Piper's eSpeak, then Kokoro)
   const kl = lines.filter((l) => l.voice.engine === 'kokoro');
   if (kl.length) {
@@ -121,9 +128,11 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
     for (const [i, l] of kl.entries()) { const w = await synthKokoro(k, ipa[i] || '', l.voice.base, 1); const pad = new Float32Array(w.length + 3600); pad.set(w, 0); writeWav(l.file, [pad], 24000); done++; if (i % 3 === 0) tick(); }
   }
   // pitch / speed shaping per voice
-  for (const l of lines) await shape(l.file, l.voice.pitch, l.voice.speed);
+  // emotion → a little faster / slower and higher / lower (like a real actor), plus the editor's own per-line tune
+  const EMO = { angry: [1.07, 1.03], surprised: [1.05, 1.06], scared: [1.08, 1.05], happy: [1.04, 1.03], laugh: [1.04, 1.04], sad: [0.9, 0.97], tired: [0.9, 0.96], worried: [0.97, 1.0] };
+  for (const l of lines) { const [es, ep] = l.voice.engine === 'eleven' ? [1, 1] : EMO[l.emotion] || [1, 1]; const tn = l.tune || {}; await shape(l.file, l.voice.pitch * ep * (Number(tn.pitch) || 1), l.voice.speed * es * (Number(tn.speed) || 1)); }
   onProgress(lines.length, lines.length);
-  for (const l of lines) { const w = readWav(l.file); l.duration = w.duration; l.mouth = envelope(w.samples, w.rate, FPS); l.voiceId = l.voice.id; delete l.voice; delete l.say; }
+  for (const l of lines) { const w = readWav(l.file); l.duration = w.duration; l.mouth = envelope(w.samples, w.rate, FPS); const vs = visemes(w.samples, w.rate, FPS); l.vw = vs.vw; l.vr = vs.vr; l.voiceId = l.voice.id; delete l.voice; delete l.say; }
   return lines;
 }
 

@@ -81,3 +81,20 @@ let helpDone = false;
 async function loadHelp() { if (helpDone) return; const html = await (await fetch('help.html')).text(); $('#helpBody').innerHTML = html; helpDone = true;
   $('#helpNav').innerHTML = $$('#helpBody h2').map((h, i) => { h.id = 'h' + i; return `<a href="#h${i}" data-h="h${i}">${esc(h.textContent)}</a>`; }).join('');
   $('#helpNav').onclick = (e) => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.h).scrollIntoView({ behavior: 'smooth' }); $$('#helpNav a').forEach((x) => x.classList.toggle('on', x === a)); }; }
+
+// ---------------- Music & sound library ----------------
+let MOODS = [];
+async function drawSounds(list) { list ||= await api.call('sounds:list'); if (!MOODS.length) MOODS = (await api.call('options')).moods || [];
+  $('#sndList').innerHTML = list.length ? list.map((x) => `<div class="snd" data-id="${esc(x.id)}"><button class="ghost small-btn" data-play>▶</button><input data-k="name" value="${esc(x.name)}"><select data-k="kind"><option value="music"${x.kind === 'music' ? ' selected' : ''}>Music</option><option value="sfx"${x.kind === 'sfx' ? ' selected' : ''}>Sound effect</option></select>${x.kind === 'music' ? `<select data-k="mood"><option value="">(any mood)</option>${MOODS.map((m) => `<option${m === x.mood ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>` : '<span></span>'}<span class="small muted">${mmss(x.dur || 0)}</span><button class="ghost small-btn" data-del>✕</button></div>`).join('') : '<div class="small muted">No sounds yet.</div>';
+  $$('#sndList .snd').forEach((r) => { const id = r.dataset.id;
+    r.querySelectorAll('[data-k]').forEach((el) => (el.onchange = async () => drawSounds(await api.call('sounds:update', { id, patch: { [el.dataset.k]: el.value } }))));
+    r.querySelector('[data-play]').onclick = () => { const p = $('#sndPlayer'); if (!p.paused && p.dataset.id === id) return p.pause(); p.dataset.id = id; p.src = `av://sounds/${encodeURIComponent(id)}.wav`; p.play(); };
+    r.querySelector('[data-del]').onclick = async () => { if (confirm('Remove this sound from the library?')) drawSounds(await api.call('sounds:delete', id)); }; }); }
+$('#sndImport').onclick = async () => { $('#sndMsg').textContent = 'Importing…'; try { const l = await api.call('sounds:import'); $('#sndMsg').textContent = ''; drawSounds(l); } catch (e) { $('#sndMsg').textContent = '⚠ ' + err(e); } };
+drawSounds().catch(() => {});
+
+// ---------------- ElevenLabs ----------------
+async function elShow(r) { r ||= await api.call('eleven:get'); $('#elKey').placeholder = r.hasKey ? '•••••••• saved (paste a new one to replace)' : 'paste your ElevenLabs key'; $('#elMsg').textContent = r.voices?.length ? `⭐ ${r.voices.length} voices loaded: ${r.voices.slice(0, 6).map((v) => v.name).join(', ')}${r.voices.length > 6 ? '…' : ''}` : r.hasKey ? 'Key saved — press Load my voices.' : 'Not set up (optional).'; }
+$('#elSave').onclick = async () => { const k = $('#elKey').value.trim(); if (!k) return; $('#elKey').value = ''; elShow(await api.call('eleven:set', { key: k })); };
+$('#elLoad').onclick = async () => { $('#elMsg').textContent = 'Loading…'; try { await api.call('eleven:voices'); elShow(); } catch (e) { $('#elMsg').textContent = '⚠ ' + err(e); } };
+elShow().catch(() => {});

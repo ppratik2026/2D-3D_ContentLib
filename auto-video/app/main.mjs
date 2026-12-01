@@ -29,6 +29,7 @@ const castLib = await import('../pipeline/cast.mjs');
 const brandLib = await import('../pipeline/brand.mjs');
 const shortsLib = await import('../pipeline/shorts.mjs');
 const yt = await import('../pipeline/youtube.mjs');
+const sounds = await import('../pipeline/sounds.mjs');
 const seriesLib = await import('../pipeline/series.mjs');
 const { findTopics, topicIdea } = await import('../pipeline/topics.mjs');
 const { englishReady, ensureEnglish } = await import('../pipeline/setup.mjs');
@@ -141,7 +142,7 @@ async function pump() {
   if (!ready) { if (awake != null) { powerSaveBlocker.stop(awake); awake = null; } const waiting = queue.filter((j) => j.status === 'queued'); if (!waiting.length) { autoRun = false; broadcast(true); return; }
     clearTimeout(wakeTimer); wakeTimer = setTimeout(pump, Math.max(1000, Math.min(...waiting.map((j) => j.retryAt || now)) - now)); broadcast(true); return; }
   if (!NO_LICENSE && !(await licCheck())) return;
-  const job = ready; running = job; job.status = 'running'; if (awake == null) awake = powerSaveBlocker.start('prevent-app-suspension'); /* no sleep while rendering */ job.started = Date.now(); job.error = null; job.retryAt = null; job.progress = 0; job.eta = null;
+  syncEleven(); const job = ready; running = job; job.status = 'running'; if (awake == null) awake = powerSaveBlocker.start('prevent-app-suspension'); /* no sleep while rendering */ job.started = Date.now(); job.error = null; job.retryAt = null; job.progress = 0; job.eta = null;
   job.stages = Object.fromEntries(STAGES.map((k) => [k, { state: 'todo', done: 0, total: 0, label: '' }])); abort = new AbortController(); broadcast(true);
   const s = readSettings();
   try {
@@ -214,7 +215,7 @@ function ffmpeg(args) { return new Promise((ok, fail) => { const p = spawn(ffmpe
 // ---------- av:// protocol: app files, data (models, characters, jobs) and finished videos (with Range for seeking) ----------
 function serve() {
   protocol.handle('av', async (req) => {
-    const u = new URL(req.url); const base = { app: APP_DIR, data: PUBLIC, videos: OUTPUT }[u.hostname]; if (!base) return new Response('no', { status: 404 });
+    const u = new URL(req.url); const base = { app: APP_DIR, data: PUBLIC, videos: OUTPUT, sounds: sounds.SOUNDS }[u.hostname]; if (!base) return new Response('no', { status: 404 });
     const file = path.resolve(base, decodeURIComponent(u.pathname).replace(/^\/+/, '')); if (!file.startsWith(path.resolve(base)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
     const size = fs.statSync(file).size; const range = req.headers.get('range'); const type = file.endsWith('.mp4') ? 'video/mp4' : undefined;
     if (range) { const m = /bytes=(\d*)-(\d*)/.exec(range); const start = m[1] ? +m[1] : 0, endB = m[2] ? +m[2] : size - 1;
@@ -243,6 +244,7 @@ async function importChars(paths, meta, e) { const out = [];
   for (const f of paths) { let src = f; if (fbx.needsConvert(f)) { try { src = await fbx.convertFbx(f, (m) => e?.sender.send('busy', { title: 'Importing ' + path.basename(f), label: m })); } finally { e?.sender.send('busy', null); } }
     out.push(lib.importCharacter(src, { ...meta, name: meta.name || path.basename(f, path.extname(f)) })); }
   return out; }
+const syncEleven = () => { try { const k = dec(readSettings().eleven?.key || {}); if (k) process.env.AV_ELEVEN_KEY = k; else delete process.env.AV_ELEVEN_KEY; } catch {} }; /* the voice engine reads the ElevenLabs key from here */
 const vDir = (dir) => path.join(OUTPUT, path.basename(String(dir || '')));
 const edWork = (id) => path.join(OUTPUT, '.work', id);
 const edSave = (id, tl) => { const t = { ...tl }; delete t._forceWide; fs.writeFileSync(path.join(edWork(id), 'edit_timeline.json'), JSON.stringify(t)); };
@@ -305,6 +307,22 @@ const H = {
       const info = { id: r.id, url: `https://youtu.be/${r.id}`, at: new Date().toISOString(), publishAt: o.meta.publishAt || null, privacy: o.meta.publishAt ? 'scheduled' : o.meta.privacy, thumb }; fs.writeFileSync(path.join(folder, 'youtube_uploaded.json'), JSON.stringify(info, null, 2)); return info; }
     finally { e.sender.send('busy', null); } },
   'yt:open': (url) => shell.openExternal(String(url).startsWith('https://') ? url : 'https://youtube.com'),
+  // ---- music & sound library ----
+  'sounds:list': () => sounds.listSounds(),
+  'sounds:import': async (o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Music / sound', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }] }); if (r.canceled) return sounds.listSounds();
+    for (const f of r.filePaths) await sounds.importSound(ffmpegPath, f, { kind: o?.kind }); return sounds.listSounds(); },
+  'sounds:update': (o) => sounds.updateSound(o.id, o.patch),
+  'sounds:delete': (id) => sounds.deleteSound(id),
+  // ---- scene templates (staging saved from the editor) ----
+  'tpl:list': () => { try { return JSON.parse(fs.readFileSync(path.join(STATE, 'scene_templates.json'), 'utf8')); } catch { return []; } },
+  'tpl:save': (t) => { const l = H['tpl:list']().filter((x) => x.name !== t.name); l.push({ ...t, saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'scene_templates.json'), JSON.stringify(l, null, 2)); return l; },
+  'tpl:delete': (name) => { const l = H['tpl:list']().filter((x) => x.name !== name); fs.writeFileSync(path.join(STATE, 'scene_templates.json'), JSON.stringify(l, null, 2)); return l; },
+  // ---- ElevenLabs (paid voices, optional) ----
+  'eleven:get': () => { syncEleven(); const e = readSettings().eleven || {}; return { hasKey: !!dec(e.key || {}), voices: e.voices || [] }; },
+  'eleven:set': async (o) => { const s = readSettings(); s.eleven = { ...(s.eleven || {}), ...(o.key !== undefined ? { key: enc(String(o.key).trim()) } : {}) }; writeSettings(s); return H['eleven:get'](); },
+  'eleven:voices': async () => { const s = readSettings(); const k = dec(s.eleven?.key || {}); if (!k) throw new Error('Save your ElevenLabs API key first.');
+    const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': k } }); if (!r.ok) throw new Error('ElevenLabs: ' + (await r.text()).slice(0, 200)); const j = await r.json();
+    s.eleven.voices = (j.voices || []).map((v) => ({ id: v.voice_id, name: v.name, gender: v.labels?.gender === 'female' ? 'female' : 'male' })); writeSettings(s); return H['eleven:get'](); },
   'brand:get': () => ({ ...brandLib.getBrand(), active: brandLib.brandActive() }),
   'brand:set': (o) => brandLib.setBrand(o),
   'brand:file': async (kind, e) => { const pic = kind === 'logo'; const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile'], filters: [{ name: pic ? 'Logo picture (PNG with transparency is best)' : 'Video or picture', extensions: pic ? ['png', 'jpg', 'jpeg', 'webp'] : ['mp4', 'mov', 'webm', 'mkv', 'png', 'jpg', 'jpeg'] }] }); if (r.canceled) return brandLib.getBrand(); return brandLib.importBrandFile(kind, r.filePaths[0]); },
@@ -357,7 +375,7 @@ const H = {
     if (o.format === 'series' && !seriesId) seriesId = seriesLib.createSeries({ title: o.seriesTitle || topics[0]?.title || ideas[0] || storyJson?.title || 'My series', category: o.category, style: o.style, language: o.language, bgMode: o.bgMode, subsOn: o.subsOn, topic: topics[0] || null }).id;
     const ideaOf = (i) => (topics.length ? topicIdea(topics[o.format === 'series' ? Math.min(i, topics.length - 1) : i] || topics[0]) + (o.idea && i === 0 ? ' ' + o.idea : '') : null);
     const count = o.format !== 'series' && topics.length ? topics.length : n;
-    for (let i = 0; i < (storyJson || o.myStory ? 1 : count); i++) { const opts = { language: o.language || 'hinglish', subsOn: o.subsOn, bgMode: o.bgMode || 'existing', castIds: Array.isArray(o.castIds) ? o.castIds : [], leadId: o.leadId || null, mains: Number(o.mains) || 0, castPlan: Array.isArray(o.castPlan) ? o.castPlan : null, review: !!o.review, edit: !!o.edit, brand: o.brand !== false && brandLib.brandActive() ? brandLib.getBrand() : null, planTitle: o.planTitle || '', planLogline: o.planLogline || '', seriesId, format: o.format || 'single', category: o.category, idea: storyJson ? storyJson.title : (o.format === 'series' && topics.length && i > 0 ? (ideas[i] || '') : ideaOf(i) ?? ideas[i] ?? (n > 1 ? '' : o.idea || '')), minutes: Number(o.minutes) || 1, style: o.style, look: o.look, subs: o.subs === 'mine' ? (readSettings().subStyle ? 'classic' : 'auto') : o.subs, subStyle: o.subs === 'mine' ? readSettings().subStyle || null : null, demo: !!o.demo, storyJson, storyAI: o.storyAI || 'auto', chars: o.chars || 'auto', myStory: storyJson ? '' : o.myStory || '' };
+    for (let i = 0; i < (storyJson || o.myStory ? 1 : count); i++) { const opts = { language: o.language || 'hinglish', subsOn: o.subsOn, bgMode: o.bgMode || 'existing', castIds: Array.isArray(o.castIds) ? o.castIds : [], leadId: o.leadId || null, mains: Number(o.mains) || 0, castPlan: Array.isArray(o.castPlan) ? o.castPlan : null, review: !!o.review, edit: !!o.edit, musicLib: !!o.musicLib, brand: o.brand !== false && brandLib.brandActive() ? brandLib.getBrand() : null, planTitle: o.planTitle || '', planLogline: o.planLogline || '', seriesId, format: o.format || 'single', category: o.category, idea: storyJson ? storyJson.title : (o.format === 'series' && topics.length && i > 0 ? (ideas[i] || '') : ideaOf(i) ?? ideas[i] ?? (n > 1 ? '' : o.idea || '')), minutes: Number(o.minutes) || 1, style: o.style, look: o.look, subs: o.subs === 'mine' ? (readSettings().subStyle ? 'classic' : 'auto') : o.subs, subStyle: o.subs === 'mine' ? readSettings().subStyle || null : null, demo: !!o.demo, storyJson, storyAI: o.storyAI || 'auto', chars: o.chars || 'auto', myStory: storyJson ? '' : o.myStory || '' };
       const est = estimate({ style: opts.style, minutes: opts.minutes, renderer: readSettings().renderer });
       queue.push({ id: newJobId(o.category) + (count > 1 ? `_${i + 1}` : ''), title: seriesId ? `${seriesLib.getSeries(seriesId).title} · episode ${seriesLib.getSeries(seriesId).episodes.length + 1 + i}` : undefined, opts, status: 'queued', progress: 0, estimate: est, created: Date.now(), msg: 'Queued', session: SESSION }); }
     if (o.start) autoRun = true; broadcast(true); pump(); return queueView(); },
@@ -417,7 +435,7 @@ const H = {
   'bg:update': ({ id, patch }) => bgs.updateBackground(id, patch),
   'bg:delete': (id) => bgs.deleteBackground(id),
   'bg:openFolder': () => shell.openPath(bgs.BG_DIR),
-  'voice:list': () => tts.allVoices(),
+  'voice:list': () => [...tts.allVoices(), ...((readSettings().eleven?.voices || []).map((v) => ({ id: 'el:' + v.id, label: `⭐ ${v.name} (ElevenLabs, paid)`, gender: v.gender || 'male', age: 'adult', engine: 'eleven' })))],
   'voice:sample': async (id) => { const dir = path.join(PUBLIC, 'tmp'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `voice_${id}.wav`); if (!fs.existsSync(f)) await tts.sampleVoice(id, null, f); return `av://data/tmp/voice_${id}.wav?${Date.now()}`; },
   'open:data': () => shell.openPath(process.env.AUTOVIDEO_DATA),
   // Prompt Studio (story bible → scenes → shots with image / video prompts)
@@ -475,10 +493,14 @@ function createWindow() {
       await js(`document.querySelector('#edScrub').value = 30; document.querySelector('#edScrub').oninput({ target: document.querySelector('#edScrub') }); 1`); await wait(1500); await shot('ed_t30.png');
       await js(`document.querySelector('.blk.cam:nth-of-type(4)')?.click(); 1`); await wait(1000); await shot('ed_cam.png');
       await js(`document.querySelector('.blk.line')?.click(); 1`); await wait(1000); await shot('ed_line.png');
+      await js(`document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(800); await shot('ed_pal.png');
+      await js(`[...document.querySelectorAll('.chip.pal')].filter((c) => /"(wave|happy|door)"/.test(c.dataset.it)).forEach((c) => c.click()); 1`); await wait(1200); await shot('ed_added.png');
+      await js(`document.querySelector('.edtabs [data-tab=doc]').click(); document.querySelector('#docRun').click(); 1`); await wait(12000); await shot('ed_doc.png');
+      await js(`document.querySelector('.edtabs [data-tab=edit]').click(); document.querySelector('.blk.scene')?.click(); 1`); await wait(1000); await shot('ed_scene.png');
       if (process.argv.includes('--preview')) { const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const u = await H['editor:preview']({ id: j.id, tl: t, from: t.scenes[1].start, to: t.scenes[1].start + 8 }, { sender: { send() {} } }); console.log('PREVIEW', u, fs.statSync(path.join(JOBS, j.id, 'preview.mp4')).size); }
       if (process.argv.includes('--render')) { const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const sc = t.scenes[1]; const ids = sc.cast.filter((x) => x !== 'narrator');
-        t.edits = { pos: { 1: { [ids[0]]: { x: 0.2, row: 0.1, seat: -1 } } }, bg: { 1: { zoom: 1.25, dx: 0.05, dy: 0.04 } }, walks: [{ scene: 1, char: ids[0], toX: 0.75, toRow: 0.2, at: 1.5, dur: 3 }], cams: [{ t0: sc.start + 6, t1: sc.start + 10, type: 'cu', char: ids[0] }] };
-        t.mix = { music: 0.3, sfx: 0.5, mutedLines: [t.lines[0].id] }; t.story.characters.find((c) => c.id === ids[0]).width = 1.2;
+        t.edits = { pos: { 1: { [ids[0]]: { x: 0.2, row: 0.1, seat: -1 } } }, bg: { 1: { zoom: 1.25, dx: 0.05, dy: 0.04 } }, walks: [{ scene: 1, char: ids[0], toX: 0.75, toRow: 0.2, at: 1.5, dur: 3 }], cams: [{ t0: sc.start + 6, t1: sc.start + 10, type: 'cu', char: ids[0], move: 'smooth' }], acts: [{ scene: 1, char: ids[0], name: 'wave', at: 5, dur: 2.5 }], faces: [{ scene: 1, char: ids[0], at: 5, dur: 4, emotion: 'surprised', lookAt: ids[1] }], trans: { 1: 'wipe', 2: 'white' } };
+        t.mix = { music: 0.3, sfx: 0.5, mutedLines: [t.lines[0].id], sfxList: [{ t: sc.start + 5, gen: 'door', vol: 1 }, { t: sc.start + 7, gen: 'sting', vol: 1 }] }; t.story.characters.find((c) => c.id === ids[0]).width = 1.2;
         await js(`(async () => { await window.api.call('editor:remix', { id: ${JSON.stringify(j.id)}, tl: ${JSON.stringify(t)} }); return 1; })()`);
         H['editor:render']({ id: j.id, tl: t }); for (let i = 0; i < 600 && j.status !== 'done' && j.status !== 'error'; i++) await wait(1000); console.log('EDIT RENDER', j.status, j.error || '', j.folder || '', JSON.stringify({ s1: sc.start, cam: sc.start + 6 })); }
       app.quit(); return; }

@@ -189,7 +189,7 @@ export function poseFlat(a, t, st) {
   P.legF.top.rotation.z = hipF; P.legF.knee.rotation.z = kneeF; P.legB.top.rotation.z = hipB; P.legB.knee.rotation.z = kneeB;
   P.legF.end.rotation.z = seat > 0.5 ? 0 : -(hipF + kneeF) + rollF; P.legB.end.rotation.z = seat > 0.5 ? 0 : -(hipB + kneeB) + rollB; // soles stay flat
   // body bob / lean / sit drop
-  P.body.position.y = gait ? -drop : 0; P.body.position.y -= seat * (P.thigh * 0.95) + (g.crouch || 0) * k; P.body.rotation.z = -(g.lean + (moving ? (r ? 0.14 : 0.04) : 0) + (st.struggle ? Math.sin(t * 13) * 0.08 * st.struggle : 0));
+  P.body.position.y = gait ? -drop : Math.sin(t * 1.7 + a.id.length) * 0.0045 * k; /* idle: slow breathing */ P.body.position.y -= seat * (P.thigh * 0.95) + (g.crouch || 0) * k; P.body.rotation.z = -(g.lean + (moving ? (r ? 0.14 : 0.04) : 0) + (st.struggle ? Math.sin(t * 13) * 0.08 * st.struggle : 0));
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
@@ -217,7 +217,8 @@ export function poseFlat(a, t, st) {
   const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05 + Math.PI) : emo === 'happy' || emo === 'laugh' ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); P.smile.position.y = down ? FX.frownY : FX.smileY;
   if (P.smileNeutral) { const neutral = !down && !(emo === 'happy' || emo === 'laugh') && open < 0.12; P.smileNeutral.visible = neutral; if (neutral) P.smile.visible = false; P.smileNeutral.position.x = look * FX.mouthShift; }
   P.smile.position.x = look * FX.mouthShift;
-  P.mouthO.visible = open >= 0.12; P.mouthO.scale.set(0.8 + open * 0.4, 0.25 + open * 1.0, 1); P.mouthO.position.x = look * FX.mouthShift;
+  const vw = st.vw || 0, vr = st.vr || 0; /* mouth shape from the sound: wide (ee / s) or round (oo / o) */
+  P.mouthO.visible = open >= 0.12; P.mouthO.scale.set((0.8 + open * 0.4) * (1 + vw * 0.5 - vr * 0.38), (0.25 + open * 1.0) * (1 - vw * 0.25 + vr * 0.3), 1); P.mouthO.position.x = look * FX.mouthShift;
   a.o.updateMatrixWorld(true);
 }
 

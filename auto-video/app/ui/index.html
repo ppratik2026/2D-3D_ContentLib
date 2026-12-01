@@ -59,6 +59,7 @@
         <div class="row top"><label>Main character (hero)<select id="leadSel"><option value="">AI creates one for this genre</option></select></label><label>Main characters (big roles)<select id="mainsSel"><option value="0">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></div>
         <div class="small muted">Also use these saved characters (click to pick). Everyone not picked is created by the AI to fit the genre and saved to your library after the video.</div>
         <div id="castPick" class="chips cast"></div>
+        <label class="check"><input type="checkbox" id="musicLib"> 🎵 Use music from my library (a track whose mood fits the genre — add tracks in Settings → Music &amp; sound library). Off = music made by the app.</label>
         <label class="check" id="brandRow" hidden><input type="checkbox" id="useBrand" checked> Add my branding (logo, intro, outro — set them in Settings → Branding)</label>
         <label class="check"><input type="checkbox" id="editBefore" checked> Open the timeline editor before rendering (move people, walks, camera, background, dialogue, sound — then Render)</label>
         <label class="check"><input type="checkbox" id="reviewPlan" checked> Show me the plan before the video is made (characters, the background of every scene, props — swap anything, then press Make video)</label>
@@ -190,6 +191,18 @@
   <!-- SETTINGS -->
   <section id="tab-settings" class="tab">
     <div class="grid2">
+      <div class="card" style="order:10">
+        <h3>🎵 Music &amp; sound library</h3>
+        <div class="small muted">Import your own music and sound effects once (MP3, WAV, M4A, OGG, FLAC — use only music you have the rights to, e.g. the free YouTube Audio Library). Long files become <b>Music</b>, short ones <b>Sound effects</b> — change it below. Give music a <b>mood</b>: New Video → "Use music from my library" picks a track with the genre's mood. In the timeline editor you can set music per scene and drop sound effects on the Sounds track.</div>
+        <div class="btns"><button id="sndImport" class="primary" type="button">Import files…</button><span id="sndMsg" class="small muted"></span></div>
+        <div id="sndList" class="sndlist"></div><audio id="sndPlayer" hidden></audio>
+      </div>
+      <div class="card" style="order:11">
+        <h3>🎙️ Premium voices (ElevenLabs — optional, paid)</h3>
+        <div class="small muted">The free voices always work. If you have an ElevenLabs account, paste its API key here (stored encrypted on this PC only), then press <b>Load my voices</b>. Your ElevenLabs voices then appear in every voice list (marked ⭐). Each line spoken uses your ElevenLabs characters.</div>
+        <div class="row"><label>API key<input id="elKey" type="password" placeholder="paste your ElevenLabs key"></label><div class="btns"><button id="elSave" class="ghost" type="button">Save key</button><button id="elLoad" class="primary" type="button">Load my voices</button></div></div>
+        <div id="elMsg" class="small muted"></div>
+      </div>
       <div class="card" style="order:9">
         <h3>🎨 Branding (your channel logo, intro and outro)</h3>
         <div class="small muted">Added to every new video (switch it off per video in New Video). PNG logos with a transparent background look best. Intro / outro can be a short video or a picture.</div>

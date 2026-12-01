@@ -21,6 +21,7 @@ import { seriesContext, addEpisode } from './series.mjs';
 import { makeStoryBackground } from './bgmake.mjs';
 import { buildPlan } from './review.mjs';
 import { applyBrand } from './brand.mjs';
+import { musicFor } from './sounds.mjs';
 import { englishReady, ensureEnglish } from './setup.mjs';
 
 export function loadEnv() {
@@ -124,6 +125,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   finalize(tl); check();
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
+  if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
   if (opts.edit && tl.mode === 'stage') { // timeline editor before the render
     fs.writeFileSync(path.join(work, 'edit_timeline.json'), JSON.stringify(tl)); mixAuto(tl, CATEGORIES[category].mood, path.join(pubDir, 'mix.wav'));
     step('voice', 'Ready to edit — open the editor', { title: story.title }); return { edit: true, id, story, duration: tl.duration }; }
@@ -182,7 +184,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // timeline editor: changed dialogue → new voices for the changed lines and new timing (positions, background and audio edits stay)
 export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
-  let k = 0; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion']) if (l[f] != null) b[f] = l[f]; } }
+  let k = 0; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause']) if (l[f] != null) b[f] = l[f]; } }
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: true });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];

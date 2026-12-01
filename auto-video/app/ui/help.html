@@ -63,16 +63,36 @@
 <ul>
 <li><b>Preview:</b> the real picture, live. ▶ Play / ⏸, ⏪ 1s / 1s ⏩, the slider, <b>Wide view</b> (tick to drag people and see the floor lines and places; untick to see the real camera angles).</li>
 <li><b>Keys:</b> ← → move 1 second, Shift + ← → 10 seconds, Space play / pause. <b>Snap to 1 s</b> keeps clicks and walks on whole seconds. <b>Zoom</b> the timeline; jump with the scene list or type a time (e.g. <code>1:05:30</code>).</li>
-<li><b>Tracks:</b> ruler (every second), Scenes, Camera, Dialogue, Walks. Click a block to edit it on the right; the red line is the playhead.</li>
+<li><b>Tracks:</b> ruler (every second), Scenes, Camera, Dialogue, Moves (walks and 📍 keyframes), Actions (gestures and body moves), Faces / looks, Sounds. Click a block to edit it on the right; the red line is the playhead. <b>Drag a block</b> to move it in time; drag its <b>right edge</b> to make it longer or shorter.</li>
+<li><b>Right side has 3 tabs:</b> ✏️ <b>Edit</b> (the selected block or the scene), 🧰 <b>Palette</b>, 🩺 <b>Doctor</b>.</li>
 <li><b>Scene panel</b> (scene at the playhead): background (any library picture), zoom / move left-right / up-down; for every person: place (auto, standing, or any seat / bed / desk of that background), facing left / right, hidden, height, width.</li>
-<li><b>Move people:</b> in Wide view drag a person to where they stand when the scene starts.</li>
+<li><b>Move people:</b> in Wide view drag a person to where they stand when the scene starts (playhead at the start of the scene).</li>
+<li><b>📍 Keyframes (be here at this second):</b> put the playhead later in a scene (e.g. 0:12), tick Wide view and drag a person to a new place. The person walks there by themselves and <i>arrives exactly at that second</i>. Do it again at other seconds for a path with many points. Keyframes appear on the Moves track with a 📍.</li>
+<li><b>🧰 Palette (drag &amp; drop):</b> pick the person in <i>For</i>, then drag a button onto the <b>Actions</b> (or <b>Faces / looks</b>) track at the second you want — or just click it to add it at the playhead. Groups: <i>Gestures</i> (wave, nod, laugh, point, think, shock, cry, angry, clap, namaste…), <i>With things</i> (phone, drink, read, write, examine…), <i>Body</i> (sit, stand, lie, sleep, faint, enter, exit, run exit), <i>Face</i> (happy, sad, angry, surprised, scared, worried, tired, neutral), <i>Looks at</i> (turn the eyes and head to another person) and <i>Sound effects</i> (door, knock, thud, whoosh, sting, thunder… plus your own library sounds) — sound effects go on the <b>Sounds</b> track.</li>
+<li><b>🩺 Video Doctor:</b> press <i>Check the video</i>. It looks at every second and lists problems: people standing inside each other, a person at the edge of the picture, a speaker who is not on screen or talks with the back to the camera, very long shots (over 12 s), long speeches without a reaction shot, sound too loud. Each problem has <b>Go</b> (jump there) and <b>Fix</b>; <b>Fix all</b> fixes everything. Check again after fixing.</li>
+<li><b>📐 Scene templates:</b> in the Scene panel open <i>Scene templates</i>. <i>Save this scene as a template</i> keeps where people stand / sit, walks, actions, faces, camera and transition. In another scene pick it and press <i>Apply to this scene</i> — people are matched in the order they appear (1st person → 1st person…). Good for scenes you repeat every episode (cafe talk, police station, interview).</li>
+<li><b>Transitions:</b> Scene panel → <i>Into this scene</i>: fade through black, white flash, wipe or hard cut.</li>
+<li><b>Music per scene:</b> Scene panel → <i>Music in this scene</i>: same as the video, no music, or any music track from your library (fades in and out by itself).</li>
 <li><b>Walks:</b> <i>Add walk ➜</i>, then click in the preview where that person should walk to; it starts at the playhead. Click the walk block to change the start, length, run, or delete it. Each person can have their own walks.</li>
-<li><b>Camera:</b> click a camera block → angle (wide, two-shot, speaker, over the shoulder, close-up, reaction), on whom, listener → <i>Use this angle</i> or <i>Change only from the playhead</i>. Your changes are purple; set exact From / To seconds; <i>Remove my change</i> to undo.</li>
-<li><b>Dialogue:</b> click a line → edit Hinglish / Hindi / English and the emotion → <i>Save text &amp; make new voices</i> (timing is rebuilt; check your camera changes after it). Mute a line or change its volume.</li>
-<li><b>Sound:</b> voices / music / effects volume (0 = mute), music style, or <i>Choose music…</i> for your own MP3 / WAV → <i>Update sound</i>.</li>
+<li><b>Camera:</b> click a camera block → angle (wide, two-shot, speaker, over the shoulder, close-up, reaction), on whom, listener → <i>Use this angle</i> or <i>Change only from the playhead</i>. Your changes are purple; set exact From / To seconds; <i>Remove my change</i> to undo. <b>How it starts:</b> <i>Auto</i> (glides smoothly when the picture size changes a lot), <i>Smooth camera move</i> (always glides from the last angle, ↝ on the block) or <i>Hard cut</i> (✂).</li>
+<li><b>Dialogue:</b> click a line → edit Hinglish / Hindi / English, the emotion, <b>Speed</b>, <b>Pitch</b> and <b>Pause before</b> (seconds of silence before the line — good for drama) → <i>Save &amp; make new voices</i> (timing is rebuilt; check your camera changes after it). The emotion also changes the voice itself (angry = faster and higher, sad = slower and lower…). Mute a line or change its volume.</li>
+<li><b>Sound:</b> voices / music / effects volume (0 = mute), music style, or <i>Choose music…</i> for your own MP3 / WAV → <i>Update sound</i>. After adding or moving sound effects, press <i>Update sound</i> to hear them.</li>
+<li><b>Faces are automatic too:</b> the mouth follows the sound (wide for "ee", round for "oo"), people breathe when standing still, and listeners look at the speaker. Use Face / Looks at only when you want something different.</li>
 <li><b>🎞 Preview MP4:</b> <i>this scene</i> or <i>next 30 s</i> makes a real MP4 with sound in a minute or two, so you can check lip-sync, walks and camera before the long final render.</li>
 <li><b>Save</b> / <b>Close</b> keep your changes; <b>Render video ▶</b> makes the final video.</li>
 </ul>
+
+<h2>Music &amp; sound library</h2>
+<p>Settings → <b>Music &amp; sound library</b>. Import your own files once (MP3, WAV, M4A, OGG, FLAC). Use only music you have the rights to — for example the free YouTube Audio Library.</p>
+<ul>
+<li>Long files become <b>Music</b>, short ones <b>Sound effect</b> — you can change it. ▶ plays a file, ✕ removes it.</li>
+<li>Give each music track a <b>mood</b> (drama, comedy, romance, thriller…).</li>
+<li>New Video → tick <b>Use music from my library</b>: the app picks a track whose mood fits the genre. If there is none, it makes its own music.</li>
+<li>In the timeline editor: music per scene (Scene panel) and your sound effects in the Palette.</li>
+</ul>
+
+<h2>Premium voices (ElevenLabs — optional, paid)</h2>
+<p>The free voices always work. If you have an ElevenLabs account: Settings → <b>Premium voices</b> → paste the API key → <i>Save key</i> → <i>Load my voices</i>. The key is stored encrypted on this PC only. Your ElevenLabs voices then appear (⭐) in the voice lists of the Characters tab. Every line they speak uses characters from your ElevenLabs plan; if the plan runs out, that video fails with a clear message — switch the character back to a free voice.</p>
 
 <h2>Library — finished videos</h2>
 <ul>

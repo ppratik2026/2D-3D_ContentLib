@@ -50,6 +50,13 @@ export function makeComposer(W, H) {
       ctx.save(); ctx.globalAlpha = o; ctx.fillStyle = 'rgba(5,6,10,0.82)'; ctx.fillRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `800 60px ${FONT}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 16;
       const lines = wrap(ctx, c.text, W * 0.8); lines.forEach((ln, i) => ctx.fillText(ln, W / 2, H / 2 + 20 - (lines.length - 1) * 36 + i * 72)); ctx.restore(); }
   }
+  // between scenes: fade through black (default), white flash, wipe, or a hard cut (Timeline editor → scene → "Into this scene")
+  function transition(ctx, tl, t) { const D = 0.35;
+    for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; if (Math.abs(t - s0) >= D) continue; const kind = tl.edits?.trans?.[i] ?? tl.transDefault ?? 'fade'; if (kind === 'cut') return;
+      const k = 1 - Math.abs(t - s0) / D; ctx.save();
+      if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
+      else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
+      ctx.restore(); return; } }
   function titleCard(ctx, tl, t) {
     const o = 1 - lerpk(t, 2.7, 3.2); if (o <= 0) return; const s = tl.story; const sc = 1 + 0.06 * clamp(t / 3.2);
     ctx.save(); ctx.globalAlpha = o; ctx.fillStyle = 'rgba(5,6,10,0.78)'; ctx.fillRect(0, 0, W, H);
@@ -96,6 +103,6 @@ export function makeComposer(W, H) {
     if (look === 'dreamy') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H); g.addColorStop(0, 'rgba(255,230,240,0)'); g.addColorStop(1, 'rgba(255,225,235,0.28)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (look === 'horror') { vignette(ctx, 0.75); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.25)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.3); }
     if (look === 'vivid') vignette(ctx, 0.2);
-    subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
+    transition(ctx, tl, t); subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
   };
 }

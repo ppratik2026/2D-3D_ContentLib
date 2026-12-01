@@ -1,6 +1,17 @@
-# What Auto Video Studio can animate (v1.6)
+# What Auto Video Studio can animate (v1.15)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## Timeline editor tools (v1.15)
+
+- **Palette (drag & drop):** gestures, actions with things, body moves (sit, lie, faint, enter, exit…), faces, "looks at", sound effects — drop them on the Actions / Faces / Sounds tracks at any second, then drag to move or stretch.
+- **Keyframes:** drag a person later in a scene → they walk there and arrive at exactly that second; many keyframes = a path.
+- **Video Doctor:** finds overlaps, people at the edge, hidden or turned-away speakers, very long shots, long speeches without reactions, too-loud sound — with Go / Fix / Fix all.
+- **Scene templates:** save a scene's staging (places, walks, actions, faces, camera, transition) and apply it to other scenes.
+- **Lip-sync & face:** the mouth follows the sound (wide / round shapes), breathing when idle, eyes and head look at a chosen person.
+- **Camera & transitions:** smooth camera glides or hard cuts per shot; fade / white flash / wipe / cut between scenes.
+- **Voice emotion:** emotion changes the voice speed and pitch; per-line speed, pitch and pause; optional ElevenLabs premium voices (your own paid key).
+- **Music & sound library:** import your own music and effects, music by mood for a whole video, music per scene, your effects on the timeline.
 
 ## People
 

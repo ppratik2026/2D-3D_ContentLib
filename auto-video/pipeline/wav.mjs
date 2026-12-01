@@ -34,3 +34,14 @@ export function envelope(samples, rate, fps) {
   for (let f = 0; f < n; f++) { const a = Math.floor(f * hop), b = Math.min(samples.length, Math.floor((f + 1) * hop)); let s = 0; for (let i = a; i < b; i++) s += samples[i] * samples[i]; env[f] = Math.sqrt(s / Math.max(1, b - a)); max = Math.max(max, env[f]); }
   return env.map((v) => Math.round(Math.min(1, Math.pow(v / max, 0.7) * 1.15) * 100) / 100);
 }
+
+// mouth shapes per video frame from the sound: wide (ee / i / s / f: many zero crossings) and round (oo / o: few), 0..1
+export function visemes(samples, rate, fps) {
+  const hop = rate / fps, n = Math.ceil(samples.length / hop), vw = new Array(n), vr = new Array(n); let max = 1e-6; const en = new Array(n), zc = new Array(n);
+  for (let f = 0; f < n; f++) { const a = Math.floor(f * hop), b = Math.min(samples.length, Math.floor((f + 1) * hop)); let s = 0, z = 0; for (let i = a; i < b; i++) { s += samples[i] * samples[i]; if (i > a && (samples[i] >= 0) !== (samples[i - 1] >= 0)) z++; } en[f] = Math.sqrt(s / Math.max(1, b - a)); zc[f] = (z / Math.max(1, b - a)) * (rate / 24000); max = Math.max(max, en[f]); }
+  const voiced = zc.filter((z, f) => en[f] / max > 0.2).sort((x, y) => x - y); const q = (p) => (voiced.length ? voiced[Math.floor(p * (voiced.length - 1))] : 0.04); /* each voice is different: compare with this line's own range */
+  const p05 = q(0.05), p30 = q(0.3), p55 = q(0.55), p90 = q(0.9);
+  for (let f = 0; f < n; f++) { const e = en[f] / max; const z = zc[f]; const on = e > 0.12 ? 1 : e / 0.12;
+    vw[f] = Math.round(Math.min(1, Math.max(0, (z - p55) / Math.max(1e-4, p90 - p55))) * on * 10) / 10; vr[f] = Math.round(Math.min(1, Math.max(0, (p30 - z) / Math.max(1e-4, p30 - p05))) * on * 10) / 10; }
+  return { vw, vr };
+}
