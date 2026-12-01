@@ -13,7 +13,10 @@ const SEATED_DEFAULT = new Set(['cafe', 'home', 'office', 'police', 'classroom',
 const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
 
 import { createStageEngine } from './stage.js';
-export async function createEngine({ canvas, width, height, tl, url }) {
+import { shotAt as sharedShot, warpTime } from './camfx.js';
+// every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
+export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
+async function createEngineRaw({ canvas, width, height, tl, url }) {
   if (tl.mode === 'stage') return createStageEngine({ canvas, width, height, tl, url });
   const style = tl.style; const realistic = style === 'realistic';
   const perf = tl.perf || {};
@@ -100,8 +103,8 @@ export async function createEngine({ canvas, width, height, tl, url }) {
   }
 
   // ---------- camera ----------
-  function shotAt(t) { let s = null; if (tl._forceWide) return { type: 'wide' }; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s || { type: 'wide' }; }
-  const SINGLE = { ecu: [0.7, 30, 0.02], cu: [1.1, 34, -0.04], react: [1.1, 34, -0.04], speaker: [1.7, 38, -0.12], medium: [1.9, 40, -0.2], follow: [2.0, 42, -0.2], dutch: [1.8, 40, -0.15], handheld: [1.9, 42, -0.15], full: [3.4, 44, -0.6] };
+  function shotAt(t) { return sharedShot(tl, t); }
+  const SINGLE = { silhouette: [2.2, 40, -0.2], mirror: [1.8, 40, -0.12], window: [2.6, 42, -0.2], ecu: [0.7, 30, 0.02], cu: [1.1, 34, -0.04], react: [1.1, 34, -0.04], speaker: [1.7, 38, -0.12], medium: [1.9, 40, -0.2], follow: [2.0, 42, -0.2], dutch: [1.8, 40, -0.15], handheld: [1.9, 42, -0.15], full: [3.4, 44, -0.6] };
   function camera_(sc, t, st) {
     const c = camFor(sc, shotAt(t), t, st); let { pos, look, fov } = c; const shot = shotAt(t);
     if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top', 'crane_up', 'crane_down', 'orbit', 'arc', 'aerial_orbit', 'spiral', 'truck', 'tilt_up', 'tilt_down', 'dolly_in', 'dolly_out'].includes(shot.type))) {
@@ -140,6 +143,12 @@ export async function createEngine({ canvas, width, height, tl, url }) {
       if (shot.type === 'spiral') { return { pos: around(Math.PI * 2 * K * dir, lerp3(4.0, 1.2, K), lerp3(1.8, 0.05, K)), look: hs.clone(), fov: 42 }; }
       if (shot.type === 'side_tracking') { return { pos: clampP(hs.clone().addScaledVector(R_, 2.3 * dir).addScaledVector(F, 0.4).add(V3(0, -0.2, 0))), look: hs.clone().add(V3(0, -0.2, 0)), fov: 42 }; }
       if (shot.type === 's_curve') { return { pos: around(Math.sin(K * Math.PI * 2) * 0.9, 2.4, 0.0), look: hs.clone().add(V3(0, -0.15, 0)), fov: 42 }; }
+      if (shot.type === 'snap_zoom_out') { const kk = sm(shot.t0, shot.t0 + 0.3, t); return { pos: clampP(hs.clone().addScaledVector(F, 3.2).add(V3(0.2, 0, 0))), look: hs.clone().lerp(st[who].pos.clone().add(V3(0, 0.8, 0)), kk), fov: lerp3(12, 55, kk) }; }
+      if (shot.type === 'yoyo') { const z = Math.sin(K * Math.PI); return { pos: clampP(hs.clone().addScaledVector(F, 3.0).add(V3(0.2, 0, 0))), look: hs.clone(), fov: lerp3(50, 16, z) }; }
+      if (shot.type === 'focus_pull' || shot.type === 'split_diopter') { const other = (shot.listener && vis.includes(shot.listener) ? shot.listener : vis.find((x) => x !== who)); const ho = other ? headPos(actors[other]) : hs.clone().addScaledVector(F, 2);
+        if (shot.type === 'split_diopter') return { pos: clampP(hs.clone().addScaledVector(R_, 0.55).addScaledVector(F, -0.25).add(V3(0, 0.02, 0))), look: hs.clone().lerp(ho, 0.65), fov: 58 };
+        const kk = sm(0.42, 0.58, K); return { pos: clampP(hs.clone().lerp(ho, 0.5).addScaledVector(R_, 2.0).add(V3(0, 0.05, 0))), look: hs.clone().lerp(ho, kk), fov: 34 }; }
+      if (shot.type === 'insert') { const hp_ = handPos(actors[who]); return { pos: clampP(hp_.clone().addScaledVector(F, 0.5).add(V3(0.08, 0.14, 0))), look: hp_.clone(), fov: 34 }; }
       if (shot.type === 'reverse_tracking') { return { pos: clampP(hs.clone().addScaledVector(F, lerp3(1.6, 2.4, K)).add(V3(0, -0.05, 0))), look: hs.clone().add(V3(0, -0.12, 0)), fov: 40 }; }
       void dt; }
     return camOld(sc, shot, t, st); }

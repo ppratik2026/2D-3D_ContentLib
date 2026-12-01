@@ -1,6 +1,13 @@
-# What Auto Video Studio can animate (v1.18)
+# What Auto Video Studio can animate (v1.19)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.19
+
+- **Speed:** slow motion, super slow, speed ramp, freeze frame (per shot; picture only).
+- **Transitions:** match cut, whip, zoom, glitch (plus fade, white, wipe, cut).
+- **Shots:** snap zoom out, yo-yo zoom, focus pull, split diopter, insert shot. **Looks:** silhouette, mirror / reflection, through the window.
+- All of these work in the editor and in the film script.
 
 ## v1.18
 

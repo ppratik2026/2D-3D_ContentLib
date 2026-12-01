@@ -1,0 +1,17 @@
+// Shared camera helpers (2D + 3D engines, compositor): which shot is on screen, speed (slow motion / ramp / freeze),
+// how each scene starts (transition), and the match cut (the new scene opens with the same framing as the last shot).
+export function transIn(tl, i) { return tl.edits?.trans?.[i] ?? tl.scenes?.[i]?.trans ?? tl.transDefault ?? 'fade'; }
+export function rawShot(tl, t) { let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s; }
+export function shotAt(tl, t) { if (tl._forceWide) return { type: 'wide' };
+  const S = tl.scenes || []; for (let i = 1; i < S.length; i++) { const sc = S[i]; if (t < sc.start || t >= sc.start + 1.6) continue; if (transIn(tl, i) !== 'match') break; // match cut: copy the last framing of the previous scene
+    const own = rawShot(tl, t); if (own && own.t0 > sc.start + 0.05) break; const prev = rawShot(tl, sc.start - 0.05); if (!prev || prev.type === 'wide') break;
+    const pc = S[i - 1].cast || [], nc = (sc.cast || []).filter((c) => c !== 'narrator'); const k = pc.filter((c) => c !== 'narrator').indexOf(prev.char); const ch = nc[Math.max(0, k)] || nc[0];
+    return { ...prev, t0: sc.start, t1: sc.start + 1.6, char: ch, listener: nc.find((c) => c !== ch), move: 'cut' }; }
+  return rawShot(tl, t) || { type: 'wide' }; }
+// visual time: slow motion, speed ramp and freeze frame bend the picture's clock inside one shot (sound stays normal)
+export function warpTime(tl, t) { if (tl._forceWide) return t; const s = rawShot(tl, t); if (!s || !s.speed || !(s.t1 > s.t0)) return t; const a = s.t0, L = s.t1 - s.t0, u = Math.min(1, Math.max(0, (t - a) / L));
+  if (s.speed === 'slow') return a + (t - a) * 0.4;
+  if (s.speed === 'superslow') return a + (t - a) * 0.2;
+  if (s.speed === 'freeze') return a + Math.min(t - a, Math.min(0.6, L * 0.3));
+  if (s.speed === 'ramp') { const g = u < 0.3 ? u * 1.6 : u < 0.7 ? 0.48 + (u - 0.3) * 0.3 : 0.6 + (u - 0.7) * (0.4 / 0.3); return a + g * L; } // fast → slow → fast, ends on time
+  return t; }

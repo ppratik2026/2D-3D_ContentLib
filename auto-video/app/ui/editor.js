@@ -7,15 +7,16 @@ const parseT = (v) => { const p = String(v).trim().split(':').map(Number); if (p
 let PX = 44; // timeline pixels per second (zoom)
 const SHOT_GROUPS = {
   'Size': { wide: 'Wide (whole place)', static: 'Static (locked, no movement)', full: 'Full body', medium: 'Medium (waist up)', speaker: 'Speaker', two: 'Two-shot (2 people)', cu: 'Close-up', ecu: 'Extreme close-up (eyes)', react: 'Reaction close-up', hands: 'Hands', vehicle: 'Vehicle' },
+  'Look': { silhouette: 'Silhouette (dark shape, sunset)', mirror: 'Mirror / reflection shot', window: 'Through the window (frame in frame)' },
   'Angle': { low: 'Low angle (looks strong)', high: 'High angle (looks small)', top_down: 'Top down (straight from above)', ots: 'Over the shoulder (OTS)', pov: 'POV (through their eyes)', selfie: 'Selfie (phone at arm\'s length)', dutch: 'Dutch tilt (tension)' },
   'Movement': { pan: 'Pan (turn left / right)', tilt_up: 'Tilt up (feet → face)', tilt_down: 'Tilt down (face → feet)', push: 'Push in / Dolly in', pull: 'Pull out / Dolly out', follow: 'Tracking (follow)', side_tracking: 'Side tracking', reverse_tracking: 'Reverse tracking (camera walks backwards in front)', s_curve: 'S-curve tracking', truck: 'Truck (slide sideways)', arc: 'Arc (half circle)', orbit: 'Orbit (circle around)', crane_up: 'Crane up (rise above)', crane_down: 'Crane down', handheld: 'Handheld (shaky, live)' },
-  'Special': { crash_zoom: 'Crash zoom (very fast zoom in)', dolly_zoom: 'Dolly zoom (vertigo effect)', whip_pan: 'Whip pan (fast blur swing)', rack_focus: 'Rack focus (blur → sharp)', spiral: 'Spiral move (zoom + turn)', bullet_time: 'Bullet time (slow half circle)', fpv: 'FPV drone (fast fly-in)', aerial_orbit: 'Aerial orbit (drone circle)', top: 'Top view' } };
+  'Special': { snap_zoom_out: 'Snap zoom out (very fast zoom out)', yoyo: 'Yo-yo zoom (in → out)', focus_pull: 'Focus pull (from one person to the other)', split_diopter: 'Split diopter (near + far both sharp)', insert: 'Insert shot (hands / phone / object close-up)', crash_zoom: 'Crash zoom (very fast zoom in)', dolly_zoom: 'Dolly zoom (vertigo effect)', whip_pan: 'Whip pan (fast blur swing)', rack_focus: 'Rack focus (blur → sharp)', spiral: 'Spiral move (zoom + turn)', bullet_time: 'Bullet time (slow half circle)', fpv: 'FPV drone (fast fly-in)', aerial_orbit: 'Aerial orbit (drone circle)', top: 'Top view' } };
 const SHOTS = Object.assign({}, ...Object.values(SHOT_GROUPS));
 let ED = null; // { id, tl, bgs, moods, audio, t, playing, sel, dirty, tab }
 const ACTS = { 'Gestures': ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'cry', 'angry', 'clap', 'namaste', 'salute', 'hands_up', 'cower', 'look_around', 'shiver', 'pray', 'dance'], 'With things': ['phone', 'scroll_phone', 'drink', 'sip', 'read', 'write', 'examine', 'torch', 'type', 'eat', 'cook', 'sweep'], 'Body': ['sit', 'stand', 'lie', 'sleep', 'faint', 'enter', 'exit', 'run_exit'] };
 const EMOS = ['happy', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral'];
 const GEN_SFX = ['door', 'knock', 'thud', 'whoosh', 'sting', 'slap', 'boom', 'bark', 'meow', 'cheer', 'clank', 'gavel', 'click', 'screech', 'brake', 'cardoor', 'heartbeat', 'step', 'thunder', 'bell'];
-const TRANS = { fade: 'Fade through black', white: 'White flash', wipe: 'Wipe', cut: 'Hard cut' };
+const TRANS = { fade: 'Fade through black', white: 'White flash', wipe: 'Wipe', cut: 'Hard cut', match: 'Match cut (same framing)', whip: 'Whip transition (fast swing)', zoom: 'Zoom transition (punch through)', glitch: 'Glitch transition' };
 
 const audio = new Audio();
 const T = () => ED.t;
@@ -114,6 +115,7 @@ function drawSide() { if (!ED) return; const tabs = `<div class="chips edtabs">$
   if (kind === 'cam' || kind === 'mycam') { const s = kind === 'cam' ? ED.tl.shots[+idx] : ed().cams[+idx]; const people = visChars(sceneAt(s.t0));
     h = `<h3>Camera ${fmt(s.t0)}–${fmt(s.t1)}${kind === 'mycam' ? ' (your change)' : ''}</h3>
       <label>Angle / movement<select id="cType">${Object.entries(SHOT_GROUPS).map(([g, o]) => `<optgroup label="${g}">${Object.entries(o).map(([k, v]) => `<option value="${k}"${k === s.type ? ' selected' : ''}>${v}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label>Speed<select id="cSpeed"><option value="">Normal</option>${[['slow', 'Slow motion (×0.4)'], ['superslow', 'Super slow (×0.2)'], ['ramp', 'Speed ramp (fast → slow → fast)'], ['freeze', 'Freeze frame']].map(([k, v]) => `<option value="${k}"${s.speed === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Direction (pan, truck, orbit, whip, dutch…)<select id="cDir"><option value="">→ right</option><option value="left"${s.dir === 'left' ? ' selected' : ''}>← left</option></select></label>
       <label>On<select id="cChar"><option value="">—</option>${people.map((id) => `<option value="${esc(id)}"${id === s.char ? ' selected' : ''}>${esc(chName(id))}</option>`).join('')}</select></label>
       <label>Listener (over-the-shoulder)<select id="cList"><option value="">—</option>${people.map((id) => `<option value="${esc(id)}"${id === s.listener ? ' selected' : ''}>${esc(chName(id))}</option>`).join('')}</select></label>
@@ -156,7 +158,7 @@ function bindSide(kind, idx) { const on = (sel, ev, fn) => { const el = $(sel); 
   if (is3D() && !kind) { const side = $('#edSide'); side.querySelector('#sBg')?.closest('label')?.remove(); side.querySelector('#sZoom')?.closest('.row')?.remove(); side.querySelectorAll('.edch').forEach((x) => x.remove());
     const h3 = [...side.querySelectorAll('h3')].find((x) => /People at the start/.test(x.textContent)); if (h3) { h3.nextElementSibling?.remove(); h3.outerHTML = '<div class="small muted">3D style: the 3D set and where people stand are chosen automatically. Use the Camera track for angles, the Palette for actions and faces, and the Dialogue track for voices.</div>'; } }
   if (kind === 'cam' || kind === 'mycam') { const src = kind === 'cam' ? ED.tl.shots[idx] : ed().cams[idx];
-    const val = () => ({ type: $('#cType').value, char: $('#cChar').value || undefined, listener: $('#cList').value || undefined, dir: $('#cDir').value || undefined });
+    const val = () => ({ type: $('#cType').value, char: $('#cChar').value || undefined, listener: $('#cList').value || undefined, dir: $('#cDir').value || undefined, speed: $('#cSpeed').value || undefined });
     on('#cMove', 'onchange', (e) => { src.move = e.target.value || undefined; changed(); drawAll(); });
     on('#cApply', 'onclick', () => { if (kind === 'mycam') Object.assign(src, val()); else (ed().cams ||= []).push({ t0: src.t0, t1: src.t1, move: src.move, ...val() }); changed(); drawAll(); });
     on('#cT0', 'onchange', (e) => { src.t0 = Math.max(0, Math.min(src.t1 - 0.5, +e.target.value)); changed(); drawAll(); }); on('#cT1', 'onchange', (e) => { src.t1 = Math.min(ED.tl.duration, Math.max(src.t0 + 0.5, +e.target.value)); changed(); drawAll(); });

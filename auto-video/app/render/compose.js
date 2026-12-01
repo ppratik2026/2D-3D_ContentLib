@@ -1,3 +1,4 @@
+import { transIn, rawShot } from '../../remotion/engine/camfx.js';
 // Canvas-2D compositor for the Chrome renderer: 3D frame + look (filters, grain, vignette, bars) + subtitles + title/end cards.
 // Same looks and subtitle styles as the Remotion version (remotion/Story.jsx).
 const FONT = '"Poppins","Noto Sans","Noto Sans Devanagari","Nirmala UI","Mangal","Segoe UI","DejaVu Sans",Arial,sans-serif';
@@ -52,7 +53,7 @@ export function makeComposer(W, H) {
   }
   // between scenes: fade through black (default), white flash, wipe, or a hard cut (Timeline editor → scene → "Into this scene")
   function transition(ctx, tl, t) { const D = 0.35;
-    for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; if (Math.abs(t - s0) >= D) continue; const kind = tl.edits?.trans?.[i] ?? tl.transDefault ?? 'fade'; if (kind === 'cut') return;
+    for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; if (Math.abs(t - s0) >= D) continue; const kind = transIn(tl, i); if (['cut', 'match', 'whip', 'zoom', 'glitch'].includes(kind)) return;
       const k = 1 - Math.abs(t - s0) / D; ctx.save();
       if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
       else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
@@ -90,11 +91,29 @@ export function makeComposer(W, H) {
     const r = s.type === 'dutch' ? 0.13 * (s.dir === 'left' ? -1 : 1) : s.type === 'handheld' ? hh : s.type === 'selfie' ? hh * 1.6 + 0.04 : s.type === 'pov' ? hh * 0.8 : s.type === 'fpv' ? Math.sin(t * 1.9) * 0.06 : s.type === 'spiral' ? 0.28 * K * (s.dir === 'left' ? -1 : 1) + 0.0001
       : ['orbit', 'arc', 'aerial_orbit', 'bullet_time'].includes(s.type) ? Math.sin(K * Math.PI * 2) * 0.03 + 0.0001 : s.type === 's_curve' ? Math.sin(K * Math.PI * 2) * 0.025 + 0.0001 : 0; if (!r) return 0;
     const into = s.move === 'cut' ? 1 : Math.min(1, (t - s.t0) / 0.6), out = s.move === 'cut' ? 1 : Math.min(1, (s.t1 - t) / 0.6); const k = Math.min(into, out); return r * (k * k * (3 - 2 * k)); }
+  // v1.19 transitions that move the picture: whip (slide + motion blur), zoom (punch through), glitch (digital break-up)
+  function transFx(tl, t) { const D = 0.32; for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; if (Math.abs(t - s0) >= D) continue; const kind = transIn(tl, i); if (!['whip', 'zoom', 'glitch'].includes(kind)) return null;
+      const k = 1 - Math.abs(t - s0) / D; const before = t < s0; return { kind, k: k * k, before }; } return null; }
+  function glitch(ctx, k, frame) { const n = 6 + Math.floor(k * 10); for (let i = 0; i < n; i++) { const y = Math.floor(hash(i, frame) * H), h = 6 + Math.floor(hash(i, frame + 7) * 40); const dx = (hash(i, frame + 3) - 0.5) * 120 * k;
+      try { ctx.drawImage(ctx.canvas, 0, y, W, h, dx, y, W, h); } catch {} }
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.35 * k; ctx.fillStyle = frame % 2 ? '#ff0040' : '#00e5ff'; ctx.fillRect(0, Math.floor(hash(3, frame) * H), W, 4 + 20 * k); ctx.restore(); }
+  // v1.19 looks on a shot: silhouette, mirror, through the window; freeze-frame flash
+  function shotLook(ctx, tl, t, frame) { const s = rawShot(tl, t); if (!s || tl._forceWide) return;
+    if (s.type === 'silhouette') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ffd08a'); g.addColorStop(0.55, '#f08a3c'); g.addColorStop(1, '#5a1a05'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'screen'; const sun = ctx.createRadialGradient(W * 0.62, H * 0.32, 10, W * 0.62, H * 0.32, H * 0.5); sun.addColorStop(0, 'rgba(255,230,170,0.55)'); sun.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H); ctx.restore(); vignette(ctx, 0.4); }
+    if (s.type === 'mirror') { ctx.save(); ctx.globalCompositeOperation = 'screen'; const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(255,255,255,0.18)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.1)'); g.addColorStop(0.66, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+      ctx.save(); ctx.strokeStyle = '#6b4a2b'; ctx.lineWidth = 46; ctx.strokeRect(23, 23, W - 46, H - 46); ctx.strokeStyle = '#c9a66b'; ctx.lineWidth = 6; ctx.strokeRect(46, 46, W - 92, H - 92); ctx.restore(); }
+    if (s.type === 'window') { ctx.save(); ctx.fillStyle = '#1b1410'; const m = 120; ctx.fillRect(0, 0, W, m * 0.8); ctx.fillRect(0, H - m * 0.8, W, m * 0.8); ctx.fillRect(0, 0, m * 1.4, H); ctx.fillRect(W - m * 1.4, 0, m * 1.4, H); ctx.fillRect(W / 2 - 9, 0, 18, H); ctx.fillRect(0, H / 2 - 9, W, 18);
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(180,200,230,0.07)'; ctx.fillRect(m * 1.4, m * 0.8, W - m * 2.8, H - m * 1.6); ctx.restore(); }
+    if (s.speed === 'freeze') { const d = t - s.t0, fz = Math.min(0.6, (s.t1 - s.t0) * 0.3); if (d >= fz && d < fz + 0.25) { ctx.save(); ctx.globalAlpha = 1 - (d - fz) / 0.25; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } if (d >= fz) grain(ctx, frame, 0.12); }
+    if (s.speed === 'slow' || s.speed === 'superslow') vignette(ctx, 0.18); }
   function blurAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0; const d = t - s.t0;
     if (s.type === 'whip_pan') return d < 0.35 ? 14 * (1 - d / 0.35) : 0; if (s.type === 'crash_zoom') return d < 0.3 ? 5 * (1 - d / 0.3) : 0; if (s.type === 'rack_focus') return d < 1.4 ? 7 * (1 - Math.min(1, Math.max(0, (d - 0.2) / 1.0))) : 0; if (s.type === 'fpv') return 0.8; return 0; }
   return function compose(ctx, src, tl, t, frame) {
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
-    ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } ctx.filter = f; const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
+    ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
+    ctx.filter = f; if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
+    const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
     const wx = sc.weather || 'none';
     if (wx === 'rain' || wx === 'storm') { ctx.fillStyle = 'rgba(20,30,60,0.18)'; ctx.fillRect(0, 0, W, H); rain(ctx, frame, wx === 'storm' ? 320 : 200, wx === 'storm' ? 0.45 : 0.32); }
     if (wx === 'underwater') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(40,140,190,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'screen';
@@ -111,6 +130,7 @@ export function makeComposer(W, H) {
     if (look === 'horror') { vignette(ctx, 0.75); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.25)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.3); }
     if (look === 'vivid') vignette(ctx, 0.2);
     for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    shotLook(ctx, tl, t, frame); { const tf2 = transFx(tl, t); if (tf2?.kind === 'glitch') glitch(ctx, tf2.k, frame); if (tf2?.kind === 'zoom' || tf2?.kind === 'whip') { ctx.save(); ctx.globalAlpha = 0.25 * tf2.k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } }
     transition(ctx, tl, t); subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
   };
 }
