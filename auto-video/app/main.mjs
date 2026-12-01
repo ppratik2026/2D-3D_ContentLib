@@ -255,7 +255,7 @@ const H = {
     const fixed = [...(se ? se.characters : []), ...castLib.getCast([...(o.leadId ? [o.leadId] : []), ...(o.castIds || [])]).map(castLib.toStoryChar)];
     try { const idea = o.topics?.length ? topicIdea(o.topics[0]) + (o.idea ? ' ' + o.idea : '') : o.idea || '';
       const r = await planCast({ category: o.category, minutes: Number(o.minutes) || 2, idea, chain, language: o.language, fixed, plan: { lead: o.leadId || null, mains: Number(o.mains) || 0 }, series: se, chars: o.chars || 'auto', onLog: (m) => { try { e.sender.send('topics:log', m); } catch {} } });
-      for (const c of r.characters) { const f = fixed.find((x) => x.id === c.id || x.name.toLowerCase() === c.name.toLowerCase()); if (f?.castId) c.castId = f.castId; }
+      for (const c of r.characters) { const f = fixed.find((x) => x.id === c.id || x.name.toLowerCase() === c.name.toLowerCase()); if (f?.castId) c.castId = f.castId; if (f?.model) c.model = f.model; }
       return { ok: true, ...r, idea }; } catch (err) { return { ok: false, msg: err.message }; } },
   // ---- timeline editor (job paused after the voices) ----
   'editor:get': (id) => { const j = queue.find((x) => x.id === id); if (!j || j.status !== 'edit') throw new Error('This video is not waiting for the editor');
@@ -520,7 +520,7 @@ function createWindow() {
       app.quit(); return; }
     if (process.argv.includes('--v116-ui')) { const js = (c) => win.webContents.executeJavaScript(c); const shot = async (n) => fs.writeFileSync(path.join(dir, n), (await win.webContents.capturePage()).toPNG()); await wait(1500);
       await js(`document.querySelector('#fmt [data-f=series]').click(); 1`); await wait(1200); await js(`document.querySelector('#seriesBox').scrollIntoView(); document.querySelector('.sercard [data-a=eps]')?.click(); 1`); await wait(1200); await shot('v_series.png');
-      await js(`document.querySelector('#castPick').scrollIntoView({ block: 'center' }); document.querySelector('#castPick .ddbtn')?.click(); 1`); await wait(800); await shot('v_cast.png');
+      await js(`document.querySelector('#castPick').scrollIntoView({ block: 'center' }); document.querySelector('#castPick .ddbtn')?.click(); document.querySelector('#castPick .ddlist').scrollTop = 99999; 1`); await wait(800); await shot('v_cast.png'); console.log('LEAD OPTIONS', await js(`[...document.querySelectorAll('#leadSel optgroup')].map((g) => g.label + ': ' + g.children.length).join(' | ')`));
       await js(`document.querySelector('#castPick .ddpanel').hidden = true; document.querySelector('#fmt [data-f=single]').click(); document.querySelector('#storyMode [data-m=mine]').click(); const t = document.querySelector('#myStory'); t.value = ${JSON.stringify(fs.existsSync(process.env.AV_SCRIPT || '') ? fs.readFileSync(process.env.AV_SCRIPT, 'utf8') : 'Ravi: Hi')}; t.oninput(); document.querySelector('#myMode').scrollIntoView({ block: 'start' }); 1`); await wait(1500); await shot('v_mine.png'); await js(`document.querySelector('.bdwrap').scrollIntoView({ block: 'start' }); 1`); await wait(500); await shot('v_break.png');
       await js(`window.dispatchEvent(new CustomEvent('av-call', { detail: { ch: 'editor:revoice', id: 99999 } })); 1`); await wait(2600); await shot('v_loader.png'); app.quit(); return; }
     if (process.argv.includes('--new-ui')) { const js = (c) => win.webContents.executeJavaScript(c); const shot = async (n) => fs.writeFileSync(path.join(dir, n), (await win.webContents.capturePage()).toPNG());
