@@ -101,7 +101,7 @@ async function shape(file, pitch, speed) {
 export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgress = () => {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const lib = Object.fromEntries([...VOICE_LIB, ...VOICE_LIB_EN].map((v) => [v.id, v]));
-  for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; }
+  for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; if (l.rec && fs.existsSync(l.rec)) { l.voice = { id: 'rec', engine: 'rec', pitch: 1, speed: 1 }; fs.copyFileSync(l.rec, l.file); } } /* v1.27: a line with your own recorded voice uses that file */
   let done = 0; const tick = () => onProgress(done, lines.length);
   // Piper groups
   const piperGroups = {}; for (const l of lines) if (l.voice.engine === 'piper') (piperGroups[l.voice.base] ||= []).push(l);
@@ -130,7 +130,7 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
   // pitch / speed shaping per voice
   // emotion → a little faster / slower and higher / lower (like a real actor), plus the editor's own per-line tune
   const EMO = { angry: [1.07, 1.03], surprised: [1.05, 1.06], scared: [1.08, 1.05], happy: [1.04, 1.03], laugh: [1.04, 1.04], sad: [0.9, 0.97], tired: [0.9, 0.96], worried: [0.97, 1.0] };
-  for (const l of lines) { const [es, ep] = l.voice.engine === 'eleven' ? [1, 1] : EMO[l.emotion] || [1, 1]; const tn = l.tune || {}; await shape(l.file, l.voice.pitch * ep * (Number(tn.pitch) || 1), l.voice.speed * es * (Number(tn.speed) || 1)); }
+  for (const l of lines) { if (l.voice.engine === 'rec') continue; const [es, ep] = l.voice.engine === 'eleven' ? [1, 1] : EMO[l.emotion] || [1, 1]; const tn = l.tune || {}; await shape(l.file, l.voice.pitch * ep * (Number(tn.pitch) || 1), l.voice.speed * es * (Number(tn.speed) || 1)); }
   onProgress(lines.length, lines.length);
   for (const l of lines) { const w = readWav(l.file); l.duration = w.duration; l.mouth = envelope(w.samples, w.rate, FPS); const vs = visemes(w.samples, w.rate, FPS); l.vw = vs.vw; l.vr = vs.vr; l.voiceId = l.voice.id; delete l.voice; delete l.say; }
   return lines;

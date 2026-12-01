@@ -34,6 +34,7 @@ const seriesLib = await import('../pipeline/series.mjs');
 const { findTopics, topicIdea } = await import('../pipeline/topics.mjs');
 const { englishReady, ensureEnglish } = await import('../pipeline/setup.mjs');
 const ffmpegPath = (await import('ffmpeg-static')).default;
+if (process.argv.includes('--fake-mic')) { app.commandLine.appendSwitch('use-fake-device-for-media-stream'); app.commandLine.appendSwitch('use-fake-ui-for-media-stream'); } // tests only
 const { autoUpdater } = (await import('electron-updater')).default;
 
 // ---------- auto update (installed version, from GitHub Releases) ----------
@@ -329,8 +330,14 @@ const H = {
   'sounds:update': (o) => sounds.updateSound(o.id, o.patch),
   'sounds:delete': (id) => sounds.deleteSound(id),
   // ---- scene templates (staging saved from the editor) ----
+  // v1.27 your own voice for a line: recorded with the microphone (base64 audio) or an audio file → mono 24 kHz WAV in the job folder
+  'voice:record': async (o, e) => { const d = path.join(edWork(o.id), 'recs'); fs.mkdirSync(d, { recursive: true }); const key = String(o.key || 'line').replace(/[^\w-]+/g, '_'); let src = null;
+    if (o.data) { src = path.join(d, key + '_' + Date.now() + '.webm'); fs.writeFileSync(src, Buffer.from(String(o.data), 'base64')); }
+    else { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Your voice for this line', properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'm4a', 'ogg', 'webm', 'aac', 'flac', 'opus'] }] }); if (r.canceled || !r.filePaths[0]) return null; src = r.filePaths[0]; }
+    const out = path.join(d, key + '_' + Date.now() + '.wav'); await ffmpeg(['-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', '24000', '-af', 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,apad=pad_dur=0.15', '-c:a', 'pcm_s16le', out]);
+    if (o.data) fs.rmSync(src, { force: true }); return { file: out, url: 'file://' + out }; },
   'poselib:list': () => { try { return JSON.parse(fs.readFileSync(path.join(STATE, 'my_poses.json'), 'utf8')); } catch { return []; } },
-  'poselib:save': (p) => { const l = H['poselib:list']().filter((x) => x.name !== p.name); l.push({ name: String(p.name || 'My pose').slice(0, 60), pose: p.pose || {}, saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'my_poses.json'), JSON.stringify(l, null, 2)); return l; },
+  'poselib:save': (p) => { const l = H['poselib:list']().filter((x) => x.name !== p.name); l.push({ name: String(p.name || 'My pose').slice(0, 60), pose: p.pose || {}, ...(Array.isArray(p.clip) ? { clip: p.clip } : {}), saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'my_poses.json'), JSON.stringify(l, null, 2)); return l; },
   'poselib:delete': (name) => { const l = H['poselib:list']().filter((x) => x.name !== name); fs.writeFileSync(path.join(STATE, 'my_poses.json'), JSON.stringify(l, null, 2)); return l; },
   'tpl:list': () => { try { return JSON.parse(fs.readFileSync(path.join(STATE, 'scene_templates.json'), 'utf8')); } catch { return []; } },
   'tpl:save': (t) => { const l = H['tpl:list']().filter((x) => x.name !== t.name); l.push({ ...t, saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'scene_templates.json'), JSON.stringify(l, null, 2)); return l; },
@@ -548,6 +555,24 @@ function createWindow() {
       await js(`document.querySelector('.edtabs [data-tab=edit]').click(); document.querySelector('.blk.scene')?.click(); 1`); await wait(1000); await shot('ms_scene.png');
       const p0 = await js(`document.querySelectorAll('#apWho option').length`); await js(`document.querySelector('#apAdd')?.click(); 1`); let msg = ''; for (let i = 0; i < 90 && !/Added/.test(msg); i++) { await wait(1000); msg = await js(`document.querySelector('#edMsg').textContent`); } await wait(2000); await shot('ms_added.png');
       const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const sc = t.scenes[0]; const cs = sc.cast.filter((x) => x !== 'narrator'); console.log('ADD PERSON', p0, msg, JSON.stringify(sc.cast));
+      if (process.argv.includes('--v127')) { const S3 = () => js(`JSON.stringify(window.__edState4())`); const msg = () => js(`document.querySelector('#edMsg').textContent`); const scn = () => js(`document.querySelector('.blk.scene').click(); 1`);
+        await scn(); await wait(800); await js(`window.__edSeek(${sc.start + 1}, true); document.querySelector('.blk.scene').click(); 1`); await wait(800);
+        await js(`(() => { const s = document.querySelector('.edch select[data-k=layer]'); s.value = '2'; s.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`); await wait(800); console.log('LAYER', await S3());
+        await js(`document.querySelectorAll('.edch')[1].querySelector('[data-look]').click(); 1`); await wait(1000);
+        await js(`(() => { const set = (f, v) => { const el = document.querySelector('[data-lk=' + f + ']'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }; set('outfit', 'police'); set('hat', 'cap'); set('top_color', '#ffcc00'); return 1; })()`); await wait(4000); await shot('f_look.png'); console.log('LOOK', await S3());
+        await js(`window.__edSeek(${sc.start + 1}, true); document.querySelector('.blk.scene').click(); 1`); await wait(800); await js(`window.__edSeek(${sc.start + 4}, true); 1`); await wait(500); await js(`document.querySelectorAll('.edch')[2].querySelector('[data-showbtn=appear]').click(); 1`); await wait(800); console.log('SHOW', await S3(), await msg()); await js(`document.querySelector('#swFx').value = 'spin'; document.querySelector('#swFx').onchange({ target: document.querySelector('#swFx') }); 1`); await wait(300);
+        await js(`window.__edSeek(${sc.start + 6}, true); document.querySelector('.blk.scene').click(); 1`); await wait(800); await js(`document.querySelector('#grpForm').value = 'line'; document.querySelector('#grpGo').click(); 1`); await wait(300);
+        await js(`(() => { const r = document.querySelector('#edOv').getBoundingClientRect(); document.querySelector('#edOv').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.85 })); return 1; })()`); await wait(800); console.log('GROUP', await S3(), await msg());
+        await js(`document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(500); await js(`window.__edSeek(${sc.start + 2}, true); document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(500); await js(`[...document.querySelectorAll('.chip.pal')].find((c) => c.dataset.it.includes('"name":"wave_high"')).click(); 1`); await wait(800);
+        await js(`document.querySelector('#pMyName').value = 'Test move'; document.querySelector('#pMyClip').click(); 1`); await wait(1200); console.log('CLIP', await msg());
+        await js(`window.__edSeek(${sc.start + 1}, true); document.querySelector('.blk.scene').click(); 1`); await wait(800); await js(`document.querySelector('#cpMirror').checked = true; document.querySelector('#cpGo').click(); 1`); await wait(800); console.log('COPY', await S3(), await msg());
+        await js(`window.__edSeek(${sc.start + 3}, true); document.querySelector('.blk.scene').click(); 1`); await wait(800); await js(`document.querySelector('#nlText').value = 'Mera apna awaaz test'; document.querySelector('#nlAdd').click(); 1`); for (let i = 0; i < 90; i++) { await wait(1000); if (JSON.parse(await S3()).lines > 0) break; } await wait(1500);
+        await js(`document.querySelector('.blk.line').click(); 1`); await wait(800); await js(`document.querySelector('#lrRec').click(); 1`); await wait(2500); console.log('REC', await js(`document.querySelector('#lrMsg').textContent`)); await js(`document.querySelector('#lrStop').click(); 1`);
+        for (let i = 0; i < 90; i++) { await wait(1000); const m = await msg(); if (/voice is in|⚠/.test(m) || /⚠/.test(await js(`document.querySelector('#lrMsg')?.textContent || ''`))) break; } console.log('REC DONE', await msg(), await js(`document.querySelector('#lrMsg')?.textContent || ''`), await S3());
+        await js(`window.__edSeek(${sc.start + 0.5}, true); 1`); await wait(1500); await shot('f_before.png'); await js(`window.__edSeek(${sc.start + 4.3}, true); 1`); await wait(1500); await shot('f_appear.png'); await js(`window.__edSeek(${sc.start + 9}, true); 1`); await wait(1500); await shot('f_group.png');
+        const T = JSON.parse(await js(`JSON.stringify(window.__edTl())`)); fs.writeFileSync(path.join(dir, 'v127_tl.json'), JSON.stringify(T.edits, null, 1));
+        if (process.argv.includes('--render')) { H['editor:render']({ id: j.id, tl: T }); for (let i = 0; i < 600 && j.status !== 'done' && j.status !== 'error'; i++) await wait(1000); console.log('EDIT RENDER', j.status, j.error || '', j.folder || '', JSON.stringify({ s0: sc.start, line: T.lines[0] && [T.lines[0].start, T.lines[0].end, T.lines[0].rec] })); }
+        app.quit(); return; }
       if (process.argv.includes('--v126')) { const S3 = () => js(`JSON.stringify(window.__edState3())`); console.log('S3 start', await S3());
         await js(`document.querySelector('.blk.scene').click(); 1`); await wait(800); await js(`window.__edSeek(5, true); document.querySelector('.blk.scene').click(); 1`); await wait(800);
         await js(`document.querySelector('#nlText').value = 'Ye lo, tumhare liye ek gift'; document.querySelector('#nlAdd').click(); 1`); for (let i = 0; i < 90; i++) { await wait(1000); if (JSON.parse(await S3()).lines > 0) break; } await wait(2000); console.log('S3 line', await S3());

@@ -1,6 +1,15 @@
-# What Auto Video Studio can animate (v1.26)
+# What Auto Video Studio can animate (v1.27)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.27
+
+- **Group moves:** several people walk together (keep spacing, line, follow, circle).
+- **Layers and appear / disappear:** front / back per person; appear or vanish with fade, pop, spin or instantly.
+- **My moves:** save a run of poses as a reusable move.
+- **Copy / mirror moves** from one person to another.
+- **Clothes per scene** (2D styles).
+- **Your own voice:** record a line with the microphone or use an audio file; lip-sync follows it.
 
 ## v1.26
 

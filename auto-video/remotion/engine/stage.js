@@ -131,6 +131,15 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     if (a.shadow) { const au = makeAura('#ff3a26'); au.scale.set(a.height * 1.25, a.height * 1.5, 1); au.position.set(0, a.height * 0.52, -0.3); au.renderOrder = -1; h.add(au); a.aura = au; } /* inner voice: black figure in a red glow */
     actors[ch.id] = a; holders[ch.id] = { h, pivot, sh, clip }; h.visible = false;
   }
+  // v1.27 costume change per scene: a second drawing of the same person with other clothes (2D styles)
+  const baseActor = { ...actors }; const variants = {};
+  for (const [si, m] of Object.entries(tl.edits?.looks || {})) for (const [id, look] of Object.entries(m || {})) { const ch = tl.story.characters.find((c) => c.id === id); if (!ch || !holders[id] || !(tl.flat || tl.bean) || !look || !Object.keys(look).length) continue;
+    const v = (tl.bean ? createBeanActor : createFlatActor)(scene, { ...ch, ...look }); v.o.parent?.remove(v.o); holders[id].pivot.add(v.o); v.o.visible = false; const clip = holders[id].clip; v.o.traverse((x) => { if (x.isMesh) (Array.isArray(x.material) ? x.material : [x.material]).forEach((q) => { q.clippingPlanes = [clip]; }); }); (variants[id] ||= {})[si] = v; }
+  // v1.27 appear / disappear (fade, pop, spin, cut) and front / back layer
+  function showFx(sc, id, t) { const L = (tl.edits?.shows || []).filter((x) => x.scene === sc.index && x.char === id).sort((a, b) => a.at - b.at); if (!L.length) return null; let on = L[0].mode !== 'appear', k = 1, fx = 'cut';
+    for (const x of L) { const t0 = sc.start + (Number(x.at) || 0), d = x.fx === 'cut' ? 0.001 : Math.max(0.15, Number(x.dur) || 0.6); if (t < t0) break; const q = Math.min(1, (t - t0) / d); fx = x.fx || 'fade'; if (x.mode === 'appear') { on = true; k = q; } else { on = q < 1; k = 1 - q; } }
+    return { on, k, fx }; }
+  function setAlpha(a, k) { if (k >= 1 && !a._alphaOn) return; if (!a._mats) { a._mats = []; a.o.traverse((m) => { if (m.isMesh) for (const x of [].concat(m.material)) a._mats.push([x, x.transparent, x.opacity]); }); } for (const [x, tr, op] of a._mats) { x.transparent = tr || k < 1; x.opacity = op * k; } a._alphaOn = k < 1; }
   // vehicles
   const vehicles = {};
   for (const v of tl.vehicles || []) { const m = makeVehicle(v.type, v.color, grad); m.front ??= m.type === 'train' ? 8.1 : m.len / 2; m.rear ??= m.type === 'train' ? 26.2 : m.len / 2; m.group.visible = false; scene.add(m.group); vehicles[v.key] = m; }
@@ -566,6 +575,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       m.group.rotation.x = 0; m.group.rotation.y = 0; const fy = rowY(b, v.row); const s = (heightAt(b, fy) / 1.7) * VSCALE; m.group.scale.setScalar(s); m.group.position.set(v.x * AR, 1 - fy + (v.alt || 0) + (m.floatY || 0) * s + (v.bob && !m.floatY && !m.air ? Math.abs(Math.sin(t * 17 + k.length)) * 0.004 : 0), zOf(fy) - 0.4); if (v.fly) { const ss = s * 0.22; m.group.scale.setScalar(ss); m.group.position.set(-0.4 * AR + v.fly.k * 2.0 * AR, 0.74 + Math.sin(v.fly.k * 3) * 0.02, 4); } m.set(t, { spin: v.spin, door: v.door, siren: v.siren, moving: v.bob ? 1 : 0 }); }
     // characters
     for (const id of Object.keys(actors)) holders[id].h.visible = false;
+    for (const id of Object.keys(variants)) { const want = variants[id][sc.index] || baseActor[id]; if (actors[id] !== want) { actors[id].o.visible = false; actors[id] = want; } }
     const st = S.C; const vis = []; const yawOf = {}; const ppOf = {};
     for (const [id, c] of Object.entries(st)) {
       const { h, pivot, sh, clip } = holders[id]; const a = actors[id]; clip.constant = 1e5;
@@ -581,8 +591,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (c.swim && !c.inV) { py -= 0.02 * sc_ * 1.7; if (sc.weather !== 'underwater') clip.constant = -(py + 0.13 * sc_); else py += 0.12; }
       if (c.jump) py += c.jump * 0.05 * sc_ * 1.7; if (S.FX.moving && !c.walk) py += Math.abs(Math.sin(t * 9 + px * 7)) * 0.0025;
       if (sc.weather === 'underwater' && !c.inV) { py += 0.01 + Math.sin(t * 1.3 + px * 5) * 0.006; }
+      const sf = showFx(sc, id, t); if (sf && !sf.on) show = false;
       if (!show) continue; h.visible = true; vis.push(id);
-      const childK = a.height / 1.7; h.scale.setScalar((sc_ * 1.7 * childK) / a.height); const wk = Number(a.ch?.width) || 1; if (wk !== 1) h.scale.x *= Math.max(0.7, Math.min(1.4, wk)); h.position.set(px, py, pz); h.rotation.y = 0;
+      const childK = a.height / 1.7; h.scale.setScalar((sc_ * 1.7 * childK) / a.height); const wk = Number(a.ch?.width) || 1; if (wk !== 1) h.scale.x *= Math.max(0.7, Math.min(1.4, wk)); const lay = Number(tl.edits?.layer?.[sc.index]?.[id]) || 0; h.position.set(px, py, pz + lay * 3); h.rotation.y = 0;
+      { const k = sf ? sf.k : 1; setAlpha(a, sf && (sf.fx === 'fade' || sf.fx === 'spin') ? k : 1); if (sf && k < 1) { if (sf.fx === 'pop') { const e = k < 1 ? 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) : 1; h.scale.multiplyScalar(Math.max(0.01, e)); } if (sf.fx === 'spin') { h.scale.x *= Math.cos((1 - k) * Math.PI * 3); h.scale.y *= 0.4 + 0.6 * k; } } sh.material = shadowMat; sh.scale.set(k, 0.45 * k, 1); }
       // lying down: roll the body flat, head towards the left
       pivot.rotation.z = c.swim ? -c.face * Math.PI / 2 * 0.92 : c.lie * Math.PI / 2; pivot.position.set(c.swim ? -c.face * 0.8 : c.lie * 0.85, c.swim ? 0.15 : c.lie * 0.12, 0);
     }
