@@ -219,8 +219,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   // editor actions (palette): gestures / sit / stand / lie … placed on the Actions track, relative to the scene start
   const MOVE_ACTS = new Set(['sit', 'stand', 'lie', 'sleep', 'faint', 'exit', 'enter', 'run_exit']);
   const evCache = new Map();
-  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); if (!acts.length) return sc.events; const key = sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
-    const ev = [...sc.events, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return base; const key = JSON.stringify(hid) + sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
     evCache.set(sc.index, { key, ev }); return ev; }
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {

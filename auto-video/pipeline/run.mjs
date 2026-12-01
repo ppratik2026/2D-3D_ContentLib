@@ -187,7 +187,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // timeline editor: changed dialogue → new voices for the changed lines and new timing (positions, background and audio edits stay)
 export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
-  let k = 0; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause']) if (l[f] != null) b[f] = l[f]; } }
+  let k = 0; const ref = []; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { ref[k] = { sc, b }; const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause', 'char']) if (l[f] != null) b[f] = l[f]; if (l._del) b._del = true; } }
+  for (const add of prev._addLines || []) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.text, hindi: add.text, english: add.text };
+    const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl);
+    if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
+  for (const sc of story.scenes) sc.beats = (sc.beats || []).filter((b) => !b._del); // editor: lines the user removed
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];

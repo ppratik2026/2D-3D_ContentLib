@@ -172,3 +172,5 @@ details summary{cursor:pointer;margin:10px 0}
 input[type=color]{height:36px;padding:2px 4px;min-width:60px;cursor:pointer}
 .blk.pose{background:#2f6e4f}.poserow{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;align-items:end}
 .planbox{margin:6px 0 10px}.planbox canvas{width:100%;border-radius:8px;cursor:grab;border:1px solid var(--line,#333)}.plantabs{display:flex;gap:6px;align-items:baseline;margin-bottom:4px;flex-wrap:wrap}
+.blk.act.story{background:repeating-linear-gradient(45deg,#24394a,#24394a 6px,#2c4458 6px,#2c4458 12px);border-style:dashed}
+.castdd .ddgroup{font-size:11px;font-weight:700;color:var(--acc,#ffb84d);padding:8px 6px 2px;text-transform:uppercase;letter-spacing:.5px}

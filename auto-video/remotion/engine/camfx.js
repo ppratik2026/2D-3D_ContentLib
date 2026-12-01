@@ -1,7 +1,8 @@
 // Shared camera helpers (2D + 3D engines, compositor): which shot is on screen, speed (slow motion / ramp / freeze),
 // how each scene starts (transition), and the match cut (the new scene opens with the same framing as the last shot).
 export function transIn(tl, i) { return tl.edits?.trans?.[i] ?? tl.scenes?.[i]?.trans ?? tl.transDefault ?? 'fade'; }
-export function rawShot(tl, t) { let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s; }
+export const shotKey = (x) => (+x.t0).toFixed(2);
+export function rawShot(tl, t) { let s = null; const hid = tl.edits?.hideShots; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1 && !(hid && hid.includes(shotKey(x)))) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s; }
 export function shotAt(tl, t) { if (tl._forceWide) return { type: 'wide' };
   const S = tl.scenes || []; for (let i = 1; i < S.length; i++) { const sc = S[i]; if (t < sc.start || t >= sc.start + 1.6) continue; if (transIn(tl, i) !== 'match') break; // match cut: copy the last framing of the previous scene
     const own = rawShot(tl, t); if (own && own.t0 > sc.start + 0.05) break; const prev = rawShot(tl, sc.start - 0.05); if (!prev || prev.type === 'wide') break;
