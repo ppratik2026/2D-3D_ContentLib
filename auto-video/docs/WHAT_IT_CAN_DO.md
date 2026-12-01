@@ -1,6 +1,14 @@
-# What Auto Video Studio can animate (v1.21)
+# What Auto Video Studio can animate (v1.24)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.24
+
+- **Character designer:** hair styles, outfits, hats, glasses, beards, bags, ties and every colour, live preview (front / side / back, expressions), duplicate, random look, generate up to 50 new 2D characters at once, pictures on every character card.
+
+## v1.23
+
+- **Edit everything:** move / stretch / delete any camera shot (AI shots too), change or delete the story's own actions, add or delete dialogue lines.
 
 ## v1.21
 

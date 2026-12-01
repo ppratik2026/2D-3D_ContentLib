@@ -148,7 +148,9 @@ Dadi: Beta, khana kha lo.
 
   <!-- CHARACTERS -->
   <section id="tab-chars" class="tab">
-    <div class="card"><div class="qhead"><div><b>Story characters</b><div class="muted small">Every character from your videos and series (2D / Bean / Flat styles): pick them again in New Video → Characters. Their name, look and voice stay the same.</div></div></div>
+    <div class="card"><div class="qhead"><div><b>Story characters</b><div class="muted small">Every character from your videos and series, and the ones you design. Pick them in New Video → Characters (or press <i>Use</i>). The look (colours, hair, clothes, glasses, hat, bag…) is drawn in the <b>Flat 2D</b> style; in the 3D styles a 3D model plays them.</div></div>
+      <div class="btns"><button id="castNew" class="primary" type="button">🎨 Design a new character</button><label class="inl">Make<input id="genN" type="number" min="1" max="50" value="20" style="width:64px"></label><select id="genG"><option value="mix">boys + girls</option><option value="male">only male</option><option value="female">only female</option></select><select id="genA"><option value="mix">all ages</option><option value="child">children</option><option value="young">young</option><option value="adult">adults</option><option value="old">old</option></select><button id="castGen" class="ghost" type="button">🎲 Generate new 2D characters</button></div></div>
+      <input id="castFind" placeholder="Search characters (name, role)…" style="margin:6px 0;max-width:360px">
       <div id="castList" class="castgrid"></div></div>
     <div class="grid2 chars">
       <div>
@@ -345,6 +347,14 @@ Dadi: Beta, khana kha lo.
   <textarea id="pmAnswer" rows="12" placeholder="Paste Gemini's answer (JSON) here"></textarea>
   <div class="btns"><span style="flex:1"></span><button id="pmCancel" class="ghost" type="button">Cancel</button><button id="pmOk" class="primary" type="button">Use this answer</button></div>
 </div></div>
+<div id="dzModal" class="modal" hidden><div class="card wide dz">
+  <div class="qhead"><div><h3 id="dzTitle" style="margin:0">🎨 Character designer</h3><div class="small muted">Design how the character looks (Flat 2D style). Changes show live on the left.</div></div><div class="btns"><span id="dzMsg" class="small muted"></span><button id="dzClose" class="ghost" type="button">Close</button></div></div>
+  <div class="dzgrid"><div class="dzprev"><canvas id="dzCanvas" width="360" height="460"></canvas>
+      <div class="chips" id="dzView"><span class="chip on" data-v="front">Front</span><span class="chip" data-v="side">Side →</span><span class="chip" data-v="side_l">← Side</span><span class="chip" data-v="back">Back</span></div>
+      <div class="chips" id="dzAnim"><span class="chip on" data-a="happy">😊 Smile</span><span class="chip" data-a="neutral/talk">🗣 Talk</span><span class="chip" data-a="happy/wave">👋 Wave</span><span class="chip" data-a="angry">😠 Angry</span><span class="chip" data-a="sad">😢 Sad</span><span class="chip" data-a="surprised">😮 Surprised</span></div></div>
+    <div id="dzForm" class="dzform"></div></div>
+  <div class="btns" style="justify-content:flex-end"><button id="dzRandom" class="ghost" type="button">🎲 Random look</button><button id="dzCopy" class="ghost" type="button">⧉ Duplicate (save as a copy)</button><button id="dzDelete" class="danger" type="button">🗑 Delete</button><button id="dzSave" class="primary" type="button">Save</button></div>
+</div></div>
 <div id="planModal" class="modal" hidden><div class="card wide plan">
   <div class="qhead"><div><h3 id="plTitle" style="margin:0">Plan</h3><div class="small muted">Check everything before the voices and the video are made. Changes apply to the whole video.</div></div><div class="btns"><button id="plClose" class="ghost" type="button">Later</button><button id="plOk" class="primary" type="button">Make the video ▶</button></div></div>
   <h3>Characters</h3><div id="plChars" class="cmrows"></div>
@@ -411,9 +421,11 @@ Dadi: Beta, khana kha lo.
 
 <script src="../build/preview.js"></script>
 <script src="../build/editor.js"></script>
+<script src="../build/designer.js"></script>
 <script type="module" src="editor.js"></script>
 <script type="module" src="extras.js"></script>
 <script type="module" src="loader.js"></script>
+<script type="module" src="designer.js"></script>
 <script type="module" src="ui.js"></script>
 <script type="module" src="studio.js"></script>
 </body></html>

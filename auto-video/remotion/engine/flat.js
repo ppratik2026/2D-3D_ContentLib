@@ -31,13 +31,19 @@ function outfit(ch) { // colours and extras from the role
   else if (/thief|chor|pickpocket|robber|criminal|accused/.test(r)) Object.assign(o, { top: '#2b2b30', stripes: '#e9e9ee', cap: '#2b2b30', mask: true });
   else if (/teacher|professor|clerk|scientist/.test(r)) o.glasses = true;
   if (ch.age === 'old') o.glasses = o.glasses || hash(ch.id) > 0.5;
+  // designer (v1.24): explicit outfit / accessories
+  const of = ch.outfit; if (of && of !== 'auto') { Object.assign(o, { coat: null, vest: null, stripes: null, robe: false, bands: false, badge: false, belt: false, bow: null, kurta: false, legs: INK });
+    if (of === 'coat') o.coat = ch.coat_color || '#1c1c22'; if (of === 'vest') { o.vest = ch.coat_color || '#2b3a55'; } if (of === 'stripes') o.stripes = ch.coat_color || '#e9e9ee'; if (of === 'police') Object.assign(o, { top: '#b59a63', legs: '#8c7548', badge: true, belt: true, cap: o.cap ?? '#8c7548' });
+    if (of === 'robe') Object.assign(o, { robe: true, bands: true }); if (of === 'kurta') o.kurta = true; if (of === 'apron') o.apron = ch.coat_color || '#f4f1ea'; if (of === 'jacket') o.coat = ch.coat_color || '#3d4f6e'; }
+  if (ch.top_color) o.top = ch.top_color;
+  if (ch.glasses) o.glasses = ch.glasses === 'none' ? false : ch.glasses; if (ch.hat) o.cap = ch.hat === 'cap' ? ch.hat_color || '#c0283a' : null; if (ch.tie && ch.tie !== 'none') o.bow = ch.tie === 'bow' ? ch.tie_color || '#c0283a' : null;
   return o;
 }
 
 export function createFlatActor(scene, ch) {
   const kid = ch.age === 'child', old = ch.age === 'old', fem = ch.gender === 'female';
   const H = (kid ? 1.15 : old ? 1.55 : fem ? 1.6 : 1.68) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.68; /* size: user height adjust */ const O = outfit(ch);
-  const skin = SKINS[Math.floor(hash(ch.id + 'skin') * SKINS.length)]; const hairC = old ? '#d9d9de' : ch.hair_color || '#1c1612';
+  const skin = /^#[0-9a-f]{6}$/i.test(ch.skin_color || '') ? ch.skin_color : SKINS[Math.floor(hash(ch.id + 'skin') * SKINS.length)]; const hairC = old ? '#d9d9de' : ch.hair_color || '#1c1612';
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body); // body: bob / lean / sit offset
   const legLen = 0.56 * k, thigh = legLen * 0.5, shin = legLen * 0.5, armU = 0.25 * k, armL = 0.24 * k, torsoH = 0.5 * k, torsoW = 0.36 * k, headR = 0.235 * k * (kid ? 1.1 : 1);
   const hipY = legLen, chestY = hipY + torsoH, headY = chestY + headR * 0.82;
@@ -45,7 +51,7 @@ export function createFlatActor(scene, ch) {
   // legs (back leg first, behind the body)
   const mkLimb = (len1, len2, w, color, z, handColor, foot) => { const top = new THREE.Group(); top.position.z = z; const up = bar(w, len1 + w, color); up.position.y = -len1 / 2; top.add(up);
     const knee = new THREE.Group(); knee.position.y = -len1; top.add(knee); const lo = bar(w, len2 + w, color); lo.position.y = -len2 / 2; knee.add(lo); const end = new THREE.Group(); end.position.y = -len2; knee.add(end);
-    if (foot) { const f = pill(0.13 * k, 0.07 * k, INK, 0.0, 0.001, 0.03 * k); f.position.set(0.035 * k, -0.015, 0); end.add(f); } else { const hnd = circle(0.045 * k, handColor, 0.014, 0.002); end.add(hnd); }
+    if (foot) { const f = pill(0.13 * k, 0.07 * k, ch.shoes_color || INK, 0.0, 0.001, 0.03 * k); f.position.set(0.035 * k, -0.015, 0); end.add(f); } else { const hnd = circle(0.045 * k, handColor, 0.014, 0.002); end.add(hnd); }
     return { top, knee, end }; };
   const legColor = O.robe ? INK : O.legs !== INK ? O.legs : fem ? '#3b3b48' : ch.bottom_color || '#2f3a4f'; const lw = 0.068 * k;
   const legB = mkLimb(thigh, shin, lw, shade(legColor, 0.68), -0.03, null, true), legF = mkLimb(thigh, shin, lw, legColor, 0.03, null, true);
@@ -57,7 +63,7 @@ export function createFlatActor(scene, ch) {
   for (const arm of [armB, armF]) { const sl = bar(armW * 2.1, armU * 0.55, arm === armB ? shade(sleeve, 0.8) : sleeve, 0.003); sl.position.y = -armU * 0.25; arm.top.add(sl); }
   // torso
   const torso = new THREE.Group(); torso.position.set(0, hipY + torsoH / 2 - 0.01, 0); body.add(torso);
-  const tH = O.robe ? torsoH + legLen * 0.55 : torsoH; const tY = O.robe ? -legLen * 0.27 : 0;
+  const tH = O.robe ? torsoH + legLen * 0.55 : O.kurta ? torsoH + legLen * 0.32 : torsoH; const tY = O.robe ? -legLen * 0.27 : O.kurta ? -legLen * 0.16 : 0;
   const t0 = pill(torsoW, tH, O.coat || O.top, 0.02, 0, torsoW * 0.45); t0.position.y = tY; torso.add(t0);
   const deco = new THREE.Group(); torso.add(deco); const torsoMain = torso; { const torso = deco; // front details (hidden in back view)
   if (O.stripes) for (let i = 0; i < 5; i++) { const s = bar(torsoW * 0.92, 0.035 * k, O.stripes, 0.004); s.position.y = -tH / 2 + 0.08 * k + i * 0.08 * k; torso.add(s); }
@@ -66,6 +72,8 @@ export function createFlatActor(scene, ch) {
   if (O.bow) { const b1 = circle(0.028 * k, O.bow, 0.008, 0.01); b1.position.set(-0.03 * k, tH / 2 - 0.05 * k, 0); const b2 = circle(0.028 * k, O.bow, 0.008, 0.01); b2.position.set(0.03 * k, tH / 2 - 0.05 * k, 0); torso.add(b1, b2); }
   if (O.bands) { for (const dx of [-0.018, 0.018]) { const b = bar(0.03 * k, 0.11 * k, '#f7f7f5', 0.01); b.position.set(dx * k, tH / 2 - 0.08 * k + tY, 0); torso.add(b); } }
   if (O.badge) { const b = circle(0.025 * k, '#e8b923', 0.006, 0.01); b.position.set(-torsoW * 0.22, tH * 0.2, 0); torso.add(b); }
+  if (ch.tie === 'tie') { const tc = ch.tie_color || '#c0283a'; const knot = pill(0.05 * k, 0.04 * k, tc, 0.006, 0.012); knot.position.y = tH / 2 - 0.05 * k + tY; torso.add(knot); const tl_ = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.022, 0], [0.022, 0], [0.03, -0.2], [0, -0.24], [-0.03, -0.2]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(tc)); tl_.position.set(0, tH / 2 - 0.07 * k + tY, 0.011); torso.add(tl_); }
+  if (O.apron) { const ap = pill(torsoW * 0.8, tH * 0.85 + legLen * 0.25, O.apron, 0.01, 0.009, 0.05); ap.position.y = -0.08 * k; torso.add(ap); }
   if (O.belt) { const b = bar(torsoW, 0.04 * k, '#3a2b1c', 0.007); b.position.y = -tH / 2 + 0.06 * k; torso.add(b); }
   if (!O.robe && !O.coat && !O.vest && !O.stripes && !O.badge) { const v = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.05, 0], [0, -0.08], [0.05, 0], [0.04, 0], [0, -0.06], [-0.04, 0]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(INK)); v.position.set(0, tH / 2 - 0.01, 0.006); torso.add(v); }
   if (fem && !O.robe && !O.coat && ch.age !== 'child') { const dup = bar(0.05 * k, tH * 0.95, ch.bottom_color || '#f2c418', 0.008); dup.rotation.z = 0.55; dup.position.set(0.02, 0.02, 0); torso.add(dup); }
@@ -84,15 +92,33 @@ export function createFlatActor(scene, ch) {
   for (const dx of [-0.6, 0.6]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.032 * k, 14), new THREE.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.45 })); c.material.userData.outlineParameters = { visible: false }; c.position.set(dx * headR, -0.035 * k, 0.003); face.add(c); }
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045 * k, 0.009 * k, 6, 18, Math.PI * 0.9), mat(INK)); smile.rotation.z = Math.PI * 1.05; smile.position.set(0, -0.055 * k, 0.006); face.add(smile);
   const mouthO = new THREE.Group(); mouthO.position.set(0, -0.085 * k, 0.006); face.add(mouthO); const mo = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 20), mat('#3a1416')); const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.022 * k, 14), mat('#e05a6a')); tongue.position.set(0, -0.015 * k, 0.001); mouthO.add(mo, tongue);
-  if (ch.gender === 'male' && (ch.age === 'adult' || old) && hash(ch.id + 'm') > 0.45) { const mu = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.11 * k, 0.03 * k, 0.015 * k)), mat(old ? '#d9d9de' : hairC)); mu.position.set(0, -0.035 * k, 0.007); face.add(mu); }
+  const beardK = ch.beard || 'auto'; if (beardK === 'beard' || beardK === 'stubble') { const bd = new THREE.Mesh(new THREE.CircleGeometry(headR * 0.95, 32, Math.PI * 1.08, Math.PI * 0.84), new THREE.MeshBasicMaterial({ color: new THREE.Color(old ? '#d9d9de' : hairC), transparent: beardK === 'stubble', opacity: beardK === 'stubble' ? 0.35 : 1 })); bd.material.userData.outlineParameters = { visible: false }; bd.position.set(0, -headR * 0.05, 0.005); face.add(bd); }
+  if ((beardK === 'mustache' || beardK === 'beard') || (beardK === 'auto' && ch.gender === 'male' && (ch.age === 'adult' || old) && hash(ch.id + 'm') > 0.45)) { const mu = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.11 * k, 0.03 * k, 0.015 * k)), mat(old ? '#d9d9de' : hairC)); mu.position.set(0, -0.035 * k, 0.007); face.add(mu); }
   if (fem && !kid) { const bindi = new THREE.Mesh(new THREE.CircleGeometry(0.012 * k, 10), mat('#d61f26')); bindi.position.set(0, 0.11 * k, 0.007); face.add(bindi); }
-  if (O.glasses) for (const dx of [-0.38, 0.38]) { const g = new THREE.Mesh(new THREE.RingGeometry(0.048 * k, 0.062 * k, 24), mat(INK)); g.position.set(dx * headR, 0.04 * k, 0.008); face.add(g); }
+  if (O.glasses === 'sunglasses') { for (const dx of [-0.38, 0.38]) { const g = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.13 * k, 0.085 * k, 0.03 * k)), mat('#111118')); g.position.set(dx * headR, 0.04 * k, 0.009); face.add(g); } const br = bar(0.1 * k, 0.012 * k, '#111118', 0.009); br.position.set(0, 0.05 * k, 0); face.add(br); }
+  else if (O.glasses === 'square') for (const dx of [-0.38, 0.38]) { const sq = new THREE.Shape(); const w_ = 0.065 * k, h_ = 0.05 * k; sq.moveTo(-w_, -h_); sq.lineTo(w_, -h_); sq.lineTo(w_, h_); sq.lineTo(-w_, h_); sq.lineTo(-w_, -h_); const hole = new THREE.Path(); const i_ = 0.012 * k; hole.moveTo(-w_ + i_, -h_ + i_); hole.lineTo(-w_ + i_, h_ - i_); hole.lineTo(w_ - i_, h_ - i_); hole.lineTo(w_ - i_, -h_ + i_); hole.lineTo(-w_ + i_, -h_ + i_); sq.holes.push(hole); const g = new THREE.Mesh(new THREE.ShapeGeometry(sq), mat(INK)); g.position.set(dx * headR, 0.04 * k, 0.008); face.add(g); }
+  else if (O.glasses) for (const dx of [-0.38, 0.38]) { const g = new THREE.Mesh(new THREE.RingGeometry(0.048 * k, 0.062 * k, 24), mat(INK)); g.position.set(dx * headR, 0.04 * k, 0.008); face.add(g); }
   if (O.mask) { const m = bar(headR * 1.75, 0.075 * k, INK, 0.0065); m.position.set(0, 0.045 * k, 0); face.add(m); for (const e of eyes) e.material = mat('#f4f4f2'); }
   // hair on top (front)
   const hairTop = new THREE.Mesh(new THREE.CircleGeometry(headR * 1.04, 40, Math.PI * 0.08, Math.PI * 0.84), mat(hairC)); hairTop.position.set(0, headR * 0.4, 0.012); hairTop.scale.set(0.96, 0.62, 1); head.add(hairTop);
   const hairLine = new THREE.Mesh(new THREE.CircleGeometry(headR * 1.08, 40, Math.PI * 0.06, Math.PI * 0.88), mat(INK)); hairLine.position.set(0, headR * 0.4, 0.011); hairLine.scale.set(0.96, 0.64, 1); head.add(hairLine);
-  { const hs = Math.floor(hash(ch.id + 'hair') * 3); if (!fem && !old && hs > 0) { const tuft = circle(headR * (hs === 1 ? 0.32 : 0.24), hairC, 0.014, 0.0125); tuft.position.set(headR * (hs === 1 ? 0.45 : -0.2), headR * (hs === 1 ? 0.78 : 0.95), 0); head.add(tuft); a._tuft = tuft; } }
+  const hst = ch.hair_style || 'auto';
+  if (hst === 'bald') { hairTop.visible = hairLine.visible = false; a._bald = true; }
+  if (hst === 'long' && !(fem && !kid)) { const hb = pill(headR * 2.1, headR * 2.5, hairC, 0.018, -0.02, headR); hb.position.y = -headR * 0.35; back.add(hb); }
+  if (hst === 'bun') { const bun = circle(headR * 0.42, hairC, 0.015, -0.025); bun.position.set(0, headR * 1.05, 0); back.add(bun); }
+  if (hst === 'ponytail') { const pt = pill(headR * 0.45, headR * 1.3, hairC, 0.015, -0.025, headR * 0.2); pt.position.set(-headR * 0.95, -headR * 0.1, 0); pt.rotation.z = -0.35; back.add(pt); }
+  if (hst === 'spiky') for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.06, 0], [0.06, 0], [0, 0.13]].map(([x, y]) => new THREE.Vector2(x * headR * 2.2, y * headR * 2.2)))), mat(hairC)); sp.position.set((i - 2) * headR * 0.36, headR * (0.72 + (i % 2) * 0.08), 0.0128); sp.rotation.z = (i - 2) * -0.25; head.add(sp); }
+  { const hs = hst === 'auto' ? Math.floor(hash(ch.id + 'hair') * 3) : hst === 'short' ? 1 : 0; if (!fem && !old && hs > 0) { const tuft = circle(headR * (hs === 1 ? 0.32 : 0.24), hairC, 0.014, 0.0125); tuft.position.set(headR * (hs === 1 ? 0.45 : -0.2), headR * (hs === 1 ? 0.78 : 0.95), 0); head.add(tuft); a._tuft = tuft; } }
   if (old && ch.gender === 'male') { hairTop.visible = hairLine.visible = false; for (const dx of [-0.95, 0.95]) { const s = circle(headR * 0.25, hairC, 0.01, -0.005); s.position.set(dx * headR, 0, 0); head.add(s); } }
+  const hatT = ch.hat || ''; const hatC = ch.hat_color || '#c0283a';
+  if (hatT === 'beanie') { const bn = new THREE.Mesh(new THREE.CircleGeometry(headR * 1.08, 40, 0, Math.PI), mat(hatC)); bn.position.set(0, headR * 0.35, 0.02); head.add(bn); const rim = pill(headR * 2.2, headR * 0.3, shade(hatC, 0.8), 0.016, 0.021, headR * 0.12); rim.position.set(0, headR * 0.38, 0); head.add(rim); }
+  if (hatT === 'turban') { for (let i = 0; i < 3; i++) { const t_ = pill(headR * (2.25 - i * 0.3), headR * 0.42, i % 2 ? shade(hatC, 0.85) : hatC, 0.016, 0.02 + i * 0.001, headR * 0.2); t_.position.set(0, headR * (0.55 + i * 0.28), 0); head.add(t_); } }
+  if (hatT === 'topi') { const tp = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-1.0, 0], [1.0, 0], [0.8, 0.42], [-0.8, 0.42]].map(([x, y]) => new THREE.Vector2(x * headR, y * headR)))), mat(ch.hat_color || '#f4f4f2')); tp.position.set(0, headR * 0.62, 0.02); head.add(tp); }
+  if (hatT === 'fedora') { const br = pill(headR * 2.7, headR * 0.18, INK, 0.012, 0.021, headR * 0.08); br.position.set(0, headR * 0.7, 0); head.add(br); const cr = pill(headR * 1.6, headR * 0.7, hatC, 0.016, 0.02, headR * 0.25); cr.position.set(0, headR * 1.0, 0); head.add(cr); const bd = bar(headR * 1.6, headR * 0.13, INK, 0.0205); bd.position.set(0, headR * 0.82, 0); head.add(bd); }
+  const bagT = ch.bag || 'none', bagC = ch.bag_color || '#6b3e22';
+  if (bagT === 'backpack') { const bp = pill(torsoW * 0.9, torsoH * 0.85, bagC, 0.018, -0.07, 0.06 * k); bp.position.set(-torsoW * 0.35, chestY - torsoH * 0.5, 0); body.add(bp); const st = bar(0.035 * k, torsoH * 0.8, shade(bagC, 0.7), 0.015); st.position.set(torsoW * 0.18, chestY - torsoH * 0.42, 0); body.add(st); a._bagBack = bp; }
+  if (bagT === 'sling') { const st = bar(0.035 * k, torsoH * 1.25, shade(bagC, 0.75), 0.016); st.rotation.z = 0.62; st.position.set(0, chestY - torsoH * 0.45, 0); body.add(st); const bg = pill(0.16 * k, 0.13 * k, bagC, 0.012, 0.017, 0.03 * k); bg.position.set(-torsoW * 0.42, hipY + 0.04 * k, 0); body.add(bg); }
+  if (bagT === 'purse') { const pu = pill(0.13 * k, 0.1 * k, bagC, 0.012, 0.005, 0.03 * k); pu.position.set(0, -0.06 * k, 0); armB.end.add(pu); const hd = new THREE.Mesh(new THREE.RingGeometry(0.035 * k, 0.045 * k, 16, 1, 0, Math.PI), mat(INK)); hd.position.set(0, -0.02 * k, 0.006); armB.end.add(hd); }
   if (O.cap) { const cap = pill(headR * 2.1, headR * 0.55, O.cap, 0.018, 0.02, headR * 0.25); cap.position.set(0, headR * 0.78, 0); head.add(cap); const peak = bar(headR * 1.0, headR * 0.12, INK, 0.021); peak.position.set(headR * 0.65, headR * 0.5, 0); head.add(peak); }
   // back view (for over-the-shoulder shots): full hair, no face
   const backHair = new THREE.Group(); backHair.visible = false; head.add(backHair); { for (const dx of [-1, 1]) { const ear = circle(headR * 0.2, skin, 0.012, 0.025); ear.position.set(dx * headR * 0.95, -headR * 0.05, 0); backHair.add(ear); } const bh = circle(headR * 1.0, hairC, 0.022, 0.03); backHair.add(bh); if (fem && !kid) { const bh2 = pill(headR * 2.0, headR * 2.3, hairC, 0.02, 0.031, headR); bh2.position.y = -headR * 0.45; backHair.add(bh2); } }
