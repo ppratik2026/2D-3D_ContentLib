@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.27)
+# What Auto Video Studio can animate (v1.28)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.28
+
+- **Your own PNG characters:** one whole-body picture (cut-out) or body parts (head, body, arms, legs) on the real skeleton — walks, poses, actions, holding, turning all work; optional talking mouth.
 
 ## v1.27
 

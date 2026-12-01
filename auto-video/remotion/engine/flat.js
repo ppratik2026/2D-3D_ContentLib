@@ -40,7 +40,7 @@ function outfit(ch) { // colours and extras from the role
   return o;
 }
 
-export function createFlatActor(scene, ch) {
+export function createFlatActor(scene, ch, tex) {
   const kid = ch.age === 'child', old = ch.age === 'old', fem = ch.gender === 'female';
   const H = (kid ? 1.15 : old ? 1.55 : fem ? 1.6 : 1.68) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.68; /* size: user height adjust */ const O = outfit(ch);
   const skin = /^#[0-9a-f]{6}$/i.test(ch.skin_color || '') ? ch.skin_color : SKINS[Math.floor(hash(ch.id + 'skin') * SKINS.length)]; const hairC = old ? '#d9d9de' : ch.hair_color || '#1c1612';
@@ -132,8 +132,23 @@ export function createFlatActor(scene, ch) {
   const mk = (parent, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; };
   a.bones.Head = mk(head, 0, -headR * 0.2); a.bones.RightHand = armF.end; a.bones.LeftHand = armB.end; a.bones.RightFoot = legF.end; a.bones.LeftFoot = legB.end; a.bones.Hips = mk(body, 0, hipY);
   a.parts = { cheeks, tears, sweat, anger, deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, mouthO, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k };
+  if (ch.puppet && tex && Object.keys(tex).length) applyPuppet(a, ch, tex);
   scene.add(root); return a;
 }
+
+// v1.28 your own PNG character: the drawing is hidden and your pictures ride on the same bones, so every walk, pose, action and turn still works.
+// ch.puppet = { mode: 'single' | 'parts', files: { single | head, body, armU, armL, legU, legL }, headScale, headY, bodyScale, mouth, mouthY }
+function applyPuppet(a, ch, tex) { const P = a.parts, k = P.k, pz = ch.puppet || {}; const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
+  a.o.traverse((m) => { if (m.isMesh) for (const x of [].concat(m.material)) x.visible = false; }); a.puppet = true;
+  const plane = (t, h, parent, y, z = 0.004, tint) => { if (!t?.image) return null; const asp = (t.image.width || 1) / (t.image.height || 1); const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, toneMapped: false }); if (tint) mt.color.set(tint); mt.userData.outlineParameters = { visible: false };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(h * asp, h), mt); m.position.set(0, y, z); parent.add(m); return m; };
+  if (pz.mode === 'single') { const t = tex.single || tex.body; const hh = a.H * num(pz.bodyScale, 1); a._single = plane(t, hh, P.body, hh / 2, 0.2); return; }
+  const e = 0.05 * k, dim = 0xc4c4c4;
+  for (const [L, back] of [[P.legB, true], [P.legF, false]]) { plane(tex.legU || tex.legL, P.thigh + e, L.top, -P.thigh / 2, 0.004, back && dim); plane(tex.legL || tex.legU, P.shin + e * 1.8, L.knee, -P.shin / 2 - e * 0.45, 0.004, back && dim); }
+  for (const [A, back] of [[P.armB, true], [P.armF, false]]) { plane(tex.armU || tex.armL, P.armU + e, A.top, -P.armU / 2, 0.004, back && dim); plane(tex.armL || tex.armU, P.armL + e * 1.6, A.knee, -P.armL / 2 - e * 0.35, 0.004, back && dim); }
+  const torsoH = P.chestY - a.hipY; plane(tex.body, torsoH * 1.18 * num(pz.bodyScale, 1), P.torso, 0.01 * k, 0.004);
+  plane(tex.head, P.headR * 2.5 * num(pz.headScale, 1), P.head, P.headR * (0.12 + num(pz.headY, 0)), 0.03);
+  if (pz.mouth) { for (const m of [P.smile, P.mouthO, ...P.mouthO.children]) for (const x of [].concat(m.material || [])) x.visible = true; P.face.position.z = 0.05; P.face.position.y = num(pz.mouthY, 0) * P.headR; } }
 
 // 2-bone IK in the plane: returns shoulder and elbow angles so the hand reaches (dx, dy) from the shoulder (elbow bends "down/back")
 function ik(dx, dy, L1, L2) { const d = Math.min(L1 + L2 - 1e-4, Math.max(1e-4, Math.hypot(dx, dy))); const a2 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
@@ -262,6 +277,7 @@ export function poseFlat(a, t, st) {
   P.smile.position.x = look * FX.mouthShift;
   const vw = st.vw || 0, vr = st.vr || 0; /* mouth shape from the sound: wide (ee / s) or round (oo / o) */
   P.mouthO.visible = open >= 0.12; P.mouthO.scale.set((0.8 + open * 0.4) * (1 + vw * 0.5 - vr * 0.38), (0.25 + open * 1.0) * (1 - vw * 0.25 + vr * 0.3), 1); P.mouthO.position.x = look * FX.mouthShift;
+  if (a._single) { a._single.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.05 : (st.talk ? Math.sin(t * 4.1) * 0.015 : 0); a._single.scale.y = 1 + (st.mouth || 0) * 0.035; a._single.position.y = a._single.geometry.parameters.height / 2 + (gait ? Math.abs(Math.sin(gaitP * Math.PI * 2)) * 0.03 * P.k : 0); }
   a.o.updateMatrixWorld(true);
 }
 
