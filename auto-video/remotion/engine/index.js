@@ -53,9 +53,13 @@ export async function createEngine({ canvas, width, height, tl, url }) {
   // ---------- director ----------
   const lineAt = (t) => tl.lines.find((l) => t >= l.start && t < l.end) || null;
   const sceneAt = (t) => { let s = tl.scenes[0]; for (const sc of tl.scenes) if (t >= sc.start - 0.001) s = sc; return s; };
+  const MOVE = new Set(['sit', 'stand', 'exit', 'enter', 'run_exit']); const evCache = new Map();
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); if (!acts.length) return sc.events; const key = JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
+    const ev = [...sc.events, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0); evCache.set(sc.index, { key, ev }); return ev; }
+  const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= sc.start + x.at && t < sc.start + x.at + (x.dur || 3)) f = x; return f; };
   function slotOf(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
   function bodyState(sc, id, t) {
-    const S = sets[sc.location], slot = slotOf(sc, id); const ev = sc.events.filter((e) => e.char === id && e.kind !== 'gesture').sort((a, b) => a.t0 - b.t0);
+    const S = sets[sc.location], slot = slotOf(sc, id); const ev = evOf(sc).filter((e) => e.char === id && e.kind !== 'gesture').sort((a, b) => a.t0 - b.t0);
     const firstPosture = ev.find((e) => e.kind === 'sit' || e.kind === 'stand');
     const startsIn = sc.initial.includes(id);
     let st = { visible: startsIn, pos: slot.stand.pos.clone(), yaw: slot.stand.yaw, sit: 0, walk: 0, run: 0 };
@@ -96,9 +100,28 @@ export async function createEngine({ canvas, width, height, tl, url }) {
   }
 
   // ---------- camera ----------
-  function shotAt(t) { let s = null; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s = x; return s || { type: 'wide' }; }
+  function shotAt(t) { let s = null; if (tl._forceWide) return { type: 'wide' }; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s || { type: 'wide' }; }
+  const SINGLE = { ecu: [0.7, 30, 0.02], cu: [1.1, 34, -0.04], react: [1.1, 34, -0.04], speaker: [1.7, 38, -0.12], medium: [1.9, 40, -0.2], follow: [2.0, 42, -0.2], dutch: [1.8, 40, -0.15], handheld: [1.9, 42, -0.15], full: [3.4, 44, -0.6] };
   function camera_(sc, t, st) {
-    const S = sets[sc.location]; const shot = shotAt(t); const vis = Object.keys(st).filter((id) => st[id].visible);
+    const c = camFor(sc, shotAt(t), t, st); let { pos, look, fov } = c; const shot = shotAt(t);
+    if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top'].includes(shot.type))) {
+      const p = camFor(sc, prev, t, st); const k = sm(shot.t0, shot.t0 + 0.9, t); pos = p.pos.clone().lerp(pos, k); look = p.look.clone().lerp(look, k); fov = p.fov + (fov - p.fov) * k; } }
+    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); }
+  function camFor(sc, shot, t, st) {
+    const S = sets[sc.location]; const vis = Object.keys(st).filter((id) => st[id].visible); const K = shot.t1 > shot.t0 ? sm(shot.t0, shot.t1, t) : 0;
+    const B0 = LOC_BOUNDS[sc.location]; const clampP = (p) => { if (B0) { p.x = Math.max(-B0[0], Math.min(B0[0], p.x)); p.z = Math.max(-B0[1], Math.min(B0[1], p.z)); } p.y = Math.max(0.3, p.y); return p; };
+    const who = shot.char && vis.includes(shot.char) ? shot.char : vis[0];
+    if (who && (SINGLE[shot.type] || ['low', 'high', 'push', 'pull'].includes(shot.type))) { const hs = headPos(actors[who]); const { F } = dirs(st[who].yaw);
+      if (SINGLE[shot.type]) { const [d, f, dy] = SINGLE[shot.type]; return { pos: clampP(hs.clone().addScaledVector(F, d).add(V3(0.25 * (d / 1.7), 0.02, 0))), look: hs.clone().add(V3(0, dy, 0)), fov: f }; }
+      if (shot.type === 'low') return { pos: clampP(hs.clone().addScaledVector(F, 2.0).add(V3(0.3, -1.15, 0))), look: hs.clone().add(V3(0, 0.05, 0)), fov: 46 };
+      if (shot.type === 'high') return { pos: clampP(hs.clone().addScaledVector(F, 2.1).add(V3(0.3, 1.5, 0))), look: hs.clone().add(V3(0, -0.5, 0)), fov: 46 };
+      const near = { pos: clampP(hs.clone().addScaledVector(F, 1.2).add(V3(0.2, 0.02, 0))), look: hs.clone().add(V3(0, -0.05, 0)), fov: 34 }; const far = { pos: S.wide.pos.clone(), look: S.wide.look.clone(), fov: 50 }; const k = shot.type === 'push' ? K : 1 - K;
+      return { pos: far.pos.lerp(near.pos, k), look: far.look.lerp(near.look, k), fov: far.fov + (near.fov - far.fov) * k }; }
+    if (shot.type === 'pan') { const dir = shot.dir === 'left' ? -1 : 1; const off = (K - 0.5) * 2 * dir * 2.2; return { pos: S.wide.pos.clone().add(V3(off, -0.2, -1.2)), look: S.wide.look.clone().add(V3(off, 0, 0)), fov: 42 }; }
+    if (shot.type === 'top') return { pos: S.wide.look.clone().add(V3(0, 7.5, 0.6)), look: S.wide.look.clone(), fov: 50 };
+    return camOld(sc, shot, t, st); }
+  function camOld(sc, shot, t, st) {
+    const S = sets[sc.location]; const vis = Object.keys(st).filter((id) => st[id].visible);
     let pos, look, fov = 50;
     const wide = () => { const d = Math.sin(t * 0.15) * 0.25; pos = S.wide.pos.clone().add(V3(d, 0, 0)); look = S.wide.look.clone(); fov = 50; };
     const H = (id) => headPos(actors[id]);
@@ -116,7 +139,7 @@ export async function createEngine({ canvas, width, height, tl, url }) {
       const B = LOC_BOUNDS[sc.location]; if (B) { pos.x = Math.max(-B[0], Math.min(B[0], pos.x)); pos.z = Math.max(-B[1], Math.min(B[1], pos.z)); }
       pos.y = Math.max(0.6, pos.y);
     }
-    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix();
+    return { pos, look, fov };
   }
 
   function renderAt(t) {
@@ -134,7 +157,8 @@ export async function createEngine({ canvas, width, height, tl, url }) {
       s.look = lookId ? headPos(actors[lookId]).clone() : null;
       if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) s.emotion = lastLine.emotion;
-      const g = sc.events.find((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1);
+      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop();
+      { const fe = faceAt(sc, id, t); if (fe?.emotion) s.emotion = fe.emotion; if (fe?.lookAt && st[fe.lookAt]?.visible) s.look = headPos(actors[fe.lookAt]).clone(); }
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) };
       poseActor(a, t, s);
     }
@@ -146,5 +170,6 @@ export async function createEngine({ canvas, width, height, tl, url }) {
     camera_(sc, t, st);
     if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
-  return { renderAt };
+  function inspect(t) { const sc = sceneAt(t); const line = lineAt(t); return { scene: sc.index, t, shot: shotAt(t), speaker: line?.char || null, gapNear: 0.12, threeD: true, chars: [] }; }
+  return { renderAt, inspect, invalidate: () => evCache.clear(), editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

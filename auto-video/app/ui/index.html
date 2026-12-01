@@ -30,6 +30,7 @@
         <div id="seriesBox" hidden>
           <div class="row"><label>Series<select id="seriesSel"><option value="">＋ New series</option></select></label><label id="serTitleL">New series name<input id="seriesTitle" placeholder="empty = from the topic"></label><label>Episodes to make now<input type="number" id="epCount" min="1" max="10" value="1"></label></div>
           <div id="seriesInfo" class="small muted"></div>
+          <details class="serlib" open><summary>📚 My series <span id="seriesCount" class="muted"></span> — all your saved series: continue one, see its episodes, rename or delete</summary><div id="seriesList" class="serlist"></div></details>
         </div>
         <h3>1. Genre</h3><div id="cats" class="chips"></div>
         <div id="genreAdd" hidden class="row top"><label>New genre name<input id="gName" placeholder="e.g. Korean Drama"></label><label>What kind of stories<input id="gHint" placeholder="e.g. slow-burn romance, family secrets, office rivals, emotional twists"></label><label>Music<select id="gMood"></select></label><div class="btns"><button id="gSave" class="primary" type="button">Add</button><button id="gCancel" class="ghost" type="button">Cancel</button></div></div>
@@ -42,7 +43,20 @@
         </div>
         <div id="ideaBox"><textarea id="idea" rows="3" placeholder="Leave empty and the AI will invent an idea&#10;e.g. A theft in the village   (one line = one video)"></textarea></div>
         <div id="mineBox" hidden>
-          <div class="muted small">Paste your whole story (Hindi, Hinglish or English, any length). The AI keeps your events and dialogue, picks backgrounds, actions and camera, and adds a narrator only where something cannot be acted.</div>
+          <div class="chips" id="myMode"><span class="chip on" data-v="auto">Auto</span><span class="chip" data-v="script">📝 Use my script as written — no AI needed</span><span class="chip" data-v="ai">🤖 AI turns my story into scenes</span></div>
+          <div class="muted small" id="myModeHelp"></div>
+          <details class="small"><summary>How to write a script that works without AI</summary><pre class="scripthelp">Title: Chai Wali Shaam
+Scene 1: Cafe, evening
+(Ravi sits)
+Ravi: Arre yaar, Meera abhi tak nahi aayi.
+[Meera enters]
+Meera (angry): Ravi! Tumne phone kyun nahi uthaya?
+Ravi: Sorry, phone silent par tha.
+Scene 2: Ghar, raat
+Narrator: Usi raat...
+Dadi: Beta, khana kha lo.
+(Dadi hugs Meera)</pre>
+          <div><b>Scene …</b> (or # …, INT. / EXT.) starts a new scene — words like cafe, ghar, office, police, school, park, gali and night / raat / shaam / subah pick the background and the light. <b>Name: text</b> is dialogue; <b>Name (angry): …</b> sets the emotion. Lines in ( ) or [ ] are actions: enters, exits, sits, stands, waves, laughs, cries, phone, drinks, points, claps, namaste, hugs, slaps… Any other sentence is read by the narrator. On the Plan board you can still swap characters, backgrounds and voices.</div></details>
           <textarea id="myStory" rows="12" placeholder="Paste your story here…"></textarea>
           <div class="btns"><button id="loadStory" class="ghost" type="button">Load .txt file</button><input type="file" id="storyFile" accept=".txt,text/plain" hidden><span id="storyInfo" class="small muted"></span></div>
         </div>
@@ -57,7 +71,7 @@
         </div>
         <h3>Characters</h3>
         <div class="row top"><label>Main character (hero)<select id="leadSel"><option value="">AI creates one for this genre</option></select></label><label>Main characters (big roles)<select id="mainsSel"><option value="0">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label></div>
-        <div class="small muted">Also use these saved characters (click to pick). Everyone not picked is created by the AI to fit the genre and saved to your library after the video.</div>
+        <div class="small muted">Also use these saved characters (open the list, search and tick). Everyone not picked is created by the AI to fit the genre and saved to your library after the video.</div>
         <div id="castPick" class="chips cast"></div>
         <label class="check"><input type="checkbox" id="musicLib"> 🎵 Use music from my library (a track whose mood fits the genre — add tracks in Settings → Music &amp; sound library). Off = music made by the app.</label>
         <label class="check" id="brandRow" hidden><input type="checkbox" id="useBrand" checked> Add my branding (logo, intro, outro — set them in Settings → Branding)</label>
@@ -338,11 +352,11 @@
   <h3>Props, vehicles and animals</h3><div id="plProps" class="cmrows"></div>
 </div></div>
 <div id="edModal" class="modal ed" hidden><div class="card edcard">
-  <div class="qhead"><div><b>Timeline editor</b> <span id="edMsg" class="small muted"></span></div><div class="btns"><button id="edSave" class="ghost">Save</button><button id="edClose" class="ghost">Close (keeps changes)</button><button id="edRender" class="primary">Render video ▶</button></div></div>
+  <div class="qhead"><div><b>Timeline editor</b> <span id="edMsg" class="small muted"></span></div><div class="btns"><button id="edUndo" class="ghost" title="Undo (Ctrl+Z)">↶ Undo</button><button id="edRedo" class="ghost" title="Redo (Ctrl+Y)">↷ Redo</button><button id="edSave" class="ghost">Save</button><button id="edClose" class="ghost">Close (keeps changes)</button><button id="edRender" class="primary">Render video ▶</button></div></div>
   <div class="edgrid">
     <div><div class="edview"><canvas id="edGl" width="1280" height="720" hidden></canvas><canvas id="edOut" width="1280" height="720"></canvas><canvas id="edOv" width="960" height="540"></canvas></div>
       <div class="edbar"><button id="edBack" class="ghost" title="1 second back (←)">⏪ 1s</button><button id="edPlay" class="primary">▶ Play</button><button id="edFwd" class="ghost" title="1 second forward (→)">1s ⏩</button><input type="range" id="edScrub" min="0" step="0.1" value="0"><span id="edTime" class="small"></span><label class="check"><input type="checkbox" id="edWide" checked> Wide view (drag people)</label></div>
-      <div class="edbar"><select id="edScene"></select><input id="edGo" placeholder="go to time e.g. 1:05:30" style="width:150px"><label class="small">Zoom<input type="range" id="edZoom" min="4" max="160" step="1" value="44"></label><label class="check"><input type="checkbox" id="edSnap" checked> Snap to 1 s</label><button id="edPrevScene" class="ghost" title="a real MP4 of this scene with sound">🎞 Preview MP4: this scene</button><button id="edPrev30" class="ghost" title="a real MP4 of the next 30 seconds">🎞 Next 30 s</button><span class="small muted">← → 1 s · Shift 10 s · Space play</span></div>
+      <div class="edbar"><select id="edScene"></select><input id="edGo" placeholder="go to time e.g. 1:05:30" style="width:150px"><label class="small">Zoom<input type="range" id="edZoom" min="4" max="160" step="1" value="44"></label><label class="check"><input type="checkbox" id="edSnap" checked> Snap to 1 s</label><button id="edPrevScene" class="ghost" title="a real MP4 of this scene with sound">🎞 Preview MP4: this scene</button><button id="edPrev30" class="ghost" title="a real MP4 of the next 30 seconds">🎞 Next 30 s</button><span class="small muted" title="Ctrl+Z undo · Ctrl+Y redo · Ctrl+C / Ctrl+V copy-paste at the playhead · Ctrl+D duplicate · Delete removes the selected block · [ ] previous / next scene · Ctrl + mouse wheel zooms the timeline">← → 1 s · Shift 10 s · Space play · Ctrl+Z undo · Ctrl+C/V · Del · Ctrl+wheel zoom</span></div>
       <div id="edTracks" class="edtracks"></div>
       <div id="edAudio" class="edaudio"></div></div>
     <div id="edSide" class="edside"></div>
@@ -398,6 +412,7 @@
 <script src="../build/editor.js"></script>
 <script type="module" src="editor.js"></script>
 <script type="module" src="extras.js"></script>
+<script type="module" src="loader.js"></script>
 <script type="module" src="ui.js"></script>
 <script type="module" src="studio.js"></script>
 </body></html>

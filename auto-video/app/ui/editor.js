@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const fmt = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`; };
 const parseT = (v) => { const p = String(v).trim().split(':').map(Number); if (p.some(isNaN)) return null; return p.reduce((a, x) => a * 60 + x, 0); };
 let PX = 44; // timeline pixels per second (zoom)
-const SHOTS = { wide: 'Wide (whole place)', two: 'Two-shot (2 people)', speaker: 'Speaker (medium)', ots: 'Over the shoulder', cu: 'Close-up', react: 'Reaction close-up', hands: 'Hands', vehicle: 'Vehicle' };
+const SHOTS = { wide: 'Wide (whole place)', two: 'Two-shot (2 people)', speaker: 'Speaker (medium)', medium: 'Medium (waist up)', full: 'Full body', ots: 'Over the shoulder', cu: 'Close-up', ecu: 'Extreme close-up (eyes)', react: 'Reaction close-up', low: 'Low angle (looks strong / tall)', high: 'High angle (looks small / weak)', push: 'Push in (slow zoom in)', pull: 'Pull out (slow zoom out)', pan: 'Pan across the place', follow: 'Follow the person', dutch: 'Dutch tilt (tension)', handheld: 'Handheld (shaky, live feel)', top: 'Top view (3D only)', hands: 'Hands', vehicle: 'Vehicle' };
 let ED = null; // { id, tl, bgs, moods, audio, t, playing, sel, dirty, tab }
 const ACTS = { 'Gestures': ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'cry', 'angry', 'clap', 'namaste', 'salute', 'hands_up', 'cower', 'look_around', 'shiver', 'pray', 'dance'], 'With things': ['phone', 'scroll_phone', 'drink', 'sip', 'read', 'write', 'examine', 'torch', 'type', 'eat', 'cook', 'sweep'], 'Body': ['sit', 'stand', 'lie', 'sleep', 'faint', 'enter', 'exit', 'run_exit'] };
 const EMOS = ['happy', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral'];
@@ -23,11 +23,20 @@ export async function openEditor(id) {
   $('#edModal').hidden = false; $('#edMsg').textContent = 'Loading…';
   const d = await api.call('editor:get', id); ED = { id, ...d, t: 0, playing: false, sel: null, loop: null, tab: 'edit', sounds: await api.call('sounds:list').catch(() => []), tpls: await api.call('tpl:list').catch(() => []), issues: null }; audio.src = d.audio;
   $('#edScene').innerHTML = ED.tl.scenes.map((sc) => `<option value="${sc.index}">Scene ${sc.index + 1} · ${fmt(sc.start).replace(/\.\d$/, '')} · ${esc((sc.summary || '').slice(0, 40))}</option>`).join('');
-  await reload(); drawAll(); $('#edMsg').textContent = '';
+  ED.undo = []; ED.redo = []; ED.last = snapOf(); const w3 = is3D(); $('#edWide').closest('label').hidden = w3; if (w3) $('#edWide').checked = false;
+  await reload(); drawAll(); $('#edMsg').textContent = w3 ? '3D style: camera, actions, faces, dialogue, sound and transitions can be edited (people are placed automatically).' : '';
 }
 async function reload() { $('#edMsg').textContent = 'Building the preview…'; await window.AVEditor.load($('#edGl'), $('#edOut'), ED.tl); $('#edMsg').textContent = ''; frame(); }
 function frame() { if (!ED || !window.AVEditor.ready()) return; ED.tl._forceWide = $('#edWide').checked; window.AVEditor.frame(ED.t); $('#edTime').textContent = `${fmt(ED.t)} / ${fmt(ED.tl.duration)}`; $('#edScrub').value = ED.t; const si = sceneAt(ED.t).index; if (+$('#edScene').value !== si) $('#edScene').value = si; drawHead(); drawMarks(); }
-const changed = (rebuild) => { ED.dirty = true; window.AVEditor.invalidate(); if (rebuild) reload(); else frame(); };
+const is3D = () => ED?.tl.mode !== 'stage';
+const snapOf = () => JSON.stringify({ edits: ED.tl.edits || {}, mix: ED.tl.mix || {}, chars: ED.tl.story.characters, bgs: ED.tl.scenes.map((s) => s.background) });
+function pushUndo() { const now = snapOf(); if (ED.last && ED.last !== now) { (ED.undo ||= []).push(ED.last); if (ED.undo.length > 100) ED.undo.shift(); ED.redo = []; } ED.last = now; }
+function restore(json) { const o = JSON.parse(json); const before = snapOf(); const b0 = JSON.parse(before); ED.tl.edits = o.edits; ED.tl.mix = o.mix; ED.tl.story.characters = o.chars; ED.tl.scenes.forEach((s, i) => (s.background = o.bgs[i]));
+  if (JSON.stringify(b0.mix) !== JSON.stringify(o.mix)) ED.audioDirty = true; ED.last = json; ED.dirty = true; window.AVEditor.invalidate(); ED.sel = null;
+  if (JSON.stringify(b0.chars) !== JSON.stringify(o.chars) || b0.bgs.join() !== o.bgs.join()) reload(); else frame(); drawAll(); }
+function undo() { if (!ED?.undo?.length) { $('#edMsg').textContent = 'Nothing to undo'; return; } (ED.redo ||= []).push(snapOf()); restore(ED.undo.pop()); $('#edMsg').textContent = `↶ Undone (${ED.undo.length} more)`; }
+function redo() { if (!ED?.redo?.length) { $('#edMsg').textContent = 'Nothing to redo'; return; } (ED.undo ||= []).push(snapOf()); restore(ED.redo.pop()); $('#edMsg').textContent = '↷ Redone'; }
+const changed = (rebuild) => { ED.dirty = true; pushUndo(); window.AVEditor.invalidate(); if (rebuild) reload(); else frame(); };
 
 // ---------- transport ----------
 function seek(t) { ED.t = Math.max(0, Math.min(ED.tl.duration - 0.01, t)); if (!ED.playing) audio.currentTime = ED.t; frame(); if (!ED.playing) drawSide(); }
@@ -68,7 +77,7 @@ $('#edTracks').addEventListener('mousedown', (e) => { const b = e.target.closest
     if (k === 'sfx') o.t = Math.max(0, snap(st.t + dt));
     else if (k === 'mycam') { if (resize) o.t1 = Math.max(o.t0 + 0.5, snap(st.t1 + dt)); else { const len = st.t1 - st.t0; o.t0 = Math.max(0, snap(st.t0 + dt)); o.t1 = o.t0 + len; } }
     else if (resize) o.dur = Math.max(0.4, snap(st.dur + dt) || 0.4); else o.at = Math.max(0, snap(st.at + dt));
-    if (k === 'sfx') ED.audioDirty = true; window.AVEditor.invalidate(); drawTracks(); };
+    if (k === 'sfx') ED.audioDirty = true; window.AVEditor.invalidate(); const tt = k === 'sfx' ? o.t : k === 'mycam' ? (resize ? o.t1 - 0.05 : o.t0) : (ED.tl.scenes[o.scene]?.start || 0) + (o.at || 0) + (resize ? (o.dur || 0) - 0.05 : 0.05); ED.t = Math.max(0, Math.min(ED.tl.duration - 0.05, tt)); frame(); drawTracks(); };
   const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); if (dragged) { changed(); ED.sel = b.dataset.move; drawAll(); setTimeout(() => (dragged = false), 0); } };
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up); });
 // drop palette items on the Actions / Sounds tracks (or click them in the palette = at the playhead)
@@ -76,7 +85,7 @@ $('#edTracks').addEventListener('dragover', (e) => { if (e.target.closest('[data
 $('#edTracks').addEventListener('drop', (e) => { const tr = e.target.closest('[data-drop]'); if (!tr) return; e.preventDefault(); const box = $('#edTracks').getBoundingClientRect(); const t = snap((e.clientX - box.left + $('#edTracks').scrollLeft) / PX);
   try { addItem(JSON.parse(e.dataTransfer.getData('text/plain')), t); } catch {} });
 function addItem(it, t) { const sc = sceneAt(t); const ch = $('#palChar')?.value; const at = +Math.max(0, t - sc.start).toFixed(2);
-  if (it.type === 'sfx') { const mx = (ED.tl.mix ||= {}); (mx.sfxList ||= []).push({ t: +t.toFixed(2), ...(it.gen ? { gen: it.gen } : { file: it.file }), name: it.name, vol: 1 }); ED.audioDirty = true; ED.sel = 'sfx:' + (mx.sfxList.length - 1); drawAll(); $('#edMsg').textContent = 'Sound added — press "Update sound" to hear it'; return; }
+  if (it.type === 'sfx') { const mx = (ED.tl.mix ||= {}); (mx.sfxList ||= []).push({ t: +t.toFixed(2), ...(it.gen ? { gen: it.gen } : { file: it.file }), name: it.name, vol: 1 }); ED.audioDirty = true; ED.sel = 'sfx:' + (mx.sfxList.length - 1); pushUndo(); drawAll(); $('#edMsg').textContent = 'Sound added — press "Update sound" to hear it'; return; }
   if (!ch || !sc.cast.includes(ch)) { $('#edMsg').textContent = `${chName(ch || '?')} is not in scene ${sc.index + 1} — pick a person who is in it (Palette → For).`; return; }
   if (it.type === 'act') { (ed().acts ||= []).push({ scene: sc.index, char: ch, name: it.name, at, dur: ['sit', 'stand', 'lie', 'sleep', 'faint'].includes(it.name) ? 1.2 : ['enter', 'exit', 'run_exit'].includes(it.name) ? 3 : 2.5 }); ED.sel = 'act:' + (ed().acts.length - 1); }
   else { (ed().faces ||= []).push({ scene: sc.index, char: ch, at, dur: 3, ...(it.type === 'look' ? { lookAt: it.who } : { emotion: it.name }) }); ED.sel = 'face:' + (ed().faces.length - 1); }
@@ -100,6 +109,7 @@ function drawSide() { if (!ED) return; const tabs = `<div class="chips edtabs">$
   if (kind === 'cam' || kind === 'mycam') { const s = kind === 'cam' ? ED.tl.shots[+idx] : ed().cams[+idx]; const people = visChars(sceneAt(s.t0));
     h = `<h3>Camera ${fmt(s.t0)}–${fmt(s.t1)}${kind === 'mycam' ? ' (your change)' : ''}</h3>
       <label>Angle<select id="cType">${Object.entries(SHOTS).map(([k, v]) => `<option value="${k}"${k === s.type ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label>Direction (pan / tilt)<select id="cDir"><option value="">→ right</option><option value="left"${s.dir === 'left' ? ' selected' : ''}>← left</option></select></label>
       <label>On<select id="cChar"><option value="">—</option>${people.map((id) => `<option value="${esc(id)}"${id === s.char ? ' selected' : ''}>${esc(chName(id))}</option>`).join('')}</select></label>
       <label>Listener (over-the-shoulder)<select id="cList"><option value="">—</option>${people.map((id) => `<option value="${esc(id)}"${id === s.listener ? ' selected' : ''}>${esc(chName(id))}</option>`).join('')}</select></label>
       <label>How it starts<select id="cMove"><option value="">Auto (smooth when the size changes)</option><option value="smooth"${s.move === 'smooth' ? ' selected' : ''}>Smooth camera move</option><option value="cut"${s.move === 'cut' ? ' selected' : ''}>Hard cut</option></select></label>
@@ -138,8 +148,10 @@ function drawSide() { if (!ED) return; const tabs = `<div class="chips edtabs">$
 $('#edSide').addEventListener('click', (e) => { const c = e.target.closest('.edtabs .chip'); if (c) { ED.tab = c.dataset.tab; drawSide(); } });
 
 function bindSide(kind, idx) { const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
+  if (is3D() && !kind) { const side = $('#edSide'); side.querySelector('#sBg')?.closest('label')?.remove(); side.querySelector('#sZoom')?.closest('.row')?.remove(); side.querySelectorAll('.edch').forEach((x) => x.remove());
+    const h3 = [...side.querySelectorAll('h3')].find((x) => /People at the start/.test(x.textContent)); if (h3) { h3.nextElementSibling?.remove(); h3.outerHTML = '<div class="small muted">3D style: the 3D set and where people stand are chosen automatically. Use the Camera track for angles, the Palette for actions and faces, and the Dialogue track for voices.</div>'; } }
   if (kind === 'cam' || kind === 'mycam') { const src = kind === 'cam' ? ED.tl.shots[idx] : ed().cams[idx];
-    const val = () => ({ type: $('#cType').value, char: $('#cChar').value || undefined, listener: $('#cList').value || undefined });
+    const val = () => ({ type: $('#cType').value, char: $('#cChar').value || undefined, listener: $('#cList').value || undefined, dir: $('#cDir').value || undefined });
     on('#cMove', 'onchange', (e) => { src.move = e.target.value || undefined; changed(); drawAll(); });
     on('#cApply', 'onclick', () => { if (kind === 'mycam') Object.assign(src, val()); else (ed().cams ||= []).push({ t0: src.t0, t1: src.t1, move: src.move, ...val() }); changed(); drawAll(); });
     on('#cT0', 'onchange', (e) => { src.t0 = Math.max(0, Math.min(src.t1 - 0.5, +e.target.value)); changed(); drawAll(); }); on('#cT1', 'onchange', (e) => { src.t1 = Math.min(ED.tl.duration, Math.max(src.t0 + 0.5, +e.target.value)); changed(); drawAll(); });
@@ -211,11 +223,28 @@ async function remix() { $('#edMsg').textContent = 'Mixing the sound…'; const 
 // ---------- buttons ----------
 $('#edPlay').onclick = () => play(); $('#edScrub').oninput = (e) => seek(+e.target.value); $('#edWide').onchange = frame;
 $('#edBack').onclick = () => seek(Math.round(ED.t) - 1); $('#edFwd').onclick = () => seek(Math.round(ED.t) + 1);
+$('#edTracks').addEventListener('wheel', (e) => { if (!ED) return; const tr = $('#edTracks');
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); const box = tr.getBoundingClientRect(); const tAt = (e.clientX - box.left + tr.scrollLeft) / PX; PX = Math.max(+$('#edZoom').min || 4, Math.min(+$('#edZoom').max || 200, PX * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); $('#edZoom').value = PX; drawTracks(); tr.scrollLeft = Math.max(0, tAt * PX - (e.clientX - box.left)); drawTracks(); }
+  else if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tr.scrollLeft += e.deltaY; drawTracks(); } }, { passive: false });
+function delSel() { const [k, i] = ED.sel.split(':'); const arr = k === 'act' ? ed().acts : k === 'face' ? ed().faces : k === 'walk' ? ed().walks : k === 'sfx' ? ED.tl.mix?.sfxList : k === 'mycam' ? ed().cams : null; if (!arr) return; arr.splice(+i, 1); if (k === 'sfx') ED.audioDirty = true; ED.sel = null; changed(); drawAll(); $('#edMsg').textContent = '🗑 Deleted (Ctrl+Z brings it back)'; }
+function pasteItem({ k, o }, dup) { const t = dup ? (k === 'sfx' ? o.t + 1.5 : k === 'mycam' ? o.t1 : (ED.tl.scenes[o.scene]?.start || 0) + o.at + (o.dur || 2)) : ED.t; const sc = sceneAt(t); const x = JSON.parse(JSON.stringify(o));
+  if (k === 'sfx') { x.t = +t.toFixed(2); (ED.tl.mix ||= {}).sfxList ||= []; ED.tl.mix.sfxList.push(x); ED.audioDirty = true; ED.sel = 'sfx:' + (ED.tl.mix.sfxList.length - 1); }
+  else if (k === 'mycam') { const len = o.t1 - o.t0; x.t0 = +t.toFixed(2); x.t1 = +(t + len).toFixed(2); (ed().cams ||= []).push(x); ED.sel = 'mycam:' + (ed().cams.length - 1); }
+  else { if (!sc.cast.includes(x.char)) { $('#edMsg').textContent = `${chName(x.char)} is not in scene ${sc.index + 1} — cannot paste here.`; return; } x.scene = sc.index; x.at = +Math.max(0, t - sc.start).toFixed(2); const key = k === 'act' ? 'acts' : k === 'face' ? 'faces' : 'walks'; (ed()[key] ||= []).push(x); ED.sel = k + ':' + (ed()[key].length - 1); }
+  changed(); drawAll(); $('#edMsg').textContent = dup ? '⧉ Duplicated' : '📋 Pasted at ' + fmt(t); }
 $('#edZoom').oninput = (e) => { const t = ED.t; PX = +e.target.value; drawTracks(); const tr = $('#edTracks'); tr.scrollLeft = Math.max(0, t * PX - tr.clientWidth / 3); drawTracks(); };
 $('#edGo').onchange = (e) => { const t = parseT(e.target.value); if (t != null) seek(t); e.target.value = ''; };
 $('#edScene').onchange = (e) => { const sc = ED.tl.scenes[+e.target.value]; if (sc) seek(sc.start); };
 window.addEventListener('keydown', (e) => { if (!ED || $('#edModal').hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  const mod = e.ctrlKey || e.metaKey; const k_ = e.key.toLowerCase();
+  if (mod && k_ === 'z' && !e.shiftKey) { undo(); e.preventDefault(); return; } if (mod && (k_ === 'y' || (k_ === 'z' && e.shiftKey))) { redo(); e.preventDefault(); return; }
+  if (mod && k_ === 'c' && ED.sel) { const { k, o } = itemOf(ED.sel); if (o) { ED.clip = { k, o: JSON.parse(JSON.stringify(o)) }; $('#edMsg').textContent = '📋 Copied — Ctrl+V pastes it at the playhead'; } e.preventDefault(); return; }
+  if (mod && (k_ === 'v' || k_ === 'd')) { const src = k_ === 'd' && ED.sel ? (() => { const { k, o } = itemOf(ED.sel); return o ? { k, o: JSON.parse(JSON.stringify(o)) } : null; })() : ED.clip; if (src) pasteItem(src, k_ === 'd'); e.preventDefault(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ED.sel) { delSel(); e.preventDefault(); return; }
+  if (e.key === '[' || e.key === ']') { const sc = sceneAt(ED.t); const n = ED.tl.scenes[sc.index + (e.key === ']' ? 1 : -1)]; seek(e.key === '[' && ED.t - sc.start > 1 ? sc.start : n ? n.start : sc.start); e.preventDefault(); return; }
+  if (e.key === 'Home') { seek(0); return; } if (e.key === 'End') { seek(ED.tl.duration - 0.1); return; }
   if (e.key === 'ArrowRight') { seek(Math.round(ED.t) + (e.shiftKey ? 10 : 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { seek(Math.round(ED.t) - (e.shiftKey ? 10 : 1)); e.preventDefault(); } else if (e.key === ' ') { play(); e.preventDefault(); } }); /* ← → = 1 second, Shift = 10 s, Space = play */
+$('#edUndo').onclick = () => undo(); $('#edRedo').onclick = () => redo();
 $('#edSave').onclick = async () => { await api.call('editor:save', { id: ED.id, tl: strip() }); ED.dirty = false; $('#edMsg').textContent = 'Saved ✓'; };
 $('#edClose').onclick = async () => { if (ED?.playing) play(); if (ED) await api.call('editor:save', { id: ED.id, tl: strip() }); $('#edModal').hidden = true; };
 $('#edRender').onclick = async () => { if (ED.playing) play(); if (ED.audioDirty) await remix(); const q = await api.call('editor:render', { id: ED.id, tl: strip() }); $('#edModal').hidden = true; window.AVRenderQueue?.(q); };
@@ -273,3 +302,4 @@ function applyTemplate(t, sc) { const ppl = visChars(sc); const who = (i) => (i 
   for (const k of ['walks', 'acts', 'faces']) { E_[k] = (E_[k] || []).filter((x) => x.scene !== sc.index); for (const x of t[k] || []) { const c = who(x.char); if (c && x.at < len) E_[k].push({ ...x, scene: sc.index, char: c, ...(k === 'faces' && x.lookAt != null ? { lookAt: who(x.lookAt) } : {}) }); } }
   E_.cams = (E_.cams || []).filter((c) => !(c.t0 >= sc.start && c.t0 < sc.end)); for (const c of t.cams || []) if (c.t0 < len) E_.cams.push({ ...c, t0: sc.start + c.t0, t1: Math.min(sc.end, sc.start + c.t1), char: who(c.char), listener: who(c.listener) });
   if (t.trans) (E_.trans ||= {})[sc.index] = t.trans; changed(); drawAll(); }
+window.__edState = () => ED && { acts: (ED.tl.edits?.acts || []).length, undo: ED.undo?.length || 0, redo: ED.redo?.length || 0 };

@@ -28,10 +28,13 @@
 <li><b>Story:</b>
   <ul><li><i>AI writes it from my idea</i> — type one idea per line (one line = one video), or leave it empty and the AI invents one.</li>
   <li><i>Find topics</i> — <b>Real recent stories (news)</b>: recent real incidents for the genre (Gemini + Google Search, or Google News headlines turned into topics by your AI); <b>AI creates new ideas</b>: 15–20 fresh ideas. Click a topic (several = several videos). Real stories keep the facts and change private people's names.</li>
-  <li><i>My full story</i> — paste your own story (any language, any length). The AI keeps your events and dialogue, and only splits it into scenes with actions and camera.</li></ul></li>
+  <li><i>My full story</i> — paste your own story (any language, any length). Three choices:
+    <ul><li><b>📝 Use my script as written — no AI needed:</b> write it like a film script and the app reads it on your PC (no Gemini, no Groq, no key, no internet). <code>Scene 1: Cafe, evening</code> starts a scene (words like cafe, ghar, office, police, school, park, gali, raat, shaam, subah pick the background and light); <code>Ravi: Hello!</code> is a dialogue line; <code>Meera (angry): …</code> sets the emotion; lines in <code>( )</code> or <code>[ ]</code> are actions (<i>Ravi sits</i>, <i>Meera enters</i>, <i>Dadi hugs Meera</i>…); any other sentence is read by the narrator. The box below the story shows how many scenes, lines and characters it found.</li>
+    <li><b>🤖 AI turns my story into scenes:</b> for a story written as normal text — the AI keeps your events and dialogue and adds actions and camera (needs a story AI key).</li>
+    <li><b>Auto:</b> no AI when your text looks like a script (or when you have no AI key), otherwise AI.</li></ul></li></ul></li>
 <li><b>Minutes:</b> 0.5 to 120 (2 hours). Longer than 12 minutes is written like a film: plan → acts → scenes → screenplay. The final length follows the real voices.</li>
 <li><b>Number of videos:</b> several videos one after another in the queue.</li>
-<li><b>Characters in the story:</b> an exact number (1–10) or a range. <b>Main character (hero)</b>: a saved character or "AI creates one". <b>Main characters</b>: how many big roles. Click <b>saved characters</b> to use them again (same look and voice).</li>
+<li><b>Characters in the story:</b> an exact number (1–10) or a range. <b>Main character (hero)</b>: a saved character or "AI creates one". <b>Main characters</b>: how many big roles. Open the <b>Pick saved characters</b> drop-down (search by name or role, tick the ones you want) to use them again (same look and voice).</li>
 <li><b>Show me the characters first:</b> the AI plans the story and its people; a window lets you rename them, change roles, mark main characters, swap in a saved character ("Played by"), remove or add people. Then the script is written with exactly those people (so every line uses the right names).</li>
 <li><b>Language:</b> Hindi (Devanagari on screen), Hinglish (Roman on screen) or English (English voices, English text everywhere; English voices download once, ~130 MB).</li>
 <li><b>Backgrounds:</b> <i>Existing</i> = your library backgrounds of the chosen style; <i>New (AI paints)</i> = a new picture for every place, saved to your library (Gemini if Gemini is your AI, otherwise a free painter).</li>
@@ -59,7 +62,8 @@
 </ul>
 
 <h2>Timeline editor</h2>
-<p>Opens after the voices, before the render. Everything you change here goes into the final video.</p>
+<p>Opens after the voices, before the render — for <b>every style and every genre</b> (tick "Open the timeline editor before rendering" in New Video). Everything you change here goes into the final video. In the 3D styles (Toon, Anime, Realistic) the 3D set and where people stand are automatic; camera, actions, faces, dialogue, voices, sound and transitions can be edited. In the 2D styles everything can be edited.</p>
+<p><b>Smooth editing:</b> <b>↶ Undo / ↷ Redo</b> buttons (Ctrl+Z / Ctrl+Y), <b>Ctrl+C / Ctrl+V</b> copy a block and paste it at the playhead, <b>Ctrl+D</b> duplicates it right after itself, <b>Delete</b> removes the selected block, <b>[ ]</b> jump to the previous / next scene, <b>Home / End</b>, <b>mouse wheel</b> scrolls the timeline and <b>Ctrl + wheel</b> zooms it around the mouse. While you drag a block the preview follows it, so you see exactly what you move.</p>
 <ul>
 <li><b>Preview:</b> the real picture, live. ▶ Play / ⏸, ⏪ 1s / 1s ⏩, the slider, <b>Wide view</b> (tick to drag people and see the floor lines and places; untick to see the real camera angles).</li>
 <li><b>Keys:</b> ← → move 1 second, Shift + ← → 10 seconds, Space play / pause. <b>Snap to 1 s</b> keeps clicks and walks on whole seconds. <b>Zoom</b> the timeline; jump with the scene list or type a time (e.g. <code>1:05:30</code>).</li>
@@ -74,7 +78,7 @@
 <li><b>Transitions:</b> Scene panel → <i>Into this scene</i>: fade through black, white flash, wipe or hard cut.</li>
 <li><b>Music per scene:</b> Scene panel → <i>Music in this scene</i>: same as the video, no music, or any music track from your library (fades in and out by itself).</li>
 <li><b>Walks:</b> <i>Add walk ➜</i>, then click in the preview where that person should walk to; it starts at the playhead. Click the walk block to change the start, length, run, or delete it. Each person can have their own walks.</li>
-<li><b>Camera:</b> click a camera block → angle (wide, two-shot, speaker, over the shoulder, close-up, reaction), on whom, listener → <i>Use this angle</i> or <i>Change only from the playhead</i>. Your changes are purple; set exact From / To seconds; <i>Remove my change</i> to undo. <b>How it starts:</b> <i>Auto</i> (glides smoothly when the picture size changes a lot), <i>Smooth camera move</i> (always glides from the last angle, ↝ on the block) or <i>Hard cut</i> (✂).</li>
+<li><b>Camera:</b> click a camera block → angle: wide, two-shot, speaker, medium (waist up), full body, over the shoulder, close-up, extreme close-up (eyes), reaction, <b>low angle</b> (person looks strong), <b>high angle</b> (looks small), <b>push in</b> / <b>pull out</b> (slow zoom during the shot), <b>pan</b> across the place, <b>follow</b> the person, <b>dutch tilt</b> (tension), <b>handheld</b> (shaky, live feel), top view (3D); <i>Direction</i> for pan and tilt; on whom, listener → <i>Use this angle</i> or <i>Change only from the playhead</i>. Your changes are purple; set exact From / To seconds; <i>Remove my change</i> to undo. <b>How it starts:</b> <i>Auto</i> (glides smoothly when the picture size changes a lot), <i>Smooth camera move</i> (always glides from the last angle, ↝ on the block) or <i>Hard cut</i> (✂).</li>
 <li><b>Dialogue:</b> click a line → edit Hinglish / Hindi / English, the emotion, <b>Speed</b>, <b>Pitch</b> and <b>Pause before</b> (seconds of silence before the line — good for drama) → <i>Save &amp; make new voices</i> (timing is rebuilt; check your camera changes after it). The emotion also changes the voice itself (angry = faster and higher, sad = slower and lower…). Mute a line or change its volume.</li>
 <li><b>Sound:</b> voices / music / effects volume (0 = mute), music style, or <i>Choose music…</i> for your own MP3 / WAV → <i>Update sound</i>. After adding or moving sound effects, press <i>Update sound</i> to hear them.</li>
 <li><b>Faces are automatic too:</b> the mouth follows the sound (wide for "ee", round for "oo"), people breathe when standing still, and listeners look at the speaker. Use Face / Looks at only when you want something different.</li>
@@ -154,6 +158,7 @@
 <h2>Series</h2>
 <ul>
 <li>New Video → Format <b>Series</b> → <i>＋ New series</i> (name optional) → make episode 1. Everything is saved in <code>Documents\AutoVideo\series\</code>.</li>
+<li><b>📚 My series</b> (under the Series box) shows every series you ever made: genre, style, language, how many episodes and characters. <i>▶ Make episode N</i> continues it, <i>Episodes</i> lists each episode (title, date, summary, open its folder), <i>Rename</i> and <i>Delete</i>. A series is saved as soon as you queue its first episode.</li>
 <li>Next time pick the series in the list: the app shows the next episode number and the characters. The AI gets the story so far and the last ending, keeps every character (name, look, voice) and adds new characters to the series. "Episodes to make now" queues several episodes in order.</li>
 <li>The title card shows "Episode N".</li>
 </ul>
@@ -189,6 +194,8 @@
 
 <h2>Troubleshooting</h2>
 <ul>
+<li><b>Loader:</b> while the app works in the background (AI, voices, previews, imports, YouTube…) a moving bar shows at the top and a small "working" box at the bottom right with the seconds. While a video is being made, the header shows its name and % — click it to open the Queue.</li>
+<li><b>"Why does my story need Gemini?"</b> It doesn't any more: choose <i>📝 Use my script as written</i> (see New Video → My full story).</li>
 <li><b>No quota left (429):</b> that AI key's daily limit is used up. Add a free Groq key in Settings (fallback on), or wait for the reset.</li>
 <li><b>Real topics fail:</b> with Groq chosen, real topics come from Google News headlines; check the internet connection.</li>
 <li><b>New backgrounds not painted:</b> Gemini pictures need billing on; otherwise the free painter is used; if both fail the closest library background is used and the queue says so.</li>

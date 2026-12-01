@@ -85,9 +85,12 @@ export function makeComposer(W, H) {
   function wind(ctx, frame) { ctx.save(); for (let i = 0; i < 40; i++) { const sp = 0.5 + hash(i, 4); const x = ((hash(i, 5) * W + frame * 14 * sp) % (W + 40)) - 20, y = hash(i, 6) * H * 0.9 + Math.sin(frame * 0.1 + i) * 12;
       ctx.fillStyle = i % 3 ? 'rgba(120,90,50,0.7)' : 'rgba(80,110,40,0.7)'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2, frame * 0.2 + i, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
 
+  function rollAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0;
+    const r = s.type === 'dutch' ? 0.13 * (s.dir === 'left' ? -1 : 1) : s.type === 'handheld' ? Math.sin(t * 1.3) * 0.012 + Math.sin(t * 3.1) * 0.004 : 0; if (!r) return 0;
+    const into = s.move === 'cut' ? 1 : Math.min(1, (t - s.t0) / 0.6), out = s.move === 'cut' ? 1 : Math.min(1, (s.t1 - t) / 0.6); const k = Math.min(into, out); return r * (k * k * (3 - 2 * k)); }
   return function compose(ctx, src, tl, t, frame) {
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
-    ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; ctx.filter = f; ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
+    ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; ctx.filter = f; const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
     const wx = sc.weather || 'none';
     if (wx === 'rain' || wx === 'storm') { ctx.fillStyle = 'rgba(20,30,60,0.18)'; ctx.fillRect(0, 0, W, H); rain(ctx, frame, wx === 'storm' ? 320 : 200, wx === 'storm' ? 0.45 : 0.32); }
     if (wx === 'underwater') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(40,140,190,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'screen';

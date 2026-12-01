@@ -11,7 +11,7 @@ $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) retu
 // ---------- new video ----------
 const fill = (sel, obj, auto) => { sel.innerHTML = (auto ? '<option value="auto">Auto (based on category)</option>' : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join(''); };
 async function initNew() {
-  O = await api.call('options');
+  O = await api.call('options'); window.AVOptions = O; window.AVDrawSeries?.();
   drawCats(); $('#gMood').innerHTML = (O.moods || ['drama']).map((m) => `<option>${m}</option>`).join('');
   fill($('#style'), O.styles); fill($('#look'), O.looks, true); fill($('#subs'), O.subs, true); ensureMine(); loadSeriesList(); loadCastPick(); langNote();
   for (const id of ['#min', '#style', '#count']) $(id).oninput = est; est();
@@ -32,7 +32,13 @@ async function est() {
 }
 let mode2 = 'idea';
 $('#storyMode').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; mode2 = c.dataset.m; $$('#storyMode .chip').forEach((x) => x.classList.toggle('on', x === c)); $('#ideaBox').hidden = mode2 !== 'idea'; $('#mineBox').hidden = mode2 !== 'mine'; $('#findBox').hidden = mode2 !== 'find'; $('#count').disabled = mode2 === 'mine'; if (mode2 === 'mine') $('#count').value = 1; storyInfo(); };
-function storyInfo() { const t = $('#myStory').value.trim(); if (!t) { $('#storyInfo').textContent = ''; return; }
+let MYMODE = 'auto', LOOKS_SCRIPT = false, chkT = null;
+$('#myMode').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; MYMODE = c.dataset.v; $$('#myMode .chip').forEach((x) => x.classList.toggle('on', x === c)); modeHelp(); };
+const scriptNoAI = () => mode2 === 'mine' && (MYMODE === 'script' || (MYMODE === 'auto' && (LOOKS_SCRIPT || !S?.hasKey)));
+function modeHelp(r) { const el = $('#myModeHelp'); if (r !== undefined) el.dataset.r = JSON.stringify(r); r = JSON.parse(el.dataset.r || 'null');
+  const how = scriptNoAI() ? '📝 <b>No AI:</b> your script is read on this PC exactly as written (no Gemini / Groq, no internet, no key needed).' : '🤖 <b>AI:</b> the story AI keeps your events and dialogue and picks backgrounds, actions and camera (needs a story AI key). Best for a story written as normal text.';
+  el.innerHTML = how + (r ? (r.ok ? `<br>Found: <b>${r.scenes}</b> scene(s), <b>${r.lines}</b> line(s), characters: ${r.characters.map((c) => esc(c.name) + (c.gender === 'female' ? ' ♀' : ' ♂')).join(', ') || '—'}${r.looks ? '' : ' <span class="warn">— this looks like normal text; with "No AI" the narrator reads it</span>'}` : `<br><span class="warn">${esc(r.error)}</span>`) : ''); }
+function storyInfo() { const t = $('#myStory').value.trim(); clearTimeout(chkT); if (t) chkT = setTimeout(async () => { const r = await api.call('story:checkScript', t).catch(() => null); LOOKS_SCRIPT = !!r?.looks; modeHelp(r); }, 400); else modeHelp(null); if (!t) { $('#storyInfo').textContent = ''; return; }
   const words = t.split(/\s+/).length; const min = Math.max(0.5, Math.min(30, Math.round((words / 95) * 2) / 2)); // ~95 spoken words a minute with acting
   $('#storyInfo').className = 'small muted'; $('#storyInfo').textContent = `${words} words · about ${min} min of video`; $('#min').max = Math.max(120, min); $('#min').value = min; est(); }
 $('#myStory').oninput = storyInfo;
@@ -52,9 +58,10 @@ async function add(start) {
   if (mode2 === 'find' && !picked.length) { $('#topicMsg').className = 'small warn'; $('#topicMsg').textContent = 'Find topics and click one (or more) first.'; return; }
   const o = { musicLib: $('#musicLib').checked, brand: $('#brandRow').hidden ? false : $('#useBrand').checked, edit: $('#editBefore').checked, review: $('#reviewPlan').checked, format: FMT, seriesId: FMT === 'series' ? $('#seriesSel').value || null : null, seriesTitle: $('#seriesTitle').value.trim(), language: LANG, bgMode: BGM, subsOn: SUBSON, castIds: [...castSel].filter((x) => x !== $('#leadSel').value), leadId: $('#leadSel').value || null, mains: +$('#mainsSel').value || 0, topics: mode2 === 'find' ? picked : [],
     category: cat, idea: mode2 === 'find' ? '' : $('#idea').value, minutes: $('#min').value, count: FMT === 'series' ? $('#epCount').value : $('#count').value, style: $('#style').value, look: $('#look').value, subs: $('#subs').value, chars: $('#chars').value, demo: mode === 'demo', storyAI: mode === 'api' ? $('#storySrc').value : null, start };
-  if (mode2 === 'mine') { o.myStory = $('#myStory').value.trim(); o.idea = ''; o.count = 1; if (!o.myStory && mode !== 'paste' && mode !== 'demo') { $('#storyInfo').className = 'small warn'; $('#storyInfo').textContent = 'Paste your story first.'; return; } }
-  if (mode === 'paste') { if (!pasteOk) { $('#pasteMsg').className = 'small warn'; $('#pasteMsg').textContent = 'Paste Gemini\'s answer first.'; return; } o.pasted = $('#pasted').value; }
-  if (mode === 'api' && !S?.hasKey) { $('#keyWarn').hidden = false; return; }
+  if (mode2 === 'mine') { o.myStory = $('#myStory').value.trim(); o.idea = ''; o.count = 1; o.myStoryMode = scriptNoAI() ? 'script' : 'ai'; if (!o.myStory && mode !== 'demo' && (mode !== 'paste' || scriptNoAI())) { $('#storyInfo').className = 'small warn'; $('#storyInfo').textContent = 'Paste your story first.'; return; } }
+  if (mode2 === 'mine' && scriptNoAI() && mode !== 'demo') { o.storyAI = null; o.demo = false; }
+  else if (mode === 'paste') { if (!pasteOk) { $('#pasteMsg').className = 'small warn'; $('#pasteMsg').textContent = 'Paste Gemini\'s answer first.'; return; } o.pasted = $('#pasted').value; }
+  if (mode === 'api' && !S?.hasKey && !scriptNoAI()) { $('#keyWarn').hidden = false; return; }
   if ($('#reviewCast').checked && mode === 'api' && mode2 !== 'mine') { // AI plans the characters → the user checks them → then the script
     const many = FMT === 'series' ? +o.count > 1 : (mode2 === 'find' ? o.topics.length : +o.count) > 1;
     if (many) { if (!confirm('Checking characters works for one video at a time. Make just the first one now?')) return; o.count = 1; if (FMT !== 'series') o.topics = o.topics.slice(0, 1); }
@@ -114,7 +121,7 @@ async function loadSeriesList() { SERIES = await api.call('series:list'); const 
 async function seriesInfo() { const id = $('#seriesSel').value; $('#serTitleL').hidden = !!id; if (!id) { $('#seriesInfo').textContent = 'A new series: episode 1 introduces the characters. Everything (story, characters with names, looks and voices, backgrounds) is saved so the next episode continues it.'; return; }
   const s = await api.call('series:get', id); $('#seriesInfo').innerHTML = `Next: <b>episode ${s.episodes.length + 1}</b> · ${esc(O?.categories[s.category]?.label || s.category)} · ${esc(s.language)} · characters: ${esc(s.castFull.map((c) => c.name).join(', ') || '—')}${s.episodes.length ? '<br>Last: ' + esc(s.episodes.at(-1).title) : ''}`;
   if (s.category && O.categories[s.category]) { cat = s.category; $$('#cats .chip').forEach((c) => c.classList.toggle('on', c.dataset.k === cat)); } if (s.style) $('#style').value = s.style; if (s.language) { LANG = s.language; $$('#lang .chip').forEach((c) => c.classList.toggle('on', c.dataset.l === LANG)); langNote(); } if (s.bgMode) { BGM = s.bgMode; $$('#bgMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.b === BGM)); } }
-$('#seriesSel').onchange = seriesInfo;
+$('#seriesSel').onchange = seriesInfo; window.AVReloadSeries = () => loadSeriesList();
 function drawTopics() { $('#topicList').innerHTML = TOPICS.map((t, i) => `<div class="topic${topicSel.has(i) ? ' on' : ''}" data-i="${i}"><input type="checkbox"${topicSel.has(i) ? ' checked' : ''}><div><b>${esc(t.title)}</b><div class="small">${esc(t.summary)}</div><div class="src">${esc([t.place, t.date, t.source].filter(Boolean).join(' · '))}${t.real ? ' · real' : ''}</div></div></div>`).join('');
   $('#topicMsg').className = 'small muted'; if (TOPICS.length) $('#topicMsg').textContent = FMT === 'series' ? `${TOPICS.length} topics · pick ONE for the series` : `${TOPICS.length} topics · ${topicSel.size} picked (each picked topic = one video)`; }
 $('#topicList').onclick = (e) => { const d = e.target.closest('.topic'); if (!d) return; const i = +d.dataset.i; if (FMT === 'series') topicSel = new Set(topicSel.has(i) ? [] : [i]); else toggleIn(topicSel, i); drawTopics(); };
@@ -124,8 +131,7 @@ $('#findTopics').onclick = async () => { const b = $('#findTopics'); b.disabled 
 api.on('topics:log', (m) => { $('#topicMsg').textContent = m; });
 async function loadCastPick() { CAST = await api.call('cast:list'); castSel = new Set([...castSel].filter((id) => CAST.some((c) => c.id === id)));
   const lv = $('#leadSel').value; $('#leadSel').innerHTML = '<option value="">AI creates one for this genre</option>' + CAST.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.role ? ' — ' + esc(c.role) : ''}</option>`).join(''); $('#leadSel').value = CAST.some((c) => c.id === lv) ? lv : '';
-  $('#castPick').innerHTML = CAST.length ? CAST.map((c) => `<span class="chip${castSel.has(c.id) ? ' on' : ''}" data-id="${esc(c.id)}" title="${esc([c.role, c.age, c.gender, (c.styles || []).join('/')].join(' · '))}"><span class="dot" style="background:${esc(c.top_color || c.skin_color || '#888')}"></span>${esc(c.name)}<small class="muted">${esc(c.role || '')}</small></span>`).join('') : '<span class="small muted">No saved characters yet — every video you make adds its characters here (and to the Characters tab).</span>'; }
-$('#castPick').onclick = (e) => { const c = e.target.closest('.chip'); if (!c?.dataset.id) return; toggleIn(castSel, c.dataset.id); c.classList.toggle('on'); };
+  window.AVCastDropdown({ list: CAST, selected: castSel }); }
 
 // ---------- queue ----------
 const STATUS = { edit: 'Ready to edit', review: 'Waiting for you', queued: 'Queued', running: 'Rendering', done: 'Ready ✓', error: 'Error', cancelled: 'Cancelled' };

@@ -9,7 +9,7 @@ import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
 import { castVoices, speakAll } from './tts.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
-import { adaptStory } from './story.mjs';
+import { adaptStory, keepCast } from './story.mjs';
 import { applySubs, linesFromTimeline, styleFrom } from './subs.mjs';
 import { WIDTH, HEIGHT } from './config.mjs';
 import { mixAll, mixAuto } from './audio.mjs';
@@ -22,6 +22,7 @@ import { makeStoryBackground } from './bgmake.mjs';
 import { buildPlan } from './review.mjs';
 import { applyBrand } from './brand.mjs';
 import { musicFor } from './sounds.mjs';
+import { parseScript, looksLikeScript } from './scriptparse.mjs';
 import { englishReady, ensureEnglish } from './setup.mjs';
 
 export function loadEnv() {
@@ -72,7 +73,9 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
     let chain = opts.chain;
     if (!chain) { const key = opts.key || process.env.GEMINI_API_KEY; chain = key ? [{ provider: 'gemini', key, model: opts.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite' }] : []; }
     const bgList = isStage ? styleBgs().map((b) => ({ id: b.id, name: b.name, place: b.place, time: b.time, tags: b.tags, marks: [...new Set((b.seats || []).map((m) => m.type || 'seat'))] })) : [];
-    if (opts.myStory) story = await adaptStory({ text: opts.myStory, category, minutes, chain, backgrounds: bgList, language, fixed, plan, actors: actorsFor(isStage ? 'toon' : style).map((a) => ({ id: a.id, gender: a.gender, age: a.age, tags: a.tags })), onLog: (m) => step('story', m), onProgress: (d, n, label) => stage('story', d, n, label) });
+    const noAI = opts.myStory && (opts.myStoryMode === 'script' || (opts.myStoryMode !== 'ai' && (!chain.length || looksLikeScript(opts.myStory))));
+    if (noAI) { stage('story', 0, 1, 'Reading your script (no AI needed)'); story = keepCast({ ...parseScript(opts.myStory, { minutes, backgrounds: bgList, language }), category, minutes }, fixed); step('story', `Your script: ${story.scenes.length} scenes, ${story.characters.filter((c) => c.id !== 'narrator').map((c) => c.name).join(', ')} — read on this PC, no AI used`); stage('story', 1, 1, 'Script read'); }
+    else if (opts.myStory) story = await adaptStory({ text: opts.myStory, category, minutes, chain, backgrounds: bgList, language, fixed, plan, actors: actorsFor(isStage ? 'toon' : style).map((a) => ({ id: a.id, gender: a.gender, age: a.age, tags: a.tags })), onLog: (m) => step('story', m), onProgress: (d, n, label) => stage('story', d, n, label) });
     const seriesBgs = series ? series.backgrounds.map((id) => listBackgrounds().find((b) => b.id === id)).filter(Boolean) : [];
     if (!opts.myStory) story = await writeStory({ category, minutes, idea: opts.idea || '', chain, chars: opts.chars || 'auto', language, fixed, series, bgMode, plan, backgrounds: bgMode === 'new' ? seriesBgs.map((b) => ({ id: b.id, name: b.name, place: b.place, time: b.time, tags: b.tags })) : isStage ? [...seriesBgs, ...styleBgs().filter((b) => !seriesBgs.includes(b))].map((b) => ({ id: b.id, name: b.name, place: b.place, time: b.time, tags: b.tags, marks: [...new Set((b.seats || []).map((m) => m.type || 'seat'))] })) : [],
       actors: actorsFor(style).map((a) => ({ id: a.id, gender: a.gender, age: a.age, tags: a.tags })), onLog: (m) => step('story', m), onProgress: (d, n, label) => stage('story', d, n, label) });
@@ -126,7 +129,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
-  if (opts.edit && tl.mode === 'stage') { // timeline editor before the render
+  if (opts.edit) { // timeline editor before the render (every style: 2D and 3D)
     fs.writeFileSync(path.join(work, 'edit_timeline.json'), JSON.stringify(tl)); mixAuto(tl, CATEGORIES[category].mood, path.join(pubDir, 'mix.wav'));
     step('voice', 'Ready to edit — open the editor', { title: story.title }); return { edit: true, id, story, duration: tl.duration }; }
   }

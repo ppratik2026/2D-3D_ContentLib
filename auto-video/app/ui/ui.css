@@ -143,3 +143,18 @@ details summary{cursor:pointer;margin:10px 0}
 .tplbox{margin-top:10px}.tplbox summary{cursor:pointer;font-weight:600}
 .sndlist{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:320px;overflow:auto}.snd{display:grid;grid-template-columns:auto 1fr auto auto auto auto;gap:6px;align-items:center}.snd input,.snd select{padding:3px 6px}
 .edgrid>div:first-child>*{flex-shrink:0}
+.scripthelp{background:rgba(255,255,255,.05);padding:8px;border-radius:6px;white-space:pre-wrap;font-size:12px}
+/* v1.16 loader, series cards, character drop-down */
+#avLoader .ldbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;overflow:hidden;background:rgba(255,184,77,.15)}#avLoader .ldbar i{position:absolute;top:0;bottom:0;width:35%;background:var(--acc,#ffb84d);animation:ldmove 1.1s ease-in-out infinite}
+@keyframes ldmove{0%{left:-35%}100%{left:100%}}
+#avLoader .ldpill{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:999px;background:#1d2030;border:1px solid rgba(255,184,77,.5);box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13px}
+.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,184,77,.3);border-top-color:var(--acc,#ffb84d);animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#avJob{margin-right:8px;max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:linear-gradient(90deg,rgba(255,184,77,.22) var(--p,0%),transparent var(--p,0%))}
+.serlib{margin-top:8px}.serlib summary{cursor:pointer;font-weight:600}.serlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin-top:8px}
+.sercard{border:1px solid var(--line,#333);border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.02)}.sercard.on{border-color:var(--acc,#ffb84d);background:rgba(255,184,77,.06)}.sertop{display:flex;flex-direction:column;gap:2px}.sereps{margin-top:6px;display:flex;flex-direction:column;gap:6px}.serep{padding:4px 6px;border-left:2px solid rgba(255,184,77,.5)}
+.castdd{position:relative;max-width:640px}.castdd .ddbtn{width:100%;text-align:left;padding:9px 12px;border-radius:8px;background:#151824;border:1px solid var(--line,#333);color:inherit;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.castdd .ddpanel{position:absolute;z-index:50;left:0;right:0;top:calc(100% + 4px);background:#1a1d29;border:1px solid var(--line,#444);border-radius:8px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.castdd .ddsearch{width:100%;margin-bottom:6px}.castdd .ddlist{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.castdd .dditem{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer}.castdd .dditem:hover{background:rgba(255,255,255,.05)}.castdd .dditem .dot{width:10px;height:10px;border-radius:50%;display:inline-block}.castdd .dditem small{margin-left:auto}
+.castdd .dditem{flex-direction:row!important;justify-content:flex-start!important;align-items:center!important;gap:8px!important;margin:0!important;font-size:13px}.castdd .dditem input{width:auto!important;margin:0!important;flex:none}.castdd .dditem b{flex:none}.castdd .dditem small{margin-left:auto;text-align:right}

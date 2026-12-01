@@ -1,6 +1,14 @@
-# What Auto Video Studio can animate (v1.15)
+# What Auto Video Studio can animate (v1.16)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.16
+
+- **My story without AI:** a script (Scene / Name: line / (action)) is read on the PC — no Gemini, no key, no internet.
+- **Timeline editor for every style** (2D and 3D) and every genre.
+- **More camera angles:** medium, full body, extreme close-up, low / high angle, push in, pull out, pan, follow, dutch tilt, handheld, top view (3D).
+- **Smoother editing:** undo / redo, copy / paste / duplicate, Delete, scene jumps, wheel scroll and Ctrl+wheel zoom, live preview while dragging.
+- **My series** list, **saved characters drop-down** with search, **loader** for background work and a header pill while a video is made.
 
 ## Timeline editor tools (v1.15)
 
