@@ -104,10 +104,12 @@ export async function createEngine({ canvas, width, height, tl, url }) {
   const SINGLE = { ecu: [0.7, 30, 0.02], cu: [1.1, 34, -0.04], react: [1.1, 34, -0.04], speaker: [1.7, 38, -0.12], medium: [1.9, 40, -0.2], follow: [2.0, 42, -0.2], dutch: [1.8, 40, -0.15], handheld: [1.9, 42, -0.15], full: [3.4, 44, -0.6] };
   function camera_(sc, t, st) {
     const c = camFor(sc, shotAt(t), t, st); let { pos, look, fov } = c; const shot = shotAt(t);
-    if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top'].includes(shot.type))) {
+    if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top', 'crane_up', 'crane_down', 'orbit', 'arc', 'aerial_orbit', 'spiral', 'truck', 'tilt_up', 'tilt_down', 'dolly_in', 'dolly_out'].includes(shot.type))) {
       const p = camFor(sc, prev, t, st); const k = sm(shot.t0, shot.t0 + 0.9, t); pos = p.pos.clone().lerp(pos, k); look = p.look.clone().lerp(look, k); fov = p.fov + (fov - p.fov) * k; } }
     camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); }
-  function camFor(sc, shot, t, st) {
+  const lerp3 = (a, b, k) => a + (b - a) * k;
+  const ALIAS3 = { dolly_in: 'push', dolly_out: 'pull', tracking: 'follow', top_down: 'top', tilt: 'tilt_up' };
+  function camFor(sc, shot0, t, st) { const shot = ALIAS3[shot0.type] ? { ...shot0, type: ALIAS3[shot0.type] } : shot0;
     const S = sets[sc.location]; const vis = Object.keys(st).filter((id) => st[id].visible); const K = shot.t1 > shot.t0 ? sm(shot.t0, shot.t1, t) : 0;
     const B0 = LOC_BOUNDS[sc.location]; const clampP = (p) => { if (B0) { p.x = Math.max(-B0[0], Math.min(B0[0], p.x)); p.z = Math.max(-B0[1], Math.min(B0[1], p.z)); } p.y = Math.max(0.3, p.y); return p; };
     const who = shot.char && vis.includes(shot.char) ? shot.char : vis[0];
@@ -119,6 +121,27 @@ export async function createEngine({ canvas, width, height, tl, url }) {
       return { pos: far.pos.lerp(near.pos, k), look: far.look.lerp(near.look, k), fov: far.fov + (near.fov - far.fov) * k }; }
     if (shot.type === 'pan') { const dir = shot.dir === 'left' ? -1 : 1; const off = (K - 0.5) * 2 * dir * 2.2; return { pos: S.wide.pos.clone().add(V3(off, -0.2, -1.2)), look: S.wide.look.clone().add(V3(off, 0, 0)), fov: 42 }; }
     if (shot.type === 'top') return { pos: S.wide.look.clone().add(V3(0, 7.5, 0.6)), look: S.wide.look.clone(), fov: 50 };
+    if (shot.type === 'static') return { pos: S.wide.pos.clone(), look: S.wide.look.clone(), fov: 50 };
+    if (shot.type === 'aerial_orbit') { const c = who ? st[who].pos.clone() : S.wide.look.clone(); const a = K * Math.PI * 2; return { pos: c.clone().add(V3(Math.sin(a) * 5.5, 4.2, Math.cos(a) * 5.5)), look: c.clone().add(V3(0, 0.8, 0)), fov: 48 }; }
+    if (who) { const hs = headPos(actors[who]); const { F } = dirs(st[who].yaw); const R_ = V3(F.z, 0, -F.x); const feet = st[who].pos.clone(); const dir = shot.dir === 'left' ? -1 : 1; const dt = t - (shot.t0 ?? t);
+      const around = (ang, dist, h) => clampP(hs.clone().addScaledVector(F, Math.cos(ang) * dist).addScaledVector(R_, Math.sin(ang) * dist).add(V3(0, h, 0)));
+      if (shot.type === 'tilt_up' || shot.type === 'tilt_down') { const kk = shot.type === 'tilt_up' ? K : 1 - K; return { pos: clampP(hs.clone().addScaledVector(F, 2.2).add(V3(0, -0.3, 0))), look: feet.clone().add(V3(0, 0.15, 0)).lerp(hs, kk), fov: 40 }; }
+      if (shot.type === 'truck') { const off = (K - 0.5) * 2.4 * dir; const p = hs.clone().addScaledVector(F, 2.4).addScaledVector(R_, off); return { pos: clampP(p.add(V3(0, -0.1, 0))), look: hs.clone().addScaledVector(R_, off).add(V3(0, -0.15, 0)), fov: 40 }; }
+      if (shot.type === 'orbit' || shot.type === 'arc') { const span = shot.type === 'arc' ? Math.PI * 0.6 : Math.PI * 2; return { pos: around(-span / 2 + span * K * dir, 2.1, 0.05), look: hs.clone().add(V3(0, -0.1, 0)), fov: 40 }; }
+      if (shot.type === 'bullet_time') { return { pos: around(-Math.PI / 2 + Math.PI * K * dir, 1.8, 0.0), look: hs.clone().add(V3(0, -0.15, 0)), fov: 42 }; }
+      if (shot.type === 'crane_up' || shot.type === 'crane_down') { const kk = shot.type === 'crane_up' ? K : 1 - K; return { pos: clampP(hs.clone().addScaledVector(F, lerp3(1.8, 3.8, kk)).add(V3(0.2, lerp3(-0.9, 2.6, kk), 0))), look: hs.clone().add(V3(0, lerp3(0.05, -0.6, kk), 0)), fov: 44 }; }
+      if (shot.type === 'crash_zoom') { const kk = sm(shot.t0, shot.t0 + 0.3, t); return { pos: clampP(hs.clone().addScaledVector(F, 3.2).add(V3(0.2, 0, 0))), look: hs.clone(), fov: lerp3(50, 12, kk) }; }
+      if (shot.type === 'dolly_zoom') { const d = lerp3(1.4, 4.2, K); const fov = 2 * Math.atan(0.55 / d) * 180 / Math.PI; return { pos: clampP(hs.clone().addScaledVector(F, d)), look: hs.clone().add(V3(0, -0.08, 0)), fov }; }
+      if (shot.type === 'whip_pan') { const kk = sm(shot.t0, shot.t0 + 0.35, t); const p = clampP(hs.clone().addScaledVector(F, 2.0).add(V3(0.2, 0, 0))); return { pos: p, look: hs.clone().addScaledVector(R_, (1 - kk) * 4 * dir), fov: 40 }; }
+      if (shot.type === 'fpv') { const p = feet.clone().addScaledVector(F, lerp3(9, 1.2, K * K)).add(V3(Math.sin(t * 1.7) * 0.4, lerp3(2.4, 1.2, K), 0)); return { pos: clampP(p), look: hs.clone(), fov: 62 }; }
+      if (shot.type === 'rack_focus') { return { pos: clampP(hs.clone().addScaledVector(F, 1.9).addScaledVector(R_, 0.35)), look: hs.clone().add(V3(0, -0.12, 0)), fov: 38 }; }
+      if (shot.type === 'pov') { const other = (shot.listener && vis.includes(shot.listener) ? shot.listener : vis.find((x) => x !== who)); const tgt = other ? headPos(actors[other]) : hs.clone().addScaledVector(F, 3); return { pos: hs.clone().addScaledVector(F, 0.12).add(V3(Math.sin(t * 1.4) * 0.01, Math.sin(t * 2.1) * 0.008, 0)), look: tgt, fov: 55 }; }
+      if (shot.type === 'selfie') { return { pos: clampP(hs.clone().addScaledVector(F, 0.62).addScaledVector(R_, 0.18).add(V3(Math.sin(t * 1.6) * 0.01, 0.16, 0))), look: hs.clone().add(V3(0, -0.04, 0)), fov: 62 }; }
+      if (shot.type === 'spiral') { return { pos: around(Math.PI * 2 * K * dir, lerp3(4.0, 1.2, K), lerp3(1.8, 0.05, K)), look: hs.clone(), fov: 42 }; }
+      if (shot.type === 'side_tracking') { return { pos: clampP(hs.clone().addScaledVector(R_, 2.3 * dir).addScaledVector(F, 0.4).add(V3(0, -0.2, 0))), look: hs.clone().add(V3(0, -0.2, 0)), fov: 42 }; }
+      if (shot.type === 's_curve') { return { pos: around(Math.sin(K * Math.PI * 2) * 0.9, 2.4, 0.0), look: hs.clone().add(V3(0, -0.15, 0)), fov: 42 }; }
+      if (shot.type === 'reverse_tracking') { return { pos: clampP(hs.clone().addScaledVector(F, lerp3(1.6, 2.4, K)).add(V3(0, -0.05, 0))), look: hs.clone().add(V3(0, -0.12, 0)), fov: 40 }; }
+      void dt; }
     return camOld(sc, shot, t, st); }
   function camOld(sc, shot, t, st) {
     const S = sets[sc.location]; const vis = Object.keys(st).filter((id) => st[id].visible);

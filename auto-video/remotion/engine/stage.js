@@ -473,8 +473,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       f.userData.outlineParameters = m.userData.outlineParameters || { thickness: 0.0032 }; flatMats.set(m, f); } return f; });
     o.material = Array.isArray(o.material) ? nm : nm[0]; }); }
   // v1.16 extra camera angles: extreme close-up, medium, full body, push in, pull out, pan, follow, dutch tilt, handheld, low / high angle
-  const EXTRA = new Set(['ecu', 'medium', 'full', 'push', 'pull', 'pan', 'follow', 'dutch', 'handheld', 'low', 'high']);
-  function extraCam(s, vis, st, t, sc) { if (!EXTRA.has(s.type)) return null; const who = s.char && vis.includes(s.char) ? s.char : vis[0]; const k = s.t1 > s.t0 ? sm(s.t0, s.t1, t) : 0; let zoom = 1, cx = AR / 2, cy = 0.5, roll = 0;
+  const ALIAS = { dolly_in: 'push', dolly_out: 'pull', tracking: 'follow', top_down: 'high', top: 'high', tilt: 'tilt_up' };
+  const EXTRA = new Set(['ecu', 'medium', 'full', 'push', 'pull', 'pan', 'follow', 'dutch', 'handheld', 'low', 'high', 'static', 'tilt_up', 'tilt_down', 'truck', 'orbit', 'aerial_orbit', 'crane_up', 'crane_down', 'crash_zoom', 'dolly_zoom', 'whip_pan', 'fpv', 'rack_focus', 'bullet_time', 'pov', 'selfie', 'spiral', 'side_tracking', 's_curve', 'reverse_tracking', 'arc', 'dolly_in', 'dolly_out', 'tracking', 'top_down', 'top', 'tilt']);
+  function extraCam(s0, vis, st, t, sc) { if (!EXTRA.has(s0.type)) return null; const s = ALIAS[s0.type] ? { ...s0, type: ALIAS[s0.type] } : s0; const who = s.char && vis.includes(s.char) ? s.char : vis[0]; const k = s.t1 > s.t0 ? sm(s.t0, s.t1, t) : 0; let zoom = 1, cx = AR / 2, cy = 0.5, roll = 0;
     const hp = who ? headPos(actors[who]) : null; const fy = who ? (st[who].feetY ?? 0.8) : 0.8; const fullC = hp ? (hp.y + (1 - fy)) / 2 : 0.5;
     if (s.type === 'ecu' && hp) { zoom = 3.6; cx = hp.x; cy = hp.y - 0.02; }
     else if (s.type === 'medium' && hp) { zoom = 1.5; cx = hp.x; cy = hp.y - 0.17; }
@@ -487,6 +488,24 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     else if (s.type === 'handheld') { zoom = hp ? 1.45 : 1.12; cx = (hp ? hp.x : AR / 2) + Math.sin(t * 1.7) * 0.012 + Math.sin(t * 4.3) * 0.004; cy = (hp ? hp.y - 0.15 : 0.5) + Math.sin(t * 2.3) * 0.008; roll = Math.sin(t * 1.3) * 0.012; }
     else if (s.type === 'low' && hp) { zoom = 1.45; cx = hp.x; cy = hp.y - 0.04; roll = 0.0; } // the person looks tall: frame from the feet up, head near the top
     else if (s.type === 'high' && hp) { zoom = 1.45; cx = hp.x; cy = (1 - fy) + 0.12; } // looking down: more floor, head lower in the frame
+    // ---- v1.18 camera moves ----
+    else if (s.type === 'static') { zoom = 1; cx = AR / 2; cy = 0.5; }
+    else if ((s.type === 'tilt_up' || s.type === 'tilt_down') && hp) { zoom = 1.75; cx = hp.x; const feet = (1 - fy) + 0.13, head = hp.y - 0.05; const kk = s.type === 'tilt_up' ? k : 1 - k; cy = lerp(feet, head, kk); }
+    else if (s.type === 'truck') { zoom = 1.35; const hw = AR / 2 / zoom; const dir = s.dir === 'left' ? -1 : 1; const mid = hp ? hp.x : AR / 2; cx = Math.min(AR - hw, Math.max(hw, mid + dir * lerp(-0.18, 0.18, k))); cy = hp ? hp.y - 0.16 : 0.5; }
+    else if ((s.type === 'orbit' || s.type === 'arc' || s.type === 'bullet_time') && hp) { const a = (s.type === 'bullet_time' ? 0.5 : 1) * Math.PI * 2 * k; zoom = s.type === 'bullet_time' ? 2.0 : 1.65 + Math.sin(a) * 0.12; cx = hp.x + Math.sin(a) * 0.06; cy = hp.y - 0.13 + Math.cos(a) * 0.01; }
+    else if (s.type === 'aerial_orbit') { const a = Math.PI * 2 * k; zoom = 1.12; cx = AR / 2 + Math.sin(a) * 0.08; cy = 0.56 + Math.cos(a) * 0.02; }
+    else if (s.type === 'crane_up' || s.type === 'crane_down') { const kk = s.type === 'crane_up' ? k : 1 - k; zoom = lerp(1.85, 1.0, kk); cx = hp ? lerp(hp.x, AR / 2, kk) : AR / 2; cy = hp ? lerp((1 - fy) + 0.16, 0.5, kk) : 0.5; }
+    else if (s.type === 'crash_zoom') { const kk = sm(s.t0, s.t0 + 0.3, t); zoom = lerp(1.05, hp ? 3.3 : 2, kk); cx = hp ? lerp(AR / 2, hp.x, kk) : AR / 2; cy = hp ? lerp(0.5, hp.y - 0.03, kk) : 0.5; }
+    else if (s.type === 'dolly_zoom' && hp) { zoom = 1.9; cx = hp.x; cy = hp.y - 0.1; } // the background stretches (see renderAt)
+    else if (s.type === 'whip_pan') { const kk = sm(s.t0, s.t0 + 0.35, t); zoom = 1.6; const tx = hp ? hp.x : AR / 2; const from = (s.dir === 'left' ? 1 : -1) * 0.9 + tx; cx = lerp(from, tx, kk); cy = hp ? hp.y - 0.14 : 0.5; }
+    else if (s.type === 'fpv') { zoom = lerp(1.0, hp ? 2.6 : 2, k * k); cx = hp ? lerp(AR / 2, hp.x, k) + Math.sin(t * 2.2) * 0.02 : AR / 2; cy = hp ? lerp(0.62, hp.y - 0.08, k) : 0.5; }
+    else if (s.type === 'rack_focus' && hp) { zoom = 1.6; cx = hp.x; cy = hp.y - 0.14; } // the focus pull is a blur in the compositor
+    else if (s.type === 'pov') { const tgt = (s.listener && vis.includes(s.listener) ? s.listener : vis.filter((x) => x !== who).sort((p_, q) => Math.abs(st[p_].x - st[who]?.x) - Math.abs(st[q].x - st[who]?.x))[0]) || who; if (!tgt) return null; const tp = headPos(actors[tgt]); zoom = 2.1; cx = tp.x + Math.sin(t * 1.4) * 0.008; cy = tp.y - 0.07 + Math.sin(t * 2.1) * 0.006; }
+    else if (s.type === 'selfie' && hp) { zoom = 2.1; cx = hp.x + Math.sin(t * 1.6) * 0.01; cy = hp.y - 0.09 + Math.sin(t * 2.4) * 0.007; }
+    else if (s.type === 'spiral') { zoom = lerp(1.1, hp ? 2.5 : 1.8, k); cx = hp ? lerp(AR / 2, hp.x, k) : AR / 2; cy = hp ? lerp(0.5, hp.y - 0.08, k) : 0.5; }
+    else if (s.type === 'side_tracking' && hp) { zoom = 1.5; cx = hp.x + 0.12 * (s.dir === 'left' ? -1 : 1); cy = hp.y - 0.15; }
+    else if (s.type === 's_curve' && hp) { zoom = 1.5 + Math.sin(k * Math.PI * 2) * 0.15; cx = hp.x + Math.sin(k * Math.PI * 2) * 0.07; cy = hp.y - 0.15; }
+    else if (s.type === 'reverse_tracking' && hp) { zoom = lerp(1.95, 1.45, k); cx = hp.x; cy = hp.y - 0.13; }
     else return null;
     return { zoom, cx, cy, roll }; }
   // where the camera of a simple shot looks (for smooth moves)
@@ -504,7 +523,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     const S = stateAt(sc, t);
     if (tex) { const f = fit[sc.background]; tex.offset.x = f.ox + S.scroll * f.rx; }
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
-    { const e = bgEdit(sc); const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
+    let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
+    { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
     const tint = TINT[sc.time_of_day] || TINT.day; hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2];
     const line = lineAt(t);
     // vehicles
@@ -674,7 +694,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (shot.type === 'ots' && lid) { const ho = headPos(actors[lid]); zoom = 1.75 * push; cx = hp.x * 0.62 + ho.x * 0.38; cy = Math.max(hp.y, ho.y) - 0.13; }
       else { zoom = 2.3 * push; cx = hp.x; cy = hp.y - 0.07; } }
     let roll = 0; { const ex = !tl._forceWide && !S.chasing ? extraCam(shot, vis, st, t, sc) : null; if (ex) ({ zoom, cx, cy, roll } = ex); }
-    if (!S.chasing && !tl._forceWide && shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9 && (tl.flat || shot.move === 'smooth' || EXTRA.has(shot.type))) { // smooth camera move from the previous shot (zoom / pan) instead of a hard cut
+    if (!S.chasing && !tl._forceWide && shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9 && (tl.flat || shot.move === 'smooth' || EXTRA.has(shot.type)) && !['crash_zoom', 'whip_pan', 'static'].includes(shot.type)) { // smooth camera move from the previous shot (zoom / pan) instead of a hard cut
       let prev = null; const tp = shot.t0 - 0.02; for (const x of tl.shots) if (tp >= x.t0 && tp < x.t1) prev = x; for (const x of tl.edits?.cams || []) if (tp >= x.t0 && tp < x.t1) prev = x;
       const pc = prev && sceneAt(tp) === sc ? camOf(prev, vis, st, t, sc) : null;
       if (pc && (shot.move === 'smooth' || Math.abs(pc.zoom - zoom) > 0.3)) { const k = sm(shot.t0, shot.t0 + 0.9, t); zoom = lerp(pc.zoom, zoom, k); cx = lerp(pc.cx, cx, k); cy = lerp(pc.cy, cy, k); roll = lerp(pc.roll || 0, roll, k); } }

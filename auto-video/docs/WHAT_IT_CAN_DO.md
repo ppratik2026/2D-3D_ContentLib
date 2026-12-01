@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.17)
+# What Auto Video Studio can animate (v1.18)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.18
+
+- **38 camera angles and moves** (2D and 3D, editor + film script): static, pan, tilt up / down, push in / dolly in, pull out / dolly out, tracking, side / reverse / S-curve tracking, truck, arc, orbit, crane up / down, handheld, crash zoom, dolly zoom, whip pan, rack focus, spiral, bullet time, FPV drone, aerial orbit, top down, POV, selfie, low / high angle, OTS, two-shot, dutch tilt, close-up, extreme close-up, medium, full body, reaction, wide.
 
 ## v1.17
 
