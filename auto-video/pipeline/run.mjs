@@ -112,7 +112,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   step('story', `Story ready: "${story.title}" (${story.scenes.length} scenes, ${story.characters.length} characters)`, { title: story.title });
 
   // 2. voices
-  tl = buildTimeline(story, { style, look, subs, stage: !!stageBgs }); tl.buildOpts = { style, look, subs, category, language };
+  tl = buildTimeline(story, { style, look, subs, stage: !!stageBgs }); tl.buildOpts = { style, look, subs, category, language }; if (story.musicMood && !opts.musicLib) tl.mix = { ...(tl.mix || {}), mood: story.musicMood };
   tl.categoryLabel = CATEGORIES[category].label; if (series) tl.episodeLabel = (language === 'hindi' ? 'एपिसोड ' : 'Episode ') + series.episode; tl.cast = cast; if (stageBgs) { tl.mode = 'stage'; tl.backgrounds = stageBgs; tl.flat = style === 'flat2d' || style === 'bean2d'; tl.bean = style === 'bean2d'; }
   const soft = opts.gl === 'swiftshader' || (renderer === 'remotion' && (process.env.REMOTION_GL || (process.platform === 'linux' && !process.env.DISPLAY ? 'swiftshader' : 'angle')) === 'swiftshader');
   tl.perf = { aa: !soft, simpleMat: style === 'toon', noLamps: style !== 'realistic' };
@@ -189,7 +189,7 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
   let k = 0; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause']) if (l[f] != null) b[f] = l[f]; } }
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
-  const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: true });
+  const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);
   return tl;

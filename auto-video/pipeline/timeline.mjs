@@ -62,6 +62,10 @@ export function buildTimeline(story, opts) {
         if (!stage) continue; const count = Math.max(3, Math.min(14, Number(b.count) || 8)); crowdMax = Math.max(crowdMax, count); events.push({ kind: 'crowd', mood: b.mood || 'watch', count, d: 0 });
       } else if (b.type === 'card') {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
+      } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
+        events.push({ kind: 'hold', d: Math.max(1.5, Math.min(8, Number(b.seconds) || 3)), camera: String(b.camera || 'wide'), char: b.char || present[0] || null });
+      } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });
+      } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
       } else if (b.action in DUR) {
         let act = b.action;
         if (!stage && act in SIMPLE) { act = SIMPLE[act]; if (!act) continue; }
@@ -142,7 +146,7 @@ function director(sc, l, n, prev, story) {
 
 // Second pass once every line has a duration: lay out the real times.
 export function finalize(tl) {
-  tl.cards = [];
+  tl.cards = []; tl.blacks = [];
   let t = TITLE; const shots = []; const cues = [];
   for (const sc of tl.scenes) {
     sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
@@ -154,6 +158,7 @@ export function finalize(tl) {
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
         const dir = director(sc, l, lineN++, prevSpeaker, tl.story);
         if (dir.react && l.duration > 3.6) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }
+        else if (l._beat?.camera && l.char !== 'narrator') shots.push({ t0: l.start - 0.15, t1: t, type: l._beat.camera, char: l.char, listener: dir.listener }); // the script's own camera for this line
         else shots.push({ t0: l.start - 0.15, t1: t, type: dir.type, char: l.char, listener: dir.listener });
         if (l.char !== 'narrator') prevSpeaker = l.char;
       } else if (['eid', 'christmas', 'moving_view'].includes(e.kind)) {
@@ -174,6 +179,10 @@ export function finalize(tl) {
         t = Math.max(t, g0) + (e.kind === 'crowd' ? 0 : 0.25);
       } else if (e.kind === 'card') {
         (tl.cards ||= []).push({ text: e.text, t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
+      } else if (e.kind === 'hold') {
+        shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined }); t += e.d;
+      } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen });
+      } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'gesture') {
         const g0 = Math.max(t, busy[e.char] || 0); sc.events.push({ kind: 'gesture', name: e.name, char: e.char, t0: g0, t1: g0 + e.d }); busy[e.char] = g0 + e.d; t = Math.max(t + 0.25, g0 + 0.25);
       } else {

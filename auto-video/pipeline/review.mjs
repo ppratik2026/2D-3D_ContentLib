@@ -2,6 +2,7 @@
 // the user sees every character, the background of every scene and every prop, and can swap them.
 import { VEHICLES } from './config.mjs';
 import { getCast, LOOK_FIELDS } from './cast.mjs';
+import { breakdownOf } from './scriptparse.mjs';
 
 export const ANIMALS = ['dog', 'cat', 'cow', 'horse', 'goat', 'elephant', 'monkey', 'tiger', 'birds'];
 export const ITEMS = ['coffee', 'money', 'laddu', 'give'];
@@ -21,7 +22,8 @@ export function buildPlan(story, { backgrounds = {}, style = '' } = {}) {
     if (b.action === 'animal') add('animal', b.animal, n);
     if (b.item) add('item', b.item, n);
     if (propOfGesture[b.action]) add('hand', propOfGesture[b.action], n); } });
-  return { title: story.title, style, characters, scenes, props: [...props.values()], options: { vehicles: VEHICLES, animals: ANIMALS, items: ITEMS, hand: Object.keys(HAND_PROPS) } };
+  let breakdown = []; try { breakdown = breakdownOf(story); } catch {}
+  return { title: story.title, style, characters, scenes, breakdown, props: [...props.values()], options: { vehicles: VEHICLES, animals: ANIMALS, items: ITEMS, hand: Object.keys(HAND_PROPS) } };
 }
 
 const swapWord = (txt, from, to) => { if (!from || !to || from === to || typeof txt !== 'string') return txt; if (/^[A-Za-z][A-Za-z .'-]*$/.test(from)) return txt.replace(new RegExp(`\\b${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), to); return txt.split(from).join(to); }; /* whole words for Roman names */

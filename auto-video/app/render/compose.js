@@ -106,6 +106,7 @@ export function makeComposer(W, H) {
     if (look === 'dreamy') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H); g.addColorStop(0, 'rgba(255,230,240,0)'); g.addColorStop(1, 'rgba(255,225,235,0.28)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (look === 'horror') { vignette(ctx, 0.75); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.25)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.3); }
     if (look === 'vivid') vignette(ctx, 0.2);
+    for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     transition(ctx, tl, t); subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
   };
 }

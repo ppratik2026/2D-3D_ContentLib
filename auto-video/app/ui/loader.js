@@ -54,3 +54,20 @@ export function castDropdown({ list, selected, onChange }) { const root = $('#ca
   root.querySelector('[data-dd=done]').onclick = () => (panel.hidden = true); }
 document.addEventListener('mousedown', (e) => { const r = $('#castPick'); const p = r?.querySelector('.ddpanel'); if (p && !r.contains(e.target)) p.hidden = true; });
 window.AVCastDropdown = castDropdown;
+
+// ---------------- scene-by-scene breakdown (New Video script box + Plan board) ----------------
+const CAMN = { wide: 'Wide', two: 'Two-shot', speaker: 'Speaker', medium: 'Medium', full: 'Full body', ots: 'Over the shoulder', cu: 'Close-up', ecu: 'Extreme close-up', react: 'Reaction', low: 'Low angle', high: 'High angle', push: 'Push in', pull: 'Pull out', pan: 'Pan', follow: 'Tracking / follow', dutch: 'Dutch tilt', handheld: 'Handheld', top: 'Top view' };
+const TIMEN = { morning: '🌅 Subah', day: '☀️ Din', evening: '🌇 Shaam', night: '🌙 Raat' };
+export function breakdownHtml(list, { bgName } = {}) { if (!list?.length) return '';
+  return `<div class="bdlist">${list.map((s) => `<details class="bdcard" ${list.length <= 3 ? 'open' : ''}><summary><b>SCENE ${s.n}</b> <span class="bdtag">${TIMEN[s.time] || esc(s.time)}${s.io ? ' · ' + esc(s.io) : ''}${s.weather && s.weather !== 'none' ? ' · ' + esc(s.weather) : ''}</span> <span class="muted">${esc(s.location || '')}</span> <span class="small muted">≈ ${Math.round(s.seconds || 0)} s</span></summary>
+    <div class="bdgrid">
+      ${s.location ? `<div><i>📍 Location</i>${esc(s.location)}</div>` : ''}${s.background ? `<div><i>🖼 Background used</i>${esc(bgName ? bgName(s.background) : s.background)}</div>` : ''}
+      ${s.visual ? `<div><i>🎨 Visual &amp; lighting</i>${esc(s.visual)}</div>` : ''}${s.property ? `<div><i>🧰 Property</i>${esc(s.property)}</div>` : ''}
+      <div><i>🎭 Artist</i>${esc(s.artists.join(', ') || '—')}</div>${s.bgm.length ? `<div><i>🎵 BGM</i>${esc(s.bgm.join(' · '))}</div>` : ''}${s.sfx.length ? `<div><i>🔊 SFX</i>${esc(s.sfx.join(' · '))}</div>` : ''}
+    </div>
+    <ol class="bdbeats">${s.beats.map((b) => b.k === 'line' ? `<li class="bl"><b>${esc(b.who)}</b>${b.how ? ` <span class="muted">(${esc(b.how)})</span>` : b.emotion && b.emotion !== 'neutral' ? ` <span class="muted">(${esc(b.emotion)})</span>` : ''}${b.camera ? ` <span class="bdcam">🎥 ${esc(CAMN[b.camera] || b.camera)}</span>` : ''}<div>“${esc(b.text)}”</div></li>`
+      : b.k === 'shot' ? `<li class="bs"><span class="bdcam">🎥 ${esc(CAMN[b.camera] || b.camera)}${b.label && (CAMN[b.camera] || '').toLowerCase() !== b.label.toLowerCase() ? ' <span class="muted">(' + esc(b.label) + ')</span>' : ''}</span> ${esc(b.text)}</li>`
+      : b.k === 'action' ? `<li class="ba">🏃 ${esc(b.who)}: <b>${esc(b.action.replace(/_/g, ' '))}</b>${b.target ? ' → ' + esc(b.target) : ''}</li>`
+      : b.k === 'sfx' ? `<li class="bx">🔊 sound: <b>${esc(b.sound)}</b></li>` : b.k === 'black' ? `<li class="bk">⬛ Black screen — ${esc(b.text)}</li>` : `<li>🪧 ${esc(b.text)}</li>`).join('')}</ol>
+    ${s.notes.length ? `<div class="bdnote">🎬 <b>Director note:</b> ${s.notes.map(esc).join('<br>')}</div>` : ''}</details>`).join('')}</div>`; }
+window.AVBreakdown = breakdownHtml;

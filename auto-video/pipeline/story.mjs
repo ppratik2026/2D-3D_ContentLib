@@ -118,6 +118,7 @@ export function normalizeBeats(beats, chars, sc) {
   const out = []; const unsupported = [];
   for (const b of beats) {
     if (!b || typeof b !== 'object') continue;
+    if (b.type === 'shot' || b.type === 'sfx' || b.type === 'black') { out.push({ ...b, char: b.char ? matchId(b.char, chars) || null : null }); continue; }
     if (b.type === 'card') { const text = String(b.text || b.hinglish || b.english || '').trim(); if (text) out.push({ type: 'card', text: text.slice(0, 80) }); continue; }
     if (b.type === 'narration' || /^narrat|^sutradhar|^सूत्रधार/i.test(String(b.char || ''))) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim(); if (hindi) out.push({ type: 'line', char: 'narrator', emotion: 'neutral', hindi, hinglish, english: String(b.english || hinglish) });
@@ -132,7 +133,7 @@ export function normalizeBeats(beats, chars, sc) {
     if (b.type === 'line' || b.hindi || b.hinglish) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim();
       if (!hindi) continue;
-      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish) });
+      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}) });
     } else if (ACTIONS.includes(b.action)) {
       const a = { type: 'action', char, action: b.action, target: matchId(b.target, chars) || null };
       if (b.vehicle) a.vehicle = VEHICLES.includes(b.vehicle) ? b.vehicle : 'car';

@@ -27,9 +27,9 @@ const genderOf = (n) => { const w = n.trim().split(/\s+/); if (FEMALE.test(n) ||
 const emoOf = (s) => { for (const [k, re] of Object.entries(EMO)) if (re.test(s || '')) return k; return null; };
 
 // does this text look like a script (so it can be read without AI)?
-export function looksLikeScript(text) { const L = String(text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); if (L.length < 2) return false; const n = L.filter((l) => LINE_RE.test(l) || SCENE_RE.test(l) && /^\s*(#|scene|sc\.|दृश्य|int\.|ext\.)/i.test(l)).length; return n / L.length >= 0.4; }
+export function looksLikeScript(text) { if (isScreenplay(text)) return true; const L = String(text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); if (L.length < 2) return false; const n = L.filter((l) => LINE_RE.test(l) || SCENE_RE.test(l) && /^\s*(#|scene|sc\.|दृश्य|int\.|ext\.)/i.test(l)).length; return n / L.length >= 0.4; }
 
-export function parseScript(text, { minutes = 0, backgrounds = [], language = 'hinglish' } = {}) {
+export function parseScript(text, { minutes = 0, backgrounds = [], language = 'hinglish' } = {}) { if (isScreenplay(text)) return parseScreenplay(text, { minutes, backgrounds, language });
   const lines = String(text || '').replace(/\r/g, '').split('\n'); const stage = backgrounds.length > 0;
   const chars = new Map(); const scenes = []; let cur = null; let title = '';
   const ch = (name) => { name = name.replace(/^[*_"'“]+|[*_"'”]+$/g, '').trim(); if (NARR.test(name)) return 'narrator'; const id = idOf(name); if (!chars.has(id)) chars.set(id, { id, name, gender: genderOf(name), age: OLD.test(name) ? 'old' : CHILD.test(name) ? 'child' : 'adult', role: '' }); return id; };
@@ -63,4 +63,93 @@ export function parseScript(text, { minutes = 0, backgrounds = [], language = 'h
   return { ...j, fromUser: true, fromScript: true };
 }
 // quick summary for the UI ("12 scenes · 5 characters · 80 lines")
-export function scriptSummary(text) { try { const j = parseScript(text); return { ok: true, scenes: j.scenes.length, characters: j.characters.filter((c) => c.id !== 'narrator').map((c) => ({ name: c.name, gender: c.gender })), lines: j.scenes.reduce((a, s) => a + s.beats.filter((b) => b.type === 'line').length, 0), seconds: Math.round(j.scenes.reduce((a, s) => a + s.seconds, 0)) }; } catch (e) { return { ok: false, error: e.message }; } }
+export function scriptSummary(text) { try { const j = parseScript(text); return { ok: true, screenplay: !!j.screenplay, title: j.title, breakdown: breakdownOf(j), scenes: j.scenes.length, characters: j.characters.filter((c) => c.id !== 'narrator').map((c) => ({ name: c.name, gender: c.gender })), lines: j.scenes.reduce((a, s) => a + s.beats.filter((b) => b.type === 'line').length, 0), seconds: Math.round(j.scenes.reduce((a, s) => a + s.seconds, 0)) }; } catch (e) { return { ok: false, error: e.message }; } }
+
+// ---------------- film screenplay format (v1.17) ----------------
+//   SCENE 1
+//   Scene Number & Time: Scene 1 – Subah (EXT)
+//   Location: City Stadium – Running Track
+//   Visual Background & Lighting: golden morning sunlight…
+//   Property: Stopwatch, running shoes…
+//   Artist: Kabir, Coach Rathore.
+//   [BGM: energetic guitar and tabla]   [SFX: birds chirping, shoes on the track]
+//   [CAMERA: Low Angle]
+//   (action / what we see)
+//   COACH RATHORE            ← speaker on its own line (capitals)
+//   (khushi se)              ← how it is said
+//   10.8 seconds, Kabir!     ← the dialogue
+//   (DIRECTOR NOTE: …)
+const SP_SCENE = /^\s*(?:scene|sc\.?|दृश्य|drishya)\s*[-#:.]?\s*(\d+)\b/i;
+const SP_FIELD = /^\s*(scene number(?:\s*&\s*time)?|time|location|place|jagah|visual background(?:\s*&\s*lighting)?|visual|lighting|background|property|properties|props?|artists?|cast|characters?|kirdaar)\s*[:：]\s*(.*)$/i;
+const SP_TAG = /^\s*\[\s*(bgm|music|sfx|sound|camera|cam|shot|transition|cut)\s*[:：]?\s*([^\]]*)\]\s*$/i;
+const CAM = [[/extreme close|ecu|big close/i, 'ecu'], [/over.?the.?shoulder|\bots\b/i, 'ots'], [/close.?up|\bcu\b|closeup/i, 'cu'], [/reaction/i, 'react'], [/low.?angle|footsteps|worm/i, 'low'], [/high.?angle|bird.?s?.?eye/i, 'high'], [/top|aerial|drone|overhead/i, 'top'],
+  [/tracking|follow|dolly|steadicam/i, 'follow'], [/push.?in|zoom.?in|slow zoom/i, 'push'], [/pull.?out|zoom.?out|pull.?back/i, 'pull'], [/pan/i, 'pan'], [/dutch|tilt/i, 'dutch'], [/hand.?held|shaky/i, 'handheld'], [/two.?shot/i, 'two'], [/medium|mid/i, 'medium'], [/full.?shot|full body/i, 'full'], [/pov|point of view/i, 'cu'], [/wide|establishing|long shot|master/i, 'wide']];
+const SFX_GEN = [[/crash|collision|takkar|impact|explosion|blast/i, 'boom'], [/glass|shatter/i, 'clank'], [/screech|tyre|tire/i, 'screech'], [/brake/i, 'brake'], [/horn/i, 'screech'], [/thunder|bijli/i, 'thunder'], [/door|darwaza/i, 'door'], [/knock|khat/i, 'knock'],
+  [/heart.?beat|dhadkan/i, 'heartbeat'], [/whoosh|swish/i, 'whoosh'], [/slap|thappad/i, 'slap'], [/footstep|kadam|shoes hitting|running steps/i, 'step'], [/bark|kutta/i, 'bark'], [/meow|billi/i, 'meow'], [/cheer|claps?|taali|crowd roar/i, 'cheer'], [/bell|ghanti/i, 'bell'], [/gavel/i, 'gavel'], [/click|camera shutter/i, 'click'], [/thud|fall|gir/i, 'thud'], [/sting|shock note|dhamaka/i, 'sting'], [/car door/i, 'cardoor']];
+const MOOD = [[/romantic|love|pyaar/i, 'romance'], [/horror|creepy|darr|scary/i, 'horror'], [/suspense|tense|thrill|drone|dark/i, 'thriller'], [/comic|funny|comedy|playful/i, 'comedy'], [/sad|emotional|melanchol|piano|dukh|violin/i, 'drama'], [/energetic|upbeat|motivat|inspir|victory|fast/i, 'motivational'], [/kids|cartoon/i, 'kids'], [/crime|investigat/i, 'crime']];
+const isCaps = (l) => { const t = l.replace(/\(.*?\)/g, '').trim(); return t.length >= 2 && t.length <= 32 && /[A-Z]/.test(t) && t === t.toUpperCase() && !/[.!?,:;]$/.test(t) && t.split(/\s+/).length <= 4 && !/^(SCENE|INT|EXT|CUT|FADE|THE END|END)\b/.test(t); };
+const ACTS_B = ACTS.map(([k, re]) => [k, k === 'exit' ? /exits|leaves|chala jaata|chali jaati|bahar (chala|chali|nikal)/i : k === 'enter' ? /enters|andar aat|aa jaat|pahunch|aata hai|aati hai/i : re]).map(([k, re]) => [k, new RegExp('(?:^|[^a-z\u0900-\u097F])(?:' + re.source + ')', 'i')]);
+const camOf = (s) => (CAM.find(([re]) => re.test(s)) || [0, 'wide'])[1];
+export function isScreenplay(text) { const t = String(text || ''); return /^\s*(?:scene|दृश्य)\s*\d+/im.test(t) && (/^\s*\[\s*(camera|bgm|sfx)/im.test(t) || /^\s*(location|artist|property)\s*:/im.test(t) || /^\s*[A-Z][A-Z .']{1,30}\s*$/m.test(t)); }
+
+export function parseScreenplay(text, { minutes = 0, backgrounds = [], language = 'hinglish' } = {}) {
+  const stage = backgrounds.length > 0; const L = String(text || '').replace(/\r/g, '').split('\n'); const chars = new Map(); const scenes = []; let cur = null; let title = ''; let cam = null;
+  const ch = (name) => { name = name.replace(/\(.*?\)/g, '').replace(/[.:]+$/, '').trim(); if (!name) return null; if (NARR.test(name)) return 'narrator'; const nice = name === name.toUpperCase() ? name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : name; const id = idOf(nice); if (!chars.has(id)) chars.set(id, { id, name: nice, gender: genderOf(nice), age: OLD.test(nice) ? 'old' : CHILD.test(nice) ? 'child' : 'adult', role: /coach|sir|inspector|doctor|teacher|maa|papa/i.test(nice) ? nice.split(/\s+/)[0].toLowerCase() : '' }); return id; };
+  const scene = (n) => { cur = { n, head: '', time: '', io: '', location: '', visual: '', property: '', artists: [], bgm: [], sfx: [], notes: [], beats: [], present: [], shots: [] }; scenes.push(cur); cam = null; };
+  const findChars = (s) => [...chars.values()].filter((c) => new RegExp('\\b' + c.name.split(/\s+/).pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s));
+  const textF = (t) => (isDeva(t) ? { hindi: t, hinglish: t } : language === 'english' ? { english: t, hinglish: t, hindi: t } : { hinglish: t, hindi: t });
+  const takeCam = () => { const c = cam; cam = null; return c; };
+  // speakers first (CAPITAL lines followed by text), so actions can find them
+  for (let i = 0; i < L.length; i++) if (isCaps(L[i].trim()) && L.slice(i + 1, i + 4).some((x) => x.trim() && !SP_TAG.test(x))) { const nx = L.slice(i + 1).find((x) => x.trim()); if (nx && !SP_FIELD.test(nx) && !SP_SCENE.test(nx)) ch(L[i].trim()); }
+  for (let i = 0; i < L.length; i++) { const l = L[i].trim(); if (!l) continue;
+    if (!title && /^(title|शीर्षक|naam)\s*[:：]/i.test(l)) { title = l.replace(/^[^:：]+[:：]\s*/, ''); continue; }
+    const sm = SP_SCENE.exec(l); if (sm && !SP_FIELD.test(l)) { if (!(cur && cur.n === +sm[1] && !cur.beats.length)) scene(+sm[1]); const hv = l.replace(SP_SCENE, '').replace(/^[\s:–—-]+/, ''); if (hv) { const m = /\((int\.?\/ext\.?|int|ext)\.?\)/i.exec(hv) || /\b(INT|EXT)\b/.exec(hv); if (m) cur.io = m[1].toUpperCase(); cur.time = Object.keys(TIME).find((t) => TIME[t].test(hv)) || cur.time; } const rest = l.replace(SP_SCENE, '').replace(/^[\s:–—-]+/, ''); if (rest) cur.head = rest; continue; }
+    if (!cur) scene(scenes.length + 1);
+    const f = SP_FIELD.exec(l); if (f) { const k = f[1].toLowerCase(), v = f[2].trim().replace(/\.$/, '');
+      if (/scene|time/.test(k)) { cur.head = v; const m = /\((int\.?\/ext\.?|int|ext)\.?\)/i.exec(v) || /\b(INT|EXT)\b/.exec(v); if (m) cur.io = m[1].toUpperCase(); cur.time = (Object.keys(TIME).find((t) => TIME[t].test(v)) || ''); }
+      else if (/location|place|jagah/.test(k)) cur.location = v; else if (/visual|lighting|background/.test(k)) cur.visual = v; else if (/prop/.test(k)) cur.property = v;
+      else if (/artist|cast|charact|kirdaar/.test(k)) for (const a of v.split(/[,&]|\band\b|\baur\b/i).map((x) => x.trim()).filter(Boolean)) { const id = ch(a); if (id && id !== 'narrator' && !cur.artists.includes(id)) cur.artists.push(id); }
+      continue; }
+    const tg = SP_TAG.exec(l); if (tg) { const k = tg[1].toLowerCase(), v = tg[2].trim();
+      if (/bgm|music/.test(k)) cur.bgm.push(v);
+      else if (/sfx|sound/.test(k)) { cur.sfx.push(v); const gens = [...new Set(v.split(/,|\baur\b|\band\b/i).map((p) => (SFX_GEN.find(([re]) => re.test(p)) || [])[1]).filter(Boolean))]; for (const g of gens) cur.beats.push({ type: 'sfx', sound: g, text: v }); }
+      else if (/camera|cam|shot/.test(k)) { cam = { type: camOf(v), label: v }; cur.shots.push(v); }
+      else if (/transition|cut/.test(k)) cur.notes.push('Transition: ' + v);
+      continue; }
+    if (/^\(?\s*director'?s?\s*note/i.test(l)) { cur.notes.push(l.replace(/^\(\s*/, '').replace(/\)\s*$/, '').replace(/^director'?s?\s*note\s*[:：]?\s*/i, '')); continue; }
+    if (isCaps(l)) { const who = ch(l); let j = i + 1, how = ''; const said = [];
+      while (j < L.length && !L[j].trim()) j++;
+      if (j < L.length && /^\s*\(.*\)\s*$/.test(L[j])) { how = L[j].trim().slice(1, -1); j++; }
+      while (j < L.length && L[j].trim() && !SP_TAG.test(L[j]) && !isCaps(L[j].trim()) && !SP_SCENE.test(L[j]) && !/^\s*\(/.test(L[j])) { said.push(L[j].trim()); j++; }
+      if (said.length) { const t = said.join(' ').replace(/^["“]|["”]$/g, ''); const c = takeCam(); const emo = emoOf(how) || (/chilla|scream|cheekh/i.test(how) ? 'scared' : /confiden|josh|garv/i.test(how) ? 'happy' : null) || (/!{2,}/.test(t) ? 'surprised' : 'neutral');
+        if (who === 'narrator') cur.beats.push({ type: 'narration', ...textF(t) }); else { if (!cur.present.includes(who)) cur.present.push(who); cur.beats.push({ type: 'line', char: who, emotion: emo, how, ...textF(t), ...(c ? { camera: c.type, camLabel: c.label } : {}) }); }
+        i = j - 1; continue; } }
+    // anything else = what we SEE (action / description): a held shot, not spoken
+    const s = l.replace(/^\(\s*/, '').replace(/\s*\)$/, '').replace(/^\[\s*|\s*\]$/g, '');
+    if (/screen.*(kaal|black|andher)|black screen|fade to black|blackout/i.test(s)) { cur.beats.push({ type: 'black', seconds: 2.5, text: s }); takeCam(); continue; }
+    const who = findChars(s); const c = takeCam(); const act = ACTS_B.find(([, re]) => re.test(s.replace(/["“][^"”]*["”]/g, '')));
+    const ok = act && who.length && !(act[0] === 'enter' && cur.present.includes(who[0].id)) && !(['exit', 'run_exit'].includes(act[0]) && !cur.present.includes(who[0].id) && !cur.artists.includes(who[0].id)) && !(act[0] === 'stand');
+    if (ok) { if (who.length > 1 && ['hug', 'slap', 'push', 'give', 'point'].includes(act[0])) cur.beats.push({ type: 'action', char: who[0].id, action: act[0], target: who[1].id }); else cur.beats.push({ type: 'action', char: who[0].id, action: act[0] }); }
+    else if (/phone|message|type/i.test(s) && who.length) cur.beats.push({ type: 'action', char: who[0].id, action: 'phone' });
+    const words = s.split(/\s+/).length; cur.beats.push({ type: 'shot', camera: c?.type || 'wide', camLabel: c?.label || '', char: who[0]?.id || cur.artists[0] || null, seconds: Math.max(2, Math.min(6, words / 3.2)), text: s });
+    for (const w of who) if (!cur.present.includes(w.id)) cur.present.push(w.id); }
+  if (!scenes.length) throw new Error('No scenes found. Start each scene with "SCENE 1", "SCENE 2"…');
+  const out = scenes.map((s, i) => { for (const a of s.artists) if (!s.present.includes(a)) s.present.push(a);
+    const all = `${s.head} ${s.location} ${s.visual}`; const time = s.time || Object.keys(TIME).find((k) => TIME[k].test(all)) || 'day'; const place = Object.keys(PLACE).find((k) => PLACE[k].test(`${s.location} ${s.head}`)) || (/stadium|ground|track|field|maidan/i.test(s.location) ? 'park' : /highway|road|sadak|street/i.test(s.location) ? 'street' : s.io === 'INT' ? 'home' : 'street');
+    const weather = /storm|toofan|thunder/i.test(all + s.sfx.join(' ')) ? 'storm' : /rain|baarish|barish/i.test(all + s.sfx.join(' ')) ? 'rain' : /fog|kohra|dhund/i.test(all) ? 'fog' : /snow|barf/i.test(all) ? 'snow' : 'none';
+    let background; if (stage) { const words = `${s.location} ${s.visual}`.toLowerCase().split(/[^a-zऀ-ॿ]+/).filter((w) => w.length > 2); const score = (b) => { const hay = `${b.name} ${b.place || ''} ${(b.tags || []).join(' ')} ${b.time || ''}`.toLowerCase(); return words.reduce((a, w) => a + (hay.includes(w) ? 2 : 0), 0) + (PLACE[place] && PLACE[place].test(hay) ? 3 : 0) + (b.time === time ? 1 : 0); };
+      const best = [...backgrounds].sort((a, b) => score(b) - score(a))[0]; background = best ? best.id : ''; }
+    const sec = s.beats.reduce((a, b) => a + (b.type === 'shot' ? b.seconds : b.type === 'black' ? b.seconds : b.type === 'line' || b.type === 'narration' ? String(b.hinglish || b.english || '').split(/\s+/).length / 2.3 + 0.4 : b.type === 'action' ? 2 : 0), 1.5);
+    return { ...(stage ? { background } : { location: place }), time_of_day: time, weather, present: s.present.slice(0, 6), summary: [s.location, s.beats.find((b) => b.type === 'shot')?.text].filter(Boolean).join(' — ').slice(0, 160) || `Scene ${s.n}`, seconds: Math.round(sec), beats: s.beats,
+      details: { n: s.n, head: s.head, io: s.io, time, location: s.location, visual: s.visual, property: s.property, artists: s.artists, bgm: s.bgm, sfx: s.sfx, shots: s.shots, notes: s.notes, place, weather } }; });
+  const cl = [...chars.values()]; const total = out.reduce((a, s) => a + s.seconds, 0); const mins = minutes > 0 ? Math.max(Number(minutes), total / 60) : total / 60;
+  const bgm = scenes.flatMap((s) => s.bgm).join(' '); const mood = (MOOD.find(([re]) => re.test(bgm)) || [])[1];
+  const details = out.map((s) => s.details); const j = storyFromObject({ title: title || cl.slice(0, 2).map((c) => c.name).join(' aur ') || 'Meri Kahani', logline: '', moral: '', characters: cl.filter((c) => c.id !== 'narrator'), scenes: out }, Math.round(mins * 2) / 2 || 1);
+  j.scenes.forEach((s, i) => (s.details = details[i])); if (mood) j.musicMood = mood;
+  return { ...j, fromUser: true, fromScript: true, screenplay: true };
+}
+// what the scene-by-scene breakdown shows (New Video and the Plan board)
+export function breakdownOf(story) { const name = (id) => story.characters.find((c) => c.id === id)?.name || (id === 'narrator' ? 'Narrator' : id);
+  return story.scenes.map((s, i) => ({ n: s.details?.n || i + 1, head: s.details?.head || '', io: s.details?.io || '', time: s.time_of_day, weather: s.weather, location: s.details?.location || s.location || '', background: s.background || '', visual: s.details?.visual || '', property: s.details?.property || '', bgm: s.details?.bgm || [], sfx: s.details?.sfx || [], notes: s.details?.notes || [],
+    artists: [...new Set([...(s.details?.artists || []), ...s.present, ...s.beats.map((b) => b.char).filter((c) => c && c !== 'narrator')])].map(name), seconds: s.seconds,
+    beats: s.beats.map((b) => b.type === 'line' ? { k: 'line', who: name(b.char), emotion: b.emotion, how: b.how || '', text: b.hinglish || b.english || b.hindi, camera: b.camera || '' } : b.type === 'shot' ? { k: 'shot', camera: b.camera, label: b.camLabel || '', text: b.text } : b.type === 'action' ? { k: 'action', who: name(b.char), action: b.action, target: b.target ? name(b.target) : '' } : b.type === 'sfx' ? { k: 'sfx', sound: b.sound, text: b.text } : b.type === 'black' ? { k: 'black', text: b.text } : b.type === 'card' ? { k: 'card', text: b.text } : null).filter(Boolean) })); }

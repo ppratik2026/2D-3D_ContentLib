@@ -1,6 +1,11 @@
-# What Auto Video Studio can animate (v1.16)
+# What Auto Video Studio can animate (v1.17)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.17
+
+- **Film script format without AI:** SCENE / Location / Visual & Lighting / Property / Artist / [BGM] / [SFX] / [CAMERA] / (action) / NAME + (how) + dialogue / DIRECTOR NOTE — camera tags become shots, SFX real sounds, BGM the music mood, "black screen" a black screen.
+- **Scene breakdown** cards in New Video and on the Plan board.
 
 ## v1.16
 
