@@ -37,7 +37,7 @@ export function buildTimeline(story, opts) {
     let lineInScene = 0;
     for (const b of sc.beats) {
       if (b.type === 'line') {
-        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}) };
+        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}) };
         lines.push(l); l._beat = b;
         // camera: first line of a scene = two-shot, then mostly the speaker, a wide every 5th line
         const type = b.char === 'narrator' ? 'wide' : lineInScene === 0 ? 'two' : lineInScene % 5 === 4 ? 'wide' : 'speaker';

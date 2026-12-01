@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
 import { shotAt as sharedShot } from './camfx.js';
-import { poseAt, poseTurn } from './pose.js';
+import { spanOf, poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
 import { makeKite, makeCurve, makeFestPack, makeFish, makeWeeds } from './effects.js';
@@ -63,6 +63,22 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     for (const p of tl.edits?.props || []) { if (p.scene !== sc.index) continue; const tex = propTex[p.file]; if (!tex) { loadProp(p.file).catch(() => {}); continue; }
       let m = propMesh.get(p); if (!m || m.userData.file !== p.file) { const mt = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, toneMapped: false }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); m.userData.file = p.file; scene.add(m); propMesh.set(p, m); propAll.add(m); }
       const fy = rowY(b, p.row ?? 0.3); const h = heightAt(b, fy) * (Number(p.scale) || 0.6); const asp = tex.image.width / tex.image.height; m.scale.set(h * asp * (p.flip ? -1 : 1), h, 1); m.position.set((p.x ?? 0.5) * AR, 1 - fy + h / 2 - h * (Number(p.sink) || 0), p.front ? 70 : zOf(fy) - 0.02); m.visible = true; } }
+  // v1.26 things in a hand (your PNG): held for a while or during a line, and handed to another person at the end ("give")
+  for (const h of tl.edits?.holds || []) { try { await loadProp(h.file); } catch (e) { console.warn('hold', e.message); } }
+  const holdMesh = new WeakMap(); const holdAll = new Set();
+  function holdsNow(sc, t) { const out = []; for (const h of tl.edits?.holds || []) { if (h.scene !== sc.index) continue; const [t0, t1] = spanOf(tl, sc, h); const GIVE = 0.6;
+      if (t >= t0 && t < t1) out.push({ h, who: h.char, hand: h.hand || 'F', reach: h.to && t > t1 - GIVE ? 2 : 1 });
+      else if (h.to && t >= t1 && t < t1 + GIVE) out.push({ h, who: h.char, hand: h.hand || 'F', reach: 2, pass: (t - t1) / GIVE }, { h, who: h.to, hand: 'F', reach: 2, recv: true });
+      else if (h.to && t >= t1 + GIVE && t < t1 + GIVE + Math.max(0.5, Number(h.toDur) || 3)) out.push({ h, who: h.to, hand: 'F', reach: 1 }); }
+    return out; }
+  const handNode = (a, hand) => a.flat || !a.vrm ? a.bones?.[hand === 'B' ? 'LeftHand' : 'RightHand'] : a.vrm.humanoid.getRawBoneNode(hand === 'B' ? 'leftHand' : 'rightHand');
+  function drawHolds(sc, t, vis) { for (const m of holdAll) m.visible = false;
+    for (const x of holdsNow(sc, t)) { if (x.recv) continue; const h = x.h; const a = actors[x.who]; if (!a || !vis.includes(x.who)) continue; const tex = propTex[h.file]; if (!tex) { loadProp(h.file).catch(() => {}); continue; } const n = handNode(a, x.hand); if (!n) continue;
+      let m = holdMesh.get(h); if (!m) { const mt = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, toneMapped: false, side: THREE.DoubleSide }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); scene.add(m); holdMesh.set(h, m); holdAll.add(m); }
+      a.o.updateMatrixWorld(true); const p = new THREE.Vector3(); n.getWorldPosition(p);
+      if (x.pass != null && h.to && actors[h.to] && vis.includes(h.to)) { const q = new THREE.Vector3(); handNode(actors[h.to], 'F')?.getWorldPosition(q); const k = x.pass * x.pass * (3 - 2 * x.pass); p.lerp(q, k); }
+      const sz = (Number(h.scale) || 0.3) * (holders[x.who]?.h.scale.y || 1) * (a.height || 1.6); const asp = tex.image.width / tex.image.height; const face = (holders[x.who]?.h.scale.x || 1) * (a.o.scale.x || 1) < 0 ? -1 : 1;
+      m.scale.set(sz * asp * face * (h.flip ? -1 : 1), sz, 1); m.position.set(p.x, p.y + sz * (Number(h.dy) || 0.25), p.z + (x.hand === 'B' ? -0.03 : 0.03)); m.visible = true; } }
   const bgMat = new THREE.MeshBasicMaterial({ toneMapped: false }); bgMat.userData.outlineParameters = { visible: false };
   bgMat.alphaTest = 0.5; bgMat.transparent = false; // backgrounds with see-through windows (PNG alpha) show the moving view behind
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(AR, 1), bgMat); bg.position.set(AR / 2, 0.5, -100); scene.add(bg);
@@ -228,12 +244,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const MOVE_ACTS = new Set(['sit', 'stand', 'lie', 'sleep', 'faint', 'exit', 'enter', 'run_exit']);
   const evCache = new Map();
   function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return base; const key = JSON.stringify(hid) + sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
-    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
     evCache.set(sc.index, { key, ev }); return ev; }
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {
     if (plan.has(sc)) return plan.get(sc);
-    const b = B(sc); const ms = marks(b); const ev = [...evOf(sc), ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, t0: sc.start + w.at, t1: sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
+    const b = B(sc); const ms = marks(b); const ev = [...evOf(sc), ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, t0: spanOf(tl, sc, w)[0], t1: w.line ? spanOf(tl, sc, w)[0] + Math.max(0.4, w.dur || 2) : sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
     const vkeys = [...new Set(ev.map((e) => e.vehicle).concat(ev.map((e) => e.chaser)).filter(Boolean))].filter((k) => vehicles[k]);
     const chase = ev.some((e) => e.kind === 'car_chase' || e.kind === 'foot_chase');
     const involved = new Set(ev.filter((e) => e.kind === 'car_chase' || e.kind === 'foot_chase').flatMap((e) => [e.char, ...(e.chasers || [])]));
@@ -602,14 +618,17 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop(); if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
       if (c.worry) pp.emotion = 'worried';
-      for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const a0 = sc.start + fe.at, a1 = a0 + Math.max(0.3, fe.dur || 2); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
+      for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const [a0, a1] = spanOf(tl, sc, fe); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
       { const pz = poseAt(tl, sc, id, t); if (pz) { pp.pose = pz; if (pz.emotion && pz.w > 0.5) pp.emotion = pz.emotion; if (pz.mouth) pp.mouth = Math.max(pp.mouth || 0, pz.mouth * pz.w);
         { const deg = poseTurn(pz, sc, t); if (deg != null && pz.w > 0.5) { if (a.flat) { const d = deg > 180 ? deg - 360 : deg; pp.back = Math.abs(d) >= 135; pp.yaw = pp.back || Math.abs(d) < 45 ? 0 : Math.sign(d) * FACE; } else { pp.back = false; pp.yaw = (deg * Math.PI) / 180; } } }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
+      if (pp.pose?.gaze && pp.pose.w > 0.3 && actors[pp.pose.gaze] && vis.includes(pp.pose.gaze)) { pp.look = headPos(actors[pp.pose.gaze]).clone(); if (!c.walk && !c.run && poseTurn(pp.pose, sc, t) == null && !pp.pose.facing) { pp.back = false; pp.yaw = (st[pp.pose.gaze].x > c.x ? 1 : -1) * Math.abs(pp.yaw || FACE); } } /* v1.26 eyes follow a person */
+      for (const h_ of holdsNow(sc, t)) { if (h_.who === id) { if (h_.hand === 'B') pp.carryB = h_.reach || 1; else pp.carryF = h_.reach || 1; } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }
       poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp;
     }
+    drawHolds(sc, t, vis);
     safa.visible = false; if (S.baraat && vis.includes(S.baraat.groom)) { const hp = headPos(actors[S.baraat.groom]); const hs = holders[S.baraat.groom].h.scale.x; safa.visible = true; safa.position.set(hp.x, hp.y + 0.15 * hs, hp.z + 0.01); safa.scale.setScalar(hs * 1.05); }
     if (tl.flat) placeFlatProps(t, S, vis);
     // props + handcuffs

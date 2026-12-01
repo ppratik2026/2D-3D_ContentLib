@@ -89,7 +89,13 @@ export function createFlatActor(scene, ch) {
   const eyes = [], lids = []; for (const dx of [-0.38, 0.38]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.03 * k, 18), mat(INK)); e.position.set(dx * headR, 0.04 * k, 0.004); face.add(e); eyes.push(e);
     const lid = new THREE.Mesh(new THREE.PlaneGeometry(0.075 * k, 0.07 * k), mat(skin)); lid.position.set(dx * headR, 0.075 * k, 0.006); lid.scale.y = 0.01; face.add(lid); lids.push(lid); }
   const brows = [-0.38, 0.38].map((dx) => { const b = bar(0.07 * k, 0.016 * k, INK, 0.007); b.position.set(dx * headR, 0.115 * k, 0); face.add(b); return b; });
-  for (const dx of [-0.6, 0.6]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.032 * k, 14), new THREE.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.45 })); c.material.userData.outlineParameters = { visible: false }; c.position.set(dx * headR, -0.035 * k, 0.003); face.add(c); }
+  const cheeks = []; for (const dx of [-0.6, 0.6]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.032 * k, 14), new THREE.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.45 })); c.material.userData.outlineParameters = { visible: false }; c.position.set(dx * headR, -0.035 * k, 0.003); face.add(c); cheeks.push(c); }
+  // v1.26 face extras: tears, sweat drop, anger mark (shown by poses / expressions)
+  const fxMat = (c, o = 1) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), transparent: o < 1, opacity: o }); m.userData.outlineParameters = { visible: false }; return m; };
+  const drop = (r, c) => { const s = new THREE.Shape(); s.moveTo(0, r * 1.9); s.quadraticCurveTo(r * 1.05, r * 0.2, r * 0.9, -r * 0.3); s.absarc(0, -r * 0.3, r * 0.9, 0, Math.PI, true); s.quadraticCurveTo(-r * 1.05, r * 0.2, 0, r * 1.9); return new THREE.Mesh(new THREE.ShapeGeometry(s, 12), fxMat(c, 0.92)); };
+  const tears = [-0.38, 0.38].map((dx) => { const d = drop(0.02 * k, '#6fc3ff'); d.position.set(dx * headR, -0.01 * k, 0.009); d.visible = false; face.add(d); return d; });
+  const sweat = drop(0.035 * k, '#8fd3ff'); sweat.position.set(headR * 0.8, headR * 0.55, 0.03); sweat.visible = false; head.add(sweat);
+  const anger = new THREE.Group(); for (let i = 0; i < 4; i++) { const v = bar(0.075 * k, 0.018 * k, '#e0242c', 0); v.rotation.z = (i * Math.PI) / 2 + Math.PI / 4; v.position.set(Math.cos((i * Math.PI) / 2) * 0.03 * k, Math.sin((i * Math.PI) / 2) * 0.03 * k, 0); anger.add(v); } anger.position.set(headR * 0.7, headR * 0.85, 0.035); anger.visible = false; head.add(anger);
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045 * k, 0.009 * k, 6, 18, Math.PI * 0.9), mat(INK)); smile.rotation.z = Math.PI * 1.05; smile.position.set(0, -0.055 * k, 0.006); face.add(smile);
   const mouthO = new THREE.Group(); mouthO.position.set(0, -0.085 * k, 0.006); face.add(mouthO); const mo = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 20), mat('#3a1416')); const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.022 * k, 14), mat('#e05a6a')); tongue.position.set(0, -0.015 * k, 0.001); mouthO.add(mo, tongue);
   const beardK = ch.beard || 'auto'; if (beardK === 'beard' || beardK === 'stubble') { const bd = new THREE.Mesh(new THREE.CircleGeometry(headR * 0.95, 32, Math.PI * 1.08, Math.PI * 0.84), new THREE.MeshBasicMaterial({ color: new THREE.Color(old ? '#d9d9de' : hairC), transparent: beardK === 'stubble', opacity: beardK === 'stubble' ? 0.35 : 1 })); bd.material.userData.outlineParameters = { visible: false }; bd.position.set(0, -headR * 0.05, 0.005); face.add(bd); }
@@ -125,7 +131,7 @@ export function createFlatActor(scene, ch) {
   // bones for props / camera
   const mk = (parent, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; };
   a.bones.Head = mk(head, 0, -headR * 0.2); a.bones.RightHand = armF.end; a.bones.LeftHand = armB.end; a.bones.RightFoot = legF.end; a.bones.LeftFoot = legB.end; a.bones.Hips = mk(body, 0, hipY);
-  a.parts = { deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, mouthO, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k };
+  a.parts = { cheeks, tears, sweat, anger, deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, mouthO, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k };
   scene.add(root); return a;
 }
 
@@ -226,6 +232,7 @@ export function poseFlat(a, t, st) {
   let F = g.F, B = g.B;
   if (st.talk && !F) { const c = Math.sin(t * 3.1), d = Math.sin(t * 5.3); F = { x: (0.22 + 0.06 * c) * k, y: (-0.12 + 0.08 * d) * k }; }
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
+  if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose: arms where the user put them
@@ -244,7 +251,11 @@ export function poseFlat(a, t, st) {
   if (P.bags) P.bags.visible = tired && !back;
   const look = Math.max(-1.2, Math.min(1.2, (g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0))); P.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; });
   const eyeMode = PZ && PZ.w > 0.5 ? PZ.eyes : ''; P.lids.forEach((l, i) => { const bl = eyeMode === 'closed' ? 1 : eyeMode === 'wink' ? (i ? 0 : 1) : eyeMode === 'wide' ? 0 : blink; l.scale.y = Math.max(0.01, bl); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - bl * FX.lidDrop; });
-  const browA = FX.browBase + (emo === 'angry' ? 0.3 : emo === 'sad' || emo === 'scared' || emo === 'worried' ? -0.38 : emo === 'surprised' ? -0.1 : tired ? -0.05 : 0); P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0); });
+  const pw = PZ ? PZ.w : 0; const browA = FX.browBase + (emo === 'angry' ? 0.3 : emo === 'sad' || emo === 'scared' || emo === 'worried' ? -0.38 : emo === 'surprised' ? -0.1 : tired ? -0.05 : 0) * (PZ?.browTilt != null ? 1 - pw : 1) + (PZ?.browTilt ? PZ.browTilt * 0.4 * pw : 0);
+  P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0) + (PZ?.browUp ? PZ.browUp * FX.browUp * 1.4 * pw : 0) + (PZ?.browOne && i === 1 ? FX.browUp * 1.6 * pw : 0); });
+  if (P.tears) { const on = !back && pw > 0.4; P.tears.forEach((d, i) => { d.visible = on && !!PZ.tears; if (d.visible) { const q = ((t * 0.9 + i * 0.37) % 1); d.position.x = P.eyes[i].position.x; d.position.y = FX.eyeY - 0.03 * k - q * 0.09 * k; d.material.opacity = 0.95 * (1 - q * 0.7); } });
+    P.sweat.visible = pw > 0.4 && !!PZ.sweat; if (P.sweat.visible) P.sweat.position.y = P.headR * (0.55 - ((t * 0.35) % 1) * 0.4); P.anger.visible = !back && pw > 0.4 && !!PZ.anger; if (P.anger.visible) P.anger.scale.setScalar(1 + 0.12 * Math.sin(t * 9));
+    P.cheeks.forEach((c) => { const bl = PZ?.blush ? PZ.blush * pw : 0; c.material.opacity = 0.45 + 0.45 * bl; c.scale.set(1 + bl * 0.9, 1 + bl * 0.5, 1); }); }
   const mouth = st.mouth || 0; const open = Math.max(mouth, emo === 'surprised' || emo === 'scared' ? 0.5 : emo === 'happy' && g.face === 'happy' ? 0.25 : 0);
   const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05 + Math.PI) : emo === 'happy' || emo === 'laugh' ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); P.smile.position.y = down ? FX.frownY : FX.smileY;
   if (P.smileNeutral) { const neutral = !down && !(emo === 'happy' || emo === 'laugh') && open < 0.12; P.smileNeutral.visible = neutral; if (neutral) P.smile.visible = false; P.smileNeutral.position.x = look * FX.mouthShift; }

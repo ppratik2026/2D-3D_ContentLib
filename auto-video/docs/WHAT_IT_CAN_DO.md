@@ -1,6 +1,14 @@
-# What Auto Video Studio can animate (v1.25)
+# What Auto Video Studio can animate (v1.26)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.26
+
+- **While saying a line:** pose, face, action, look at someone, hold / give a thing, walk — tied to the dialogue line and following the voice timing.
+- **Paths:** click several points — the person walks A → B → C and stops at each.
+- **Things in the hand:** any PNG (phone, cup, flowers…), front or back hand, and give it to another person.
+- **Face details:** tears, sweat, anger mark, blush, eyebrows, one eyebrow up, eyes follow a person.
+- **My poses:** save your own poses and use them in every video.
 
 ## v1.25
 

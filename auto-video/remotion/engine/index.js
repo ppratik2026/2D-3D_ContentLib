@@ -14,7 +14,7 @@ const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], pol
 
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
-import { poseAt, poseTurn } from './pose.js';
+import { spanOf, poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
 async function createEngineRaw({ canvas, width, height, tl, url }) {
@@ -59,8 +59,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const sceneAt = (t) => { let s = tl.scenes[0]; for (const sc of tl.scenes) if (t >= sc.start - 0.001) s = sc; return s; };
   const MOVE = new Set(['sit', 'stand', 'exit', 'enter', 'run_exit']); const evCache = new Map();
   function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return base; const key = JSON.stringify(hid) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
-    const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: sc.start + a.at, t1: sc.start + a.at + Math.max(0.4, a.dur || 2), target: a.target || null }))].sort((x, y) => x.t0 - y.t0); evCache.set(sc.index, { key, ev }); return ev; }
-  const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= sc.start + x.at && t < sc.start + x.at + (x.dur || 3)) f = x; return f; };
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null }))].sort((x, y) => x.t0 - y.t0); evCache.set(sc.index, { key, ev }); return ev; }
+  const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= spanOf(tl, sc, x)[0] && t < spanOf(tl, sc, x)[1]) f = x; return f; };
   function slotOf(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
   function bodyState(sc, id, t) {
     const S = sets[sc.location], slot = slotOf(sc, id); const ev = evOf(sc).filter((e) => e.char === id && e.kind !== 'gesture').sort((a, b) => a.t0 - b.t0);
