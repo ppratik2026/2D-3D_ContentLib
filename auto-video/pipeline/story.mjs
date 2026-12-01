@@ -257,7 +257,18 @@ const SCENE_SHAPE = (stage) => `{${stage ? '"background":"background id or new: 
             {"type":"line","char":"id","emotion":"neutral|happy|sad|angry|surprised|scared","hindi":"देवनागरी","hinglish":"Roman Hinglish","english":"English"},
             {"type":"narration","hindi":"…","hinglish":"…","english":"…"}, {"type":"card","text":"…"}]}`;
 const FAITHFUL = `Follow the user's story faithfully: keep every event and every piece of dialogue, in the same order. Do not add new events, characters or a different ending, and do not skip parts.
-If the story already has dialogue, use it (only make it short and natural; split long speeches into several lines). If a part is told only as narration, act it out with short dialogue and actions where natural; otherwise use narrator lines.`;
+If the story already has dialogue, use it (only make it short and natural; split long speeches into several lines). If a part is told only as narration, act it out with short dialogue and actions where natural; otherwise use narrator lines.
+STRICT: do NOT invent anything the story does not say. No weather (rain, storm, fog, wind, snow) unless the story mentions it ("weather":"none"). No chases, running away, fights, slaps, explosions, fire, vehicles, animals, crowds, festivals or arrests unless the story describes them. People only do what the story says; otherwise they stand, sit, look and talk.`;
+// remove what the AI added on its own (rain, chases, fights…) from a story the user wrote
+const NEED = [[['foot_chase', 'car_chase', 'run_exit', 'catch'], /chase|bhaag|bhag|daud|dau?d|run|ran |pakad|catch|पीछा|भाग|दौड़|पकड़/i], [['fight', 'beat', 'slap', 'push', 'hit'], /fight|ladai|ladaai|maar|beat|slap|thappad|push|dhakka|punch|hit|लड़|मार|थप्पड़|धक्का/i],
+  [['explosion', 'fire', 'fire_out', 'cracker'], /blast|explo|dhamaka|bomb|fire|aag|jal|patakh|cracker|आग|धमाका|पटाख/i], [['animal'], /dog|kutt|cat|billi|cow|gaay|gai|horse|ghod|goat|bakri|elephant|haath[iy]|monkey|bandar|tiger|sher|bird|chidiy|parinda|कुत्त|बिल्ली|गाय|घोड़|बंदर|शेर|चिड़िय/i],
+  [['crowd', 'baraat'], /crowd|bheed|bhid|audience|public|log jama|bara?at|भीड़|बारात/i], [['drive_in', 'drive_away', 'get_in', 'get_out', 'fly_by'], /car|gaadi|gadi|gaddi|bike|scooter|auto|rickshaw|taxi|bus|truck|jeep|ambulance|train|cycle|plane|jahaz|helicopter|boat|naav|गाड़ी|कार|बाइक|ट्रेन/i],
+  [['handcuff', 'escort'], /handcuff|hathkadi|arrest|giraftar|police|jail|हथकड़|गिरफ्त|पुलिस/i], [['holi'], /holi|होली/i], [['diwali'], /diwali|deepawali|दिवाली/i], [['eid'], /eid|ईद/i], [['christmas'], /christmas|क्रिसमस/i], [['birthday'], /birthday|janamdin|janmdin|cake|जन्मदिन/i], [['garba'], /garba|dandiya|navratri|गरबा/i], [['game'], /cricket|football|kabaddi|khel|game|kite|patang|खेल/i], [['swim'], /swim|tair|तैर/i]];
+const WX = { rain: /rain|baarish|barish|baris|बारिश|बरसात/i, storm: /storm|toofan|tufan|thunder|bijli|तूफ़ान|तूफान|बिजली/i, fog: /fog|kohra|dhund|कोहरा|धुंध/i, wind: /wind|hawa|aandhi|आंधी|हवा/i, snow: /snow|barf|बर्फ/i, underwater: /underwater|pani ke neeche|samundar ke andar/i };
+export function keepToStory(story, text) { let removed = 0; const has = (re) => re.test(text);
+  for (const sc of story.scenes || []) { if (sc.weather && sc.weather !== 'none' && WX[sc.weather] && !has(WX[sc.weather])) { sc.weather = sc.weather === 'storm' && has(WX.rain) ? 'rain' : 'none'; removed++; }
+    sc.beats = (sc.beats || []).flatMap((b) => { if (b.type !== 'action') return [b]; const rule = NEED.find(([acts]) => acts.includes(b.action)); if (!rule || has(rule[1])) return [b]; removed++; return b.action === 'run_exit' ? [{ ...b, action: 'exit' }] : []; }); }
+  return removed; }
 function listPlaces(backgrounds) { return backgrounds.map((b) => `- ${b.id}: ${b.name}${b.place ? ' (' + b.place.replace(/_/g, ' ') + ')' : ''}, ${b.time}${b.tags?.length ? ', ' + b.tags.join('/') : ''}${b.marks?.length ? ' [has: ' + b.marks.join(', ') + ']' : ''}`).join('\n'); }
 function castFields() { return '{"id":"short_id","name":"name from the story","gender":"male|female","age":"child|young|adult|old","role":"role in the story (e.g. inspector, thief, judge, mother, patient)","top_color":"#hex","bottom_color":"#hex","hair_color":"#hex","personality":"few words","model":"actor id"}'; }
 export function splitStory(text, max = 2400) {
@@ -281,7 +292,7 @@ Reply with ONLY this JSON:
 STORY:
 ${text}`;
 }
-function partPrompt({ part, index, total, cast, prev, backgrounds, stage, language }) {
+function partPrompt({ part, index, total, cast, prev, backgrounds, stage, language, bgMode = 'existing' }) {
   const chars = cast.characters.map((c) => `- ${c.id}: ${c.name}, ${c.gender}, ${c.age}, ${c.role}`).join('\n');
   return `${sys(language)}
 
@@ -289,8 +300,7 @@ The user's story "${cast.title}" is being turned into an animated video, part by
 ${FAITHFUL}
 Characters (use these ids only):
 ${chars}
-${prev ? `What happened before this part: ${prev}\n` : ''}${stage ? 'Every scene happens in front of one of these painted backgrounds (write its id in "background"):' : 'Every scene uses one of these locations (write the key in "location"):'}
-${stage ? listPlaces(backgrounds) : Object.entries(LOCATIONS).map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+${prev ? `What happened before this part: ${prev}\n` : ''}${stage && bgMode === 'new' ? 'NEW BACKGROUNDS: every scene gets its own painted background — write "background":"new: short English description of the empty place where the scene happens (no people), with the time of day". Use exactly the same description again only when it is the same place.' + (backgrounds.length ? `\nAlready made (reuse the id when it is the same place): ${backgrounds.map((b) => `${b.id} (${b.name})`).join(', ')}` : '') : stage ? 'Every scene happens in front of one of these painted backgrounds (write its id in "background"):\n' + listPlaces(backgrounds) : 'Every scene uses one of these locations (write the key in "location"):\n' + Object.entries(LOCATIONS).map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 At most 6 characters in one scene. A new place or a jump in time = a new scene.
 ${actionHelp(stage)}
 
@@ -319,14 +329,14 @@ Reply with ONLY this JSON (no other text):
 STORY:
 ${text}`;
 }
-export async function adaptStory({ text, category, minutes = 10, chain = [], actors = [], backgrounds = [], language = 'hinglish', fixed = [], plan = {}, onLog = () => {}, onProgress = () => {} }) {
+export async function adaptStory({ text, category, minutes = 10, chain = [], actors = [], backgrounds = [], language = 'hinglish', fixed = [], plan = {}, bgMode = 'existing', onLog = () => {}, onProgress = () => {} }) {
   const stage = backgrounds.length > 0; const parts = splitStory(text); if (!parts.length) throw new Error('Your story is empty.');
   const total = parts.length + 1; onProgress(0, total, 'Reading your story: characters');
   const { value: cast, used } = await askJSON(chain, { user: castPrompt({ text, category, actors, language }) + castRule(fixed, plan), onLog, validate: (j) => { if (!Array.isArray(j.characters) || !j.characters.length) throw new Error('No characters found'); return j; } });
   onLog(`Characters: ${cast.characters.map((c) => c.name).join(', ')} (${used.provider} · ${used.model})`);
   const ids = new Set(cast.characters.map((c) => String(c.id))); const scenes = []; let prev = '';
   const convert = async (part, i, depth = 0) => {
-    try { const { value } = await askJSON(chain, { user: partPrompt({ part, index: i, total: parts.length, cast, prev, backgrounds, stage, language }), onLog, validate: (j) => { if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('No scenes in the reply'); return j; } }); return value.scenes; }
+    try { const { value } = await askJSON(chain, { user: partPrompt({ part, index: i, total: parts.length, cast, prev, backgrounds, stage, language, bgMode }), onLog, validate: (j) => { if (!Array.isArray(j.scenes) || !j.scenes.length) throw new Error('No scenes in the reply'); return j; } }); return value.scenes; }
     catch (e) { if (!e.cut || depth > 1) throw e; const half = splitStory(part, Math.ceil(part.length / 2) + 20); onLog(`Part ${i + 1} too long for one reply — splitting it`); const out = []; for (const h of half) out.push(...(await convert(h, i, depth + 1))); return out; }
   };
   for (let i = 0; i < parts.length; i++) {
@@ -335,7 +345,7 @@ export async function adaptStory({ text, category, minutes = 10, chain = [], act
     prev = (prev + ' ' + sc.map((x) => x.summary).filter(Boolean).join(' ')).slice(-700);
   }
   void ids;
-  const j = keepCast(storyFromObject({ ...cast, scenes }, minutes), fixed); onProgress(total, total, 'Story ready');
+  const j = keepCast(storyFromObject({ ...cast, scenes }, minutes), fixed); const cut = keepToStory(j, text); if (cut) onLog(`Kept to your story: removed ${cut} thing(s) the AI added on its own (weather / chase / fight / vehicles…)`); onProgress(total, total, 'Story ready');
   return { ...j, category, minutes, fromUser: true };
 }
 
