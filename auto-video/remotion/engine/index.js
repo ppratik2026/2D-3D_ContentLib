@@ -14,7 +14,7 @@ const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], pol
 
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
-import { poseAt } from './pose.js';
+import { poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
 async function createEngineRaw({ canvas, width, height, tl, url }) {
@@ -79,6 +79,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       else if (e.kind === 'sit' && slot.seat) { const from = st.pos.clone(); st.pos = from.lerp(slot.seat.pos, sm(0, 1, k)); st.yaw = slot.seat.yaw; st.sit = sm(0.2, 1, k); st.walk = 0; }
       else if (e.kind === 'stand' && st.sit > 0) { st.pos = (slot.seat ? slot.seat.pos : st.pos).clone().lerp(slot.stand.pos, sm(0.3, 1, k)); st.sit = 1 - sm(0, 0.7, k); }
     }
+    { const o3 = tl.edits?.pos3d?.[sc.index]?.[id]; if (o3 && !st.sit) { st.pos.x += Number(o3.dx) || 0; st.pos.z += Number(o3.dz) || 0; } if (o3?.rot != null && o3.rot !== '' && !st.walk && !st.run) st.yaw += (Number(o3.rot) * Math.PI) / 180; }
     st.drop = Math.max(0.2, actors[id].hipY - (S.seatH + 0.12));
     return st;
   }
@@ -144,6 +145,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       if (shot.type === 'spiral') { return { pos: around(Math.PI * 2 * K * dir, lerp3(4.0, 1.2, K), lerp3(1.8, 0.05, K)), look: hs.clone(), fov: 42 }; }
       if (shot.type === 'side_tracking') { return { pos: clampP(hs.clone().addScaledVector(R_, 2.3 * dir).addScaledVector(F, 0.4).add(V3(0, -0.2, 0))), look: hs.clone().add(V3(0, -0.2, 0)), fov: 42 }; }
       if (shot.type === 's_curve') { return { pos: around(Math.sin(K * Math.PI * 2) * 0.9, 2.4, 0.0), look: hs.clone().add(V3(0, -0.15, 0)), fov: 42 }; }
+      if (shot.type === 'free') { const az = ((Number(shot.az) || 0) * Math.PI) / 180, el = ((Number(shot.el ?? 10)) * Math.PI) / 180, dist = Math.max(0.6, Number(shot.dist) || 3); const ctr = hs.clone().add(V3(0, -0.25, 0)); const cp = V3(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
+        const front = Math.atan2(F.x, F.z); const rot = V3(cp.x * Math.cos(front) + cp.z * Math.sin(front), cp.y, -cp.x * Math.sin(front) + cp.z * Math.cos(front)); return { pos: clampP(ctr.clone().add(rot)), look: ctr, fov: Number(shot.fov) || 40 }; }
       if (shot.type === 'snap_zoom_out') { const kk = sm(shot.t0, shot.t0 + 0.3, t); return { pos: clampP(hs.clone().addScaledVector(F, 3.2).add(V3(0.2, 0, 0))), look: hs.clone().lerp(st[who].pos.clone().add(V3(0, 0.8, 0)), kk), fov: lerp3(12, 55, kk) }; }
       if (shot.type === 'yoyo') { const z = Math.sin(K * Math.PI); return { pos: clampP(hs.clone().addScaledVector(F, 3.0).add(V3(0.2, 0, 0))), look: hs.clone(), fov: lerp3(50, 16, z) }; }
       if (shot.type === 'focus_pull' || shot.type === 'split_diopter') { const other = (shot.listener && vis.includes(shot.listener) ? shot.listener : vis.find((x) => x !== who)); const ho = other ? headPos(actors[other]) : hs.clone().addScaledVector(F, 2);
@@ -193,7 +196,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop();
       { const fe = faceAt(sc, id, t); if (fe?.emotion) s.emotion = fe.emotion; if (fe?.lookAt && st[fe.lookAt]?.visible) s.look = headPos(actors[fe.lookAt]).clone(); }
       { const pz = poseAt(tl, sc, id, t); if (pz) { s.pose = pz; if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
-        if (pz.facing && pz.w > 0.5) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
+        { const deg = poseTurn(pz, sc, t); if (deg != null) { const cp = camera.position.clone().sub(s.pos); const toCam = Math.atan2(cp.x, cp.z); s.yaw = toCam + ((deg * Math.PI) / 180) * Math.min(1, pz.w * 1.5) + (1 - Math.min(1, pz.w * 1.5)) * 0; } }
+        if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) };
       poseActor(a, t, s);
     }

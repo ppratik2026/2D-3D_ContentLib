@@ -309,6 +309,20 @@ const H = {
   'yt:open': (url) => shell.openExternal(String(url).startsWith('https://') ? url : 'https://youtube.com'),
   // ---- music & sound library ----
   'story:checkScript': async (text) => { const m = await import('../pipeline/scriptparse.mjs'); return { looks: m.looksLikeScript(text), ...m.scriptSummary(text) }; },
+  // v1.26 props: your PNG pictures (chair, table, bed…) to place in scenes
+  'props:list': () => { const d = path.join(PUBLIC, 'props'); fs.mkdirSync(d, { recursive: true }); return fs.readdirSync(d).filter((f) => /\.(png|webp|gif|jpe?g)$/i.test(f)).map((f) => ({ id: f, file: 'props/' + f, name: f.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), url: 'av://data/props/' + encodeURIComponent(f) })); },
+  'props:import': async (o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Pictures to place in scenes (PNG with a transparent background looks best)', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Pictures', extensions: ['png', 'webp', 'gif', 'jpg', 'jpeg'] }] }); const d = path.join(PUBLIC, 'props'); fs.mkdirSync(d, { recursive: true });
+    if (!r.canceled) for (const f of r.filePaths) { const ext = path.extname(f).toLowerCase(); let base = path.basename(f, ext).replace(/[^\w\-]+/g, '_').slice(0, 40) || 'prop', n = base, k = 1; while (fs.existsSync(path.join(d, n + ext))) n = `${base}_${++k}`; fs.copyFileSync(f, path.join(d, n + ext)); } return H['props:list'](); },
+  'props:delete': (id) => { const f = path.join(PUBLIC, 'props', path.basename(String(id))); if (fs.existsSync(f)) fs.rmSync(f); return H['props:list'](); },
+  // v1.26 Manual Studio: a story you build yourself — scenes, backgrounds, characters — opened straight in the timeline editor
+  'manual:create': async (o) => { const scenes = (o.scenes || []).filter((s) => s.chars?.length || s.background || s.location); if (!scenes.length) throw new Error('Add at least one scene');
+    const ids = [...new Set(scenes.flatMap((s) => s.chars || []))]; const cast = castLib.getCast(ids).map(castLib.toStoryChar); const used = new Set(); const idOf = {};
+    for (const [i, c] of cast.entries()) { let id = c.id || 'c' + i, k = 1; while (used.has(id)) id = `${c.id}${++k}`; used.add(id); idOf[ids[i]] = id; c.id = id; }
+    const stage = ['cartoon2d', 'flat2d', 'bean2d'].includes(o.style);
+    const story = { title: o.title || 'My film', logline: '', moral: '', characters: cast, manual: true,
+      scenes: scenes.map((s, i) => ({ ...(stage ? { background: s.background || '' } : { location: s.location || 'street' }), time_of_day: s.time || 'day', weather: s.weather || 'none', present: (s.chars || []).map((x) => idOf[x]).filter(Boolean), summary: s.title || `Scene ${i + 1}`, seconds: Number(s.seconds) || 10,
+        beats: [{ type: 'shot', camera: 'wide', seconds: Math.max(3, Math.min(600, Number(s.seconds) || 10)), manual: true, text: s.title || '' }] })) };
+    return H['queue:add']({ manualStory: story, category: o.category || 'drama', minutes: Math.max(0.5, scenes.reduce((a, s) => a + (Number(s.seconds) || 10), 0) / 60), count: 1, style: o.style, look: o.look || 'auto', subs: 'auto', subsOn: o.subsOn !== false, language: o.language || 'hinglish', edit: true, review: false, start: true }); },
   'sounds:list': () => sounds.listSounds(),
   'sounds:import': async (o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Music / sound', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }] }); if (r.canceled) return sounds.listSounds();
     for (const f of r.filePaths) await sounds.importSound(ffmpegPath, f, { kind: o?.kind }); return sounds.listSounds(); },
@@ -372,7 +386,7 @@ const H = {
   'setup:run': async (_o, e) => runSetup((p) => e.sender.send('setup:progress', p)),
   'queue:get': () => queueView(),
   'queue:add': async (o) => { const n = Math.max(1, Math.min(20, Number(o.count) || 1)); const ideas = String(o.idea || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    let storyJson = null; if (o.pasted) { storyJson = (await import('../pipeline/story.mjs')).parsePastedStory(o.pasted, Number(o.minutes) || 1); }
+    let storyJson = o.manualStory ? JSON.parse(JSON.stringify(o.manualStory)) : null; if (!storyJson && o.pasted) { storyJson = (await import('../pipeline/story.mjs')).parsePastedStory(o.pasted, Number(o.minutes) || 1); }
     let seriesId = o.seriesId || null; const topics = Array.isArray(o.topics) ? o.topics : [];
     if (o.format === 'series' && !seriesId) seriesId = seriesLib.createSeries({ title: o.seriesTitle || topics[0]?.title || ideas[0] || storyJson?.title || 'My series', category: o.category, style: o.style, language: o.language, bgMode: o.bgMode, subsOn: o.subsOn, topic: topics[0] || null }).id;
     const ideaOf = (i) => (topics.length ? topicIdea(topics[o.format === 'series' ? Math.min(i, topics.length - 1) : i] || topics[0]) + (o.idea && i === 0 ? ' ' + o.idea : '') : null);
@@ -493,7 +507,8 @@ function createWindow() {
       for (let i = 0; i < 1500 && !queue.some((j) => j.status === 'edit' || j.status === 'error'); i++) await wait(1000); const j = queue.find((x) => x.status === 'edit'); if (!j) { console.log('NO EDIT JOB', queue.map((x) => x.status + ' ' + (x.error || ''))); app.quit(); return; }
       console.log('EDIT JOB', j.title, (j.stages?.story?.label || ''), JSON.stringify(j.log?.slice?.(-3) || ''));
       await js(`document.querySelector('[data-tab=queue]').click()`); await wait(600); await shot('ed_queue.png');
-      await js(`window.AVOpenEditor(${JSON.stringify(j.id)})`); await wait(4000); await shot('ed_open.png');
+      console.log("OPEN", await js(`window.AVOpenEditor(${JSON.stringify(j.id)}).then(() => "ok", (e) => String(e.stack))`)); await wait(4000); await shot('ed_open.png');
+      if (process.env.AV_TEST_SHOTS) { const inf = await js(`window.__edInfo()`); const X = new Function('S1', 'ID0', 'ID1', 'return (' + (process.env.AV_TEST_EDITS || '{}') + ')')(inf.s1, inf.ids[0], inf.ids[1] || inf.ids[0]); const s1 = await js(`window.__edTest(${JSON.stringify(X)}, false)`); await wait(3000); for (const [n, dt, w] of JSON.parse(process.env.AV_TEST_SHOTS)) { await js(`window.__edSeek(${s1 + dt}, ${!!w})`); await wait(1800); await shot('x_' + n + '.png'); } console.log('SHOTS done', s1); app.quit(); return; }
       await js(`document.querySelector('#edScrub').value = 30; document.querySelector('#edScrub').oninput({ target: document.querySelector('#edScrub') }); 1`); await wait(1500); await shot('ed_t30.png');
       await js(`document.querySelector('.blk.cam:nth-of-type(4)')?.click(); 1`); await wait(1000); await shot('ed_cam.png');
       await js(`document.querySelector('.blk.line')?.click(); 1`); await wait(1000); await shot('ed_line.png');
@@ -514,9 +529,25 @@ function createWindow() {
       if (process.argv.includes('--preview')) { const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const u = await H['editor:preview']({ id: j.id, tl: t, from: t.scenes[1].start, to: t.scenes[1].start + 8 }, { sender: { send() {} } }); console.log('PREVIEW', u, fs.statSync(path.join(JOBS, j.id, 'preview.mp4')).size); }
       if (process.argv.includes('--render')) { const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const sc = t.scenes[1]; const ids = sc.cast.filter((x) => x !== 'narrator');
         t.edits = { pos: { 1: { [ids[0]]: { x: 0.2, row: 0.1, seat: -1 } } }, bg: { 1: { zoom: 1.25, dx: 0.05, dy: 0.04 } }, walks: [{ scene: 1, char: ids[0], toX: 0.75, toRow: 0.2, at: 1.5, dur: 3 }], cams: [{ t0: sc.start + 1, t1: sc.start + 5, type: 'push', char: ids[0] }, { t0: sc.start + 6, t1: sc.start + 10, type: 'cu', char: ids[0], move: 'smooth' }, { t0: sc.start + 10, t1: sc.start + 14, type: 'dutch', char: ids[1] || ids[0] }, { t0: sc.start + 14, t1: sc.start + 18, type: process.argv.includes('--style') ? 'low' : 'pan' }], acts: [{ scene: 1, char: ids[0], name: 'wave', at: 5, dur: 2.5 }], faces: [{ scene: 1, char: ids[0], at: 5, dur: 4, emotion: 'surprised', lookAt: ids[1] }], trans: { 1: 'wipe', 2: 'white' } };
+        if (process.env.AV_TEST_EDITS) { const X = new Function('S1', 'ID0', 'ID1', 'return (' + process.env.AV_TEST_EDITS + ')')(sc.start, ids[0], ids[1] || ids[0]); for (const [k, v] of Object.entries(X)) t.edits[k] = Array.isArray(v) ? [...(t.edits[k] || []), ...v] : v; }
         t.mix = { music: 0.3, sfx: 0.5, mutedLines: [t.lines[0].id], sfxList: [{ t: sc.start + 5, gen: 'door', vol: 1 }, { t: sc.start + 7, gen: 'sting', vol: 1 }] }; t.story.characters.find((c) => c.id === ids[0]).width = 1.2;
         await js(`(async () => { await window.api.call('editor:remix', { id: ${JSON.stringify(j.id)}, tl: ${JSON.stringify(t)} }); return 1; })()`);
         H['editor:render']({ id: j.id, tl: t }); for (let i = 0; i < 600 && j.status !== 'done' && j.status !== 'error'; i++) await wait(1000); console.log('EDIT RENDER', j.status, j.error || '', j.folder || '', JSON.stringify({ s1: sc.start, cam: sc.start + 6 })); }
+      app.quit(); return; }
+    if (process.argv.includes('--manual-ui')) { const js = (c) => win.webContents.executeJavaScript(c); const shot = async (n) => fs.writeFileSync(path.join(dir, n), (await win.webContents.capturePage()).toPNG()); await wait(1500);
+      let cast = castLib.listCast ? castLib.listCast() : await H['cast:list'](); if ((cast || []).length < 4) { await H['cast:generate']({ count: 6 }); cast = await H['cast:list'](); } const ids = cast.slice(0, 4).map((c) => c.id);
+      await js(`document.querySelector('[data-tab=manual]').click(); 1`); await wait(2500); await shot('ms_tab.png');
+      const bl = (await H['bg:list']()).list.filter((b) => (b.tags || []).includes('flat'));
+      await H['manual:create']({ title: 'Manual test', style: 'flat2d', category: 'drama', language: 'hinglish', scenes: [{ title: 'Cafe wait', background: bl[0]?.id, time: 'day', seconds: 12, chars: ids.slice(0, 2) }, { title: 'Park walk', background: bl[1]?.id, time: 'evening', seconds: 10, chars: ids.slice(1, 3) }] });
+      for (let i = 0; i < 300 && !queue.some((j) => j.status === 'edit' || j.status === 'error'); i++) await wait(1000); const j = queue.find((x) => x.status === 'edit'); if (!j) { console.log('NO EDIT JOB', queue.map((x) => x.status + ' ' + (x.error || ''))); app.quit(); return; }
+      console.log('OPEN', await js(`window.AVOpenEditor(${JSON.stringify(j.id)}).then(() => "ok", (e) => String(e.stack))`)); await wait(4000); await shot('ms_open.png');
+      await js(`document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(800); await js(`document.querySelector('.chip.propchip')?.click(); 1`); await wait(2500); await shot('ms_prop.png'); console.log('PROPS', await js(`document.querySelectorAll('.blk.prop').length`));
+      await js(`document.querySelector('.edtabs [data-tab=edit]').click(); document.querySelector('.blk.scene')?.click(); 1`); await wait(1000); await shot('ms_scene.png');
+      const p0 = await js(`document.querySelectorAll('#apWho option').length`); await js(`document.querySelector('#apAdd')?.click(); 1`); let msg = ''; for (let i = 0; i < 90 && !/Added/.test(msg); i++) { await wait(1000); msg = await js(`document.querySelector('#edMsg').textContent`); } await wait(2000); await shot('ms_added.png');
+      const t = JSON.parse(fs.readFileSync(path.join(edWork(j.id), 'edit_timeline.json'), 'utf8')); const sc = t.scenes[0]; const cs = sc.cast.filter((x) => x !== 'narrator'); console.log('ADD PERSON', p0, msg, JSON.stringify(sc.cast));
+      if (process.argv.includes('--render')) { t.edits = { ...(t.edits || {}), pos: { 0: { [cs[0]]: { x: 1.15, row: 0.2 } } }, walks: [{ scene: 0, char: cs[0], toX: 0.6, toRow: 0.2, at: 0.5, dur: 3 }], poses: [{ scene: 0, char: cs[0], at: 4, dur: 3, rot: 180 }, { scene: 0, char: cs[0], at: 7.5, dur: 2.5, spin: true }], cams: [{ t0: sc.start + 10, t1: sc.end, type: 'free', char: cs[1] || cs[0], az: 0, el: 10, dist: 2 }],
+          props: [...(t.edits?.props || []), { scene: 0, file: 'props/table.png', name: 'table', x: 0.45, row: 0.35, scale: 0.45 }] };
+        H['editor:render']({ id: j.id, tl: t }); for (let i = 0; i < 600 && j.status !== 'done' && j.status !== 'error'; i++) await wait(1000); console.log('EDIT RENDER', j.status, j.error || '', j.folder || '', JSON.stringify({ s0: sc.start })); }
       app.quit(); return; }
     if (process.argv.includes('--plan-ui')) { const js = (c) => win.webContents.executeJavaScript(c); await H['queue:add']({ category: 'romance', minutes: 1, count: 1, style: 'flat2d', look: 'auto', subs: 'auto', demo: true, review: true, start: true });
       for (let i = 0; i < 60 && !queue.some((j) => j.status === 'review'); i++) await wait(1000); const j = queue.find((x) => x.status === 'review');

@@ -10,6 +10,7 @@
   <div class="brand">🎬 Auto Video Studio</div>
   <nav id="tabs">
     <button data-tab="new" class="on">New Video</button>
+    <button data-tab="manual">🎬 Manual Studio</button>
     <button data-tab="studio">Prompt Studio</button>
     <button data-tab="queue">Queue <span id="qbadge" class="badge" hidden></span></button>
     <button data-tab="library">Library</button>
@@ -106,6 +107,12 @@ Dadi: Beta, khana kha lo.
   </section>
 
   <!-- QUEUE -->
+  <section id="tab-manual" class="tab">
+    <div class="card"><div class="qhead"><div><b>🎬 Manual Studio — make the film yourself</b><div class="small muted">1. Name it and pick the style. 2. Add scenes: for each one pick the background, the time of day, how long it lasts and who is in it. 3. <b>Create &amp; open in the editor</b> — then add everything on the timeline: dialogue (Scene panel → Add a dialogue line), entries and walks (Top view: put someone outside the picture, then drag them in later in the scene — they walk in and stop there), actions, poses and 360° turns, camera angles, text, your PNG props (chair, table, bed…), music and sounds. No AI needed.</div></div></div>
+      <div class="row"><label>Film name<input id="msTitle" placeholder="e.g. Chai Wali Shaam"></label><label>Style<select id="msStyle"></select></label><label>Genre (music mood)<select id="msCat"></select></label><label>Language (voices)<select id="msLang"><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select></label></div></div>
+    <div id="msScenes"></div>
+    <div class="card qhead"><div class="btns"><button id="msAdd" class="ghost" type="button">➕ Add scene</button><span id="msTotal" class="small muted"></span></div><div class="btns"><span id="msMsg" class="small muted"></span><button id="msCreate" class="primary" type="button">🎬 Create &amp; open in the editor</button></div></div>
+  </section>
   <section id="tab-studio" class="tab">
     <div class="grid2 studio">
       <div>
@@ -426,6 +433,7 @@ Dadi: Beta, khana kha lo.
 <script type="module" src="extras.js"></script>
 <script type="module" src="loader.js"></script>
 <script type="module" src="designer.js"></script>
+<script type="module" src="manual.js"></script>
 <script type="module" src="ui.js"></script>
 <script type="module" src="studio.js"></script>
 </body></html>

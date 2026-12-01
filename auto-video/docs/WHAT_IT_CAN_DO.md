@@ -1,6 +1,16 @@
-# What Auto Video Studio can animate (v1.24)
+# What Auto Video Studio can animate (v1.25)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.25
+
+- **Manual Studio:** make a film yourself without AI — scenes, background per scene, characters per scene, length — then build everything in the timeline editor.
+- **360° turn and spin:** turn any character to any angle (back to the camera, side) or spin a full circle, in 2D and 3D.
+- **Free camera (3D):** any angle around a person — front, side, behind, from above; face-to-face shots (one face, the other's back).
+- **Move people in 3D:** left / right, forward / back and turn per scene.
+- **Walk in from outside the picture:** place a person outside the frame in the Top view and drag them in — they walk in and stop there.
+- **Add a person to a scene** in the editor, as many as you like.
+- **Props:** upload your own PNG pictures (chair, table, bed…), place them in 2D scenes with size, depth, mirror and "in front".
 
 ## v1.24
 

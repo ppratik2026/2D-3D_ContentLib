@@ -17,5 +17,6 @@ window.AVEditor = {
   invalidate: () => E?.eng.invalidate?.(),
   inspect: (t) => E?.eng.inspect?.(t) || null,
   poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
+  loadProp: async (f) => (E?.eng.loadProp ? E.eng.loadProp(f) : false),
   ready: () => !!E,
 };

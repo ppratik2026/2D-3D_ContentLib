@@ -64,7 +64,7 @@ export function buildTimeline(story, opts) {
       } else if (b.type === 'card') {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
-        events.push({ kind: 'hold', d: Math.max(1.5, Math.min(8, Number(b.seconds) || 3)), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
+        events.push({ kind: 'hold', d: Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
       } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)) });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });

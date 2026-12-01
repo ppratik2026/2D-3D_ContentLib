@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
 import { shotAt as sharedShot } from './camfx.js';
-import { poseAt } from './pose.js';
+import { poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
 import { makeKite, makeCurve, makeFestPack, makeFish, makeWeeds } from './effects.js';
@@ -55,6 +55,14 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
     const ia = t.image.width / t.image.height; if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
     bgTex[id] = t; fit[id] = { rx: t.repeat.x, ry: t.repeat.y, ox: t.offset.x, oy: t.offset.y }; }
+  // v1.26 props: your own PNG pictures (chair, table, bed…) placed in a scene, at a depth row, so people can be in front of or behind them
+  const propTex = {}; const propMesh = new WeakMap(); const propAll = new Set();
+  const loadProp = async (file) => { if (propTex[file]) return propTex[file]; const t = await loadBg(url(file)); t.colorSpace = THREE.SRGBColorSpace; propTex[file] = t; return t; };
+  for (const p of tl.edits?.props || []) { try { await loadProp(p.file); } catch (e) { console.warn('prop', e.message); } }
+  function drawProps(sc, b) { for (const m of propAll) m.visible = false;
+    for (const p of tl.edits?.props || []) { if (p.scene !== sc.index) continue; const tex = propTex[p.file]; if (!tex) { loadProp(p.file).catch(() => {}); continue; }
+      let m = propMesh.get(p); if (!m || m.userData.file !== p.file) { const mt = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, toneMapped: false }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); m.userData.file = p.file; scene.add(m); propMesh.set(p, m); propAll.add(m); }
+      const fy = rowY(b, p.row ?? 0.3); const h = heightAt(b, fy) * (Number(p.scale) || 0.6); const asp = tex.image.width / tex.image.height; m.scale.set(h * asp * (p.flip ? -1 : 1), h, 1); m.position.set((p.x ?? 0.5) * AR, 1 - fy + h / 2 - h * (Number(p.sink) || 0), p.front ? 70 : zOf(fy) - 0.02); m.visible = true; } }
   const bgMat = new THREE.MeshBasicMaterial({ toneMapped: false }); bgMat.userData.outlineParameters = { visible: false };
   bgMat.alphaTest = 0.5; bgMat.transparent = false; // backgrounds with see-through windows (PNG alpha) show the moving view behind
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(AR, 1), bgMat); bg.position.set(AR / 2, 0.5, -100); scene.add(bg);
@@ -258,7 +266,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (p.inside[id]) { C[id].inV = p.inside[id]; C[id].inK = 1; C[id].visible = false; }
       const pe = tl.edits?.pos?.[sc.index]?.[id]; if (pe && !p.inside[id]) { const cc = C[id]; // timeline editor: where this person is at the start of the scene
         if (pe.seat != null && pe.seat >= 0) { const m = p.ms[pe.seat]; if (m) { cc.anchor = m; cc.x = m.x; cc.feetY = m.y; cc.sit = SIT_TYPES.has(m.type) ? 1 : 0; cc.lie = m.type === 'bed' ? 1 : 0; } }
-        else { if (pe.seat === -1) { cc.anchor = null; cc.feetY = null; cc.sit = 0; cc.lie = 0; } if (pe.x != null) cc.x = pe.x; if (pe.row != null) cc.row = pe.row; cc.home = { x: cc.x, row: cc.row }; }
+        else { if (pe.seat === -1) { cc.anchor = null; cc.feetY = null; cc.sit = 0; cc.lie = 0; } if (pe.x != null) { cc.x = pe.x; cc.edX = true; } if (pe.row != null) cc.row = pe.row; cc.home = { x: cc.x, row: cc.row }; }
         if (pe.face) cc.face = pe.face; if (pe.hidden) cc.visible = false; }
     }
     const feet = (c) => c.feetY ?? rowY(b, c.row);
@@ -410,7 +418,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     }
     applyLinks();
     for (const a of Object.values(A)) if (a.leash && C[a.leash]) { const o = C[a.leash]; a.visible = o.visible && !o.inV; const dir = o.face || 1; const g = gapOf(o) * 0.95; a.x = o.x + dir * g; a.row = o.row - 0.04; a.face = dir; a.move = o.walk || o.run ? 1 : 0; a.run = o.run ? 1 : 0; a.dist = (o.x * AR) / Math.max(0.05, heightAt(b, feet(o)) / 1.7) * dir; } /* the dog walks a little ahead of the owner on its leash */
-    for (const c0 of Object.values(C)) if (c0.visible && !c0.inV && !c0.leaving && !c0.link && !chasing && !c0.anchor) c0.x = Math.min(0.9, Math.max(0.1, c0.x)); /* stay inside the picture (only entering / leaving people use the edges) */
+    for (const c0 of Object.values(C)) if (c0.visible && !c0.inV && !c0.leaving && !c0.link && !chasing && !c0.anchor && !c0.edX) c0.x = Math.min(0.9, Math.max(0.1, c0.x)); /* stay inside the picture (only entering / leaving people use the edges) */
     // keep people apart (except those touching on purpose)
     { const TOUCH = new Set(['hug', 'punch', 'hit_back', 'grab', 'cuff', 'give', 'receive', 'push', 'slap', 'aarti', 'dandiya']); const touching = new Set(Object.entries(C).filter(([, c]) => c.grab || c._cuff || c.link || c.linkLead || c._touch || (c._g && TOUCH.has(c._g.name))).map(([id]) => id));
       const L = Object.entries(C).filter(([, c]) => c.visible && !c.inV && !c.lie && !c.swim && !c.climbed); /* seated people stay put, standing people step away from them */
@@ -476,7 +484,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     o.material = Array.isArray(o.material) ? nm : nm[0]; }); }
   // v1.16 extra camera angles: extreme close-up, medium, full body, push in, pull out, pan, follow, dutch tilt, handheld, low / high angle
   const ALIAS = { dolly_in: 'push', dolly_out: 'pull', tracking: 'follow', top_down: 'high', top: 'high', tilt: 'tilt_up' };
-  const EXTRA = new Set(['ecu', 'medium', 'full', 'push', 'pull', 'pan', 'follow', 'dutch', 'handheld', 'low', 'high', 'static', 'tilt_up', 'tilt_down', 'truck', 'orbit', 'aerial_orbit', 'crane_up', 'crane_down', 'crash_zoom', 'dolly_zoom', 'whip_pan', 'fpv', 'rack_focus', 'bullet_time', 'pov', 'selfie', 'spiral', 'side_tracking', 's_curve', 'reverse_tracking', 'arc', 'snap_zoom_out', 'yoyo', 'focus_pull', 'split_diopter', 'insert', 'silhouette', 'mirror', 'window', 'dolly_in', 'dolly_out', 'tracking', 'top_down', 'top', 'tilt']);
+  const EXTRA = new Set(['ecu', 'medium', 'full', 'push', 'pull', 'pan', 'follow', 'dutch', 'handheld', 'low', 'high', 'static', 'tilt_up', 'tilt_down', 'truck', 'orbit', 'aerial_orbit', 'crane_up', 'crane_down', 'crash_zoom', 'dolly_zoom', 'whip_pan', 'fpv', 'rack_focus', 'bullet_time', 'pov', 'selfie', 'spiral', 'side_tracking', 's_curve', 'reverse_tracking', 'arc', 'free', 'snap_zoom_out', 'yoyo', 'focus_pull', 'split_diopter', 'insert', 'silhouette', 'mirror', 'window', 'dolly_in', 'dolly_out', 'tracking', 'top_down', 'top', 'tilt']);
   function extraCam(s0, vis, st, t, sc) { if (!EXTRA.has(s0.type)) return null; const s = ALIAS[s0.type] ? { ...s0, type: ALIAS[s0.type] } : s0; const who = s.char && vis.includes(s.char) ? s.char : vis[0]; const k = s.t1 > s.t0 ? sm(s.t0, s.t1, t) : 0; let zoom = 1, cx = AR / 2, cy = 0.5, roll = 0;
     const hp = who ? headPos(actors[who]) : null; const fy = who ? (st[who].feetY ?? 0.8) : 0.8; const fullC = hp ? (hp.y + (1 - fy)) / 2 : 0.5;
     if (s.type === 'ecu' && hp) { zoom = 3.6; cx = hp.x; cy = hp.y - 0.02; }
@@ -507,6 +515,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     else if (s.type === 'spiral') { zoom = lerp(1.1, hp ? 2.5 : 1.8, k); cx = hp ? lerp(AR / 2, hp.x, k) : AR / 2; cy = hp ? lerp(0.5, hp.y - 0.08, k) : 0.5; }
     else if (s.type === 'side_tracking' && hp) { zoom = 1.5; cx = hp.x + 0.12 * (s.dir === 'left' ? -1 : 1); cy = hp.y - 0.15; }
     else if (s.type === 's_curve' && hp) { zoom = 1.5 + Math.sin(k * Math.PI * 2) * 0.15; cx = hp.x + Math.sin(k * Math.PI * 2) * 0.07; cy = hp.y - 0.15; }
+    else if (s.type === 'free' && hp) { zoom = Math.max(1, Math.min(3.5, 4.5 / Math.max(1.2, Number(s.dist) || 3))); cx = hp.x; cy = hp.y - 0.06 - 0.25 / zoom; }
     else if (s.type === 'snap_zoom_out') { const kk = sm(s.t0, s.t0 + 0.3, t); zoom = lerp(hp ? 3.3 : 2, 1.0, kk); cx = hp ? lerp(hp.x, AR / 2, kk) : AR / 2; cy = hp ? lerp(hp.y - 0.03, 0.5, kk) : 0.5; }
     else if (s.type === 'yoyo') { const z = Math.sin(k * Math.PI); zoom = lerp(1.05, hp ? 2.8 : 1.8, z); cx = hp ? lerp(AR / 2, hp.x, z) : AR / 2; cy = hp ? lerp(0.5, hp.y - 0.05, z) : 0.5; }
     else if ((s.type === 'focus_pull' || s.type === 'split_diopter') && hp) { const other = (s.listener && vis.includes(s.listener) ? s.listener : vis.filter((x) => x !== who).sort((p_, q) => Math.abs(st[p_].x - st[who].x) - Math.abs(st[q].x - st[who].x))[0]); const ho = other ? headPos(actors[other]) : hp;
@@ -595,7 +604,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (c.worry) pp.emotion = 'worried';
       for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const a0 = sc.start + fe.at, a1 = a0 + Math.max(0.3, fe.dur || 2); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
       { const pz = poseAt(tl, sc, id, t); if (pz) { pp.pose = pz; if (pz.emotion && pz.w > 0.5) pp.emotion = pz.emotion; if (pz.mouth) pp.mouth = Math.max(pp.mouth || 0, pz.mouth * pz.w);
-        if (pz.facing && pz.w > 0.5) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
+        { const deg = poseTurn(pz, sc, t); if (deg != null && pz.w > 0.5) { if (a.flat) { const d = deg > 180 ? deg - 360 : deg; pp.back = Math.abs(d) >= 135; pp.yaw = pp.back || Math.abs(d) < 45 ? 0 : Math.sign(d) * FACE; } else { pp.back = false; pp.yaw = (deg * Math.PI) / 180; } } }
+        if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }
       poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp;
@@ -743,7 +753,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       outline.render(scene, rigCam); return; }
     bench.visible = benchTop.visible = false;
     if (shot.type === 'cake' && S.FX.birthday) { const tfy = rowY(b, 0.22); const ts = heightAt(b, tfy) / 1.7; zoom = 2.6; cx = 0.5 * AR; cy = 1 - tfy + 1.0 * ts; const hw2 = AR / 2 / zoom, hh2 = 0.5 / zoom; cam.left = cx - hw2; cam.right = cx + hw2; cam.top = cy + hh2; cam.bottom = cy - hh2; cam.updateProjectionMatrix(); }
-    doodles(t, S, sc, b, line, vis, st);
+    drawProps(sc, b); doodles(t, S, sc, b, line, vis, st);
     outline.render(scene, cam);
   }
   // ---- Bean Night doodles: speech bubbles, battery meter, big words, red worry notes, dream cloud (all styles can use them) ----
@@ -811,5 +821,5 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

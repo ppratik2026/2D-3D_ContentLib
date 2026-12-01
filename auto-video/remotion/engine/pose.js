@@ -25,7 +25,12 @@ export const POSE_PRESETS = {
   jump: { label: '⤴ Jump', jump: 1, armF: { ang: 145, ext: 1 }, armB: { ang: 145, ext: 1 } },
   crouch: { label: '⤵ Crouch / duck', crouch: 1 },
   lean_back: { label: '↩ Lean back (shock)', lean: -0.8, emotion: 'surprised', mouth: 0.6 },
-  bow: { label: '🙇 Bow', nod: 1, lean: 0.6 } };
+  bow: { label: '🙇 Bow', nod: 1, lean: 0.6 },
+  spin: { label: '🔄 Spin around (360°)', spin: true },
+  turn_right: { label: '↪ Turn right (90°)', rot: 90 },
+  turn_left: { label: '↩ Turn left (270°)', rot: 270 } };
+// the turn of a pose at time t (degrees, 0 = towards the camera) or null
+export function poseTurn(pz, sc, t) { if (!pz) return null; if (pz.spin) { const t0 = sc.start + (pz.at || 0), d = Math.max(0.5, pz.dur || 2); return (((t - t0) / d) * 360) % 360; } return pz.rot != null && pz.rot !== '' ? ((Number(pz.rot) % 360) + 360) % 360 : null; }
 const lerp = (a, b, k) => a + (b - a) * k;
 // words in a script → a pose preset ("Kabir haath upar karta hai", "[POSE: Meera | wink]")
 export const POSE_WORDS = [[/both hands up|dono haath upar|hands up|haath khade/i, 'hands_up'], [/victory|jeet ka jashn|jashn manata|celebrat/i, 'victory'], [/haath upar|hand up|raises (his|her) hand/i, 'wave_high'], [/point|ishara/i, 'point'], [/shrug|kandhe uchka/i, 'shrug'],

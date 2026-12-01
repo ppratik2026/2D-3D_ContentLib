@@ -192,9 +192,12 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
     const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl);
     if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
   for (const sc of story.scenes) sc.beats = (sc.beats || []).filter((b) => !b._del); // editor: lines the user removed
+  const newCast = []; for (const ad of prev._addChars || []) { const sc = story.scenes[ad.scene]; const c0 = getCast([ad.castId])[0]; if (!sc || !c0) continue; const sc_ = toStoryChar(c0); let ch = story.characters.find((c) => (c.castId && c.castId === sc_.castId) || c.id === sc_.id);
+    if (!ch) { let id = sc_.id, k = 1; while (story.characters.some((c) => c.id === id)) id = `${sc_.id}${++k}`; ch = { ...sc_, id }; story.characters.push(ch); newCast.push(ch); } (sc.present ||= []).includes(ch.id) || sc.present.push(ch.id); }
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
+  if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);
   return tl;
 }
