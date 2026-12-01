@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.20)
+# What Auto Video Studio can animate (v1.21)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.21
+
+- **Poses (body puppet):** drag the hands and head of any character in the editor preview, or use sliders: arms (angle, stretch), head turn / tilt / nod, lean, jump, crouch, facing, face, mouth, eyes (closed / wink / wide); 20 ready poses; smooth blend in / out; 2D and 3D; script [POSE: name | pose | 3s] and action words.
 
 ## v1.20
 

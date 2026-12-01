@@ -14,6 +14,7 @@ const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], pol
 
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
+import { poseAt } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
 async function createEngineRaw({ canvas, width, height, tl, url }) {
@@ -191,6 +192,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) s.emotion = lastLine.emotion;
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop();
       { const fe = faceAt(sc, id, t); if (fe?.emotion) s.emotion = fe.emotion; if (fe?.lookAt && st[fe.lookAt]?.visible) s.look = headPos(actors[fe.lookAt]).clone(); }
+      { const pz = poseAt(tl, sc, id, t); if (pz) { s.pose = pz; if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
+        if (pz.facing && pz.w > 0.5) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) };
       poseActor(a, t, s);
     }
@@ -202,6 +205,11 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     camera_(sc, t, st);
     if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
+  function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
+    const toN = (v) => { if (!v) return null; const p = v.clone().project(camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; };
+    const shF = wp(bone('RightArm', 'rightUpperArm')), elF = wp(bone('RightForeArm', 'rightLowerArm')), hF = wp(bone('RightHand', 'rightHand')), shB = wp(bone('LeftArm', 'leftUpperArm')), hB = wp(bone('LeftHand', 'leftHand'));
+    const a2 = toN(shF), b2 = toN(elF), c2 = toN(hF); const armLen = a2 && b2 && c2 ? Math.hypot(a2.x - b2.x, (a2.y - b2.y) * 9 / 16) + Math.hypot(b2.x - c2.x, (b2.y - c2.y) * 9 / 16) : 0.05;
+    return { flat: false, fwd: 1, shF: a2, hF: c2, shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen, aspect: 16 / 9 }; }
   function inspect(t) { const sc = sceneAt(t); const line = lineAt(t); return { scene: sc.index, t, shot: shotAt(t), speaker: line?.char || null, gapNear: 0.12, threeD: true, chars: [] }; }
-  return { renderAt, inspect, invalidate: () => evCache.clear(), editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  return { poseHandles, renderAt, inspect, invalidate: () => evCache.clear(), editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

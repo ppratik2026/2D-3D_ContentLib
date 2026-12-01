@@ -7,6 +7,7 @@
 //   Any other sentence                → spoken by the narrator
 import { LOCATIONS } from './config.mjs';
 import { storyFromObject } from './story.mjs';
+import { presetOf } from '../remotion/engine/pose.js';
 
 const SCENE_RE = /^\s*(?:#{1,3}\s*|(?:scene|sc\.?|दृश्य|drishya|seen)\s*[-#:.]?\s*\d*\s*[:.\-–]?\s*|(?:int|ext|int\/ext)\.\s*)(.*)$/i;
 const ACT_RE = /^\s*[([*](.+?)[)\]*]?\s*$/;
@@ -82,7 +83,7 @@ export function scriptSummary(text) { try { const j = parseScript(text); return 
 //   (DIRECTOR NOTE: …)
 const SP_SCENE = /^\s*(?:scene|sc\.?|दृश्य|drishya)\s*[-#:.]?\s*(\d+)\b/i;
 const SP_FIELD = /^\s*(scene number(?:\s*&\s*time)?|time|location|place|jagah|visual background(?:\s*&\s*lighting)?|visual|lighting|background|property|properties|props?|artists?|cast|characters?|kirdaar)\s*[:：]\s*(.*)$/i;
-const SP_TAG = /^\s*\[\s*(bgm|music|sfx|sound|camera|cam|shot|transition|cut|speed|text|title|super|caption|name|news|chapter|timer|score|quote|note|thought|sticker|pop|neon|glitch)\s*[:：]?\s*([^\]]*)\]\s*$/i;
+const SP_TAG = /^\s*\[\s*(bgm|music|sfx|sound|camera|cam|shot|transition|cut|speed|pose|text|title|super|caption|name|news|chapter|timer|score|quote|note|thought|sticker|pop|neon|glitch)\s*[:：]?\s*([^\]]*)\]\s*$/i;
 const CAM = [[/snap.?zoom.?out|zoom.?out.?fast/i, 'snap_zoom_out'], [/yo.?yo|zoom in.{0,6}out|in.?and.?out/i, 'yoyo'], [/focus.?pull|pull.?focus|focus shift/i, 'focus_pull'], [/split.?diopter|diopter/i, 'split_diopter'], [/insert|detail shot|object close/i, 'insert'], [/silhouette|parchha/i, 'silhouette'], [/mirror|reflection|aaine|aina/i, 'mirror'], [/through.?the.?window|frame.?in.?frame|window shot|khidki/i, 'window'], [/crash.?zoom|snap.?zoom/i, 'crash_zoom'], [/dolly.?zoom|vertigo|zolly/i, 'dolly_zoom'], [/whip|swish.?pan/i, 'whip_pan'], [/fpv/i, 'fpv'], [/aerial.?orbit|drone.?orbit/i, 'aerial_orbit'], [/rack.?focus|focus.?pull/i, 'rack_focus'], [/bullet.?time|matrix/i, 'bullet_time'],
   [/top.?down|overhead|bird.?s?.?eye|top.?shot/i, 'top_down'], [/spiral/i, 'spiral'], [/side.?track|lateral.?track/i, 'side_tracking'], [/s.?curve/i, 's_curve'], [/reverse.?track|leading.?shot/i, 'reverse_tracking'], [/selfie|vlog/i, 'selfie'], [/\bpov\b|point.?of.?view/i, 'pov'],
   [/extreme.?close|\becu\b|big.?close/i, 'ecu'], [/over.?the.?shoulder|\bots\b/i, 'ots'], [/close.?up|\bcu\b|closeup/i, 'cu'], [/reaction/i, 'react'], [/low.?angle|footsteps|worm/i, 'low'], [/high.?angle/i, 'high'], [/aerial|drone/i, 'aerial_orbit'],
@@ -127,6 +128,7 @@ export function parseScreenplay(text, { minutes = 0, backgrounds = [], language 
       else if (/artist|cast|charact|kirdaar/.test(k)) for (const a of v.split(/[,&]|\band\b|\baur\b/i).map((x) => x.trim()).filter(Boolean)) { const id = ch(a); if (id && id !== 'narrator' && !cur.artists.includes(id)) cur.artists.push(id); }
       continue; }
     const tg = SP_TAG.exec(l); if (tg) { const k = tg[1].toLowerCase(), v = tg[2].trim();
+      if (k === 'pose') { const ps = v.split('|').map((x) => x.trim()); const secs = ps.length > 2 ? parseFloat(ps[2]) : 0; const who = [...chars.values()].find((c) => c.name.toLowerCase() === (ps[0] || '').toLowerCase() || c.id === idOf(ps[0] || '')); const pr = presetOf(ps[1] || ps[0]); if (who && pr) cur.beats.push({ type: 'pose', char: who.id, preset: pr, ...(secs ? { seconds: secs } : {}) }); continue; }
       if (TAG_STYLE[k] || k === 'text') { const tb = textBeat(k, v); if (tb.text) { cur.beats.push(tb); (cur.texts ||= []).push(tb); } continue; }
       if (/bgm|music/.test(k)) cur.bgm.push(v);
       else if (/sfx|sound/.test(k)) { cur.sfx.push(v); const gens = [...new Set(v.split(/,|\baur\b|\band\b/i).map((p) => (SFX_GEN.find(([re]) => re.test(p)) || [])[1]).filter(Boolean))]; for (const g of gens) cur.beats.push({ type: 'sfx', sound: g, text: v }); }
@@ -151,6 +153,7 @@ export function parseScreenplay(text, { minutes = 0, backgrounds = [], language 
     const ok = act && who.length && !(act[0] === 'enter' && cur.present.includes(who[0].id)) && !(['exit', 'run_exit'].includes(act[0]) && !cur.present.includes(who[0].id) && !cur.artists.includes(who[0].id)) && !(act[0] === 'stand');
     if (ok) { if (who.length > 1 && ['hug', 'slap', 'push', 'give', 'point'].includes(act[0])) cur.beats.push({ type: 'action', char: who[0].id, action: act[0], target: who[1].id }); else cur.beats.push({ type: 'action', char: who[0].id, action: act[0] }); }
     else if (/phone|message|type/i.test(s) && who.length) cur.beats.push({ type: 'action', char: who[0].id, action: 'phone' });
+    { const pr = presetOf(s); const lastP = [...cur.beats].reverse().find((b) => b.type !== 'sfx'); if (pr && who.length && !(lastP?.type === 'pose' && lastP.char === who[0].id)) cur.beats.push({ type: 'pose', char: who[0].id, preset: pr, seconds: Math.max(2, Math.min(5, s.split(/\s+/).length / 3)) }); }
     const words = s.split(/\s+/).length; const sp_ = c?.speed || speed || null; speed = null; cur.beats.push({ type: 'shot', camera: c?.type || 'wide', camLabel: c?.label || '', char: who[0]?.id || cur.artists[0] || null, seconds: Math.max(2, Math.min(6, words / 3.2)) * (sp_ === 'slow' || sp_ === 'superslow' ? 1.4 : 1), text: s, ...(sp_ ? { speed: sp_ } : {}) });
     for (const w of who) if (!cur.present.includes(w.id)) cur.present.push(w.id); }
   if (!scenes.length) throw new Error('No scenes found. Start each scene with "SCENE 1", "SCENE 2"…');
@@ -172,4 +175,4 @@ export function parseScreenplay(text, { minutes = 0, backgrounds = [], language 
 export function breakdownOf(story) { const name = (id) => story.characters.find((c) => c.id === id)?.name || (id === 'narrator' ? 'Narrator' : id);
   return story.scenes.map((s, i) => ({ trans: s.transition || s.details?.trans || '', n: s.details?.n || i + 1, head: s.details?.head || '', io: s.details?.io || '', time: s.time_of_day, weather: s.weather, location: s.details?.location || s.location || '', background: s.background || '', visual: s.details?.visual || '', property: s.details?.property || '', bgm: s.details?.bgm || [], sfx: s.details?.sfx || [], notes: s.details?.notes || [],
     artists: [...new Set([...(s.details?.artists || []), ...s.present, ...s.beats.map((b) => b.char).filter((c) => c && c !== 'narrator')])].map(name), seconds: s.seconds,
-    beats: s.beats.map((b) => b.type === 'line' ? { k: 'line', who: name(b.char), emotion: b.emotion, how: b.how || '', text: b.hinglish || b.english || b.hindi, camera: b.camera || '' } : b.type === 'shot' ? { k: 'shot', camera: b.camera, label: b.camLabel || '', text: b.text, speed: b.speed || '' } : b.type === 'action' ? { k: 'action', who: name(b.char), action: b.action, target: b.target ? name(b.target) : '' } : b.type === 'sfx' ? { k: 'sfx', sound: b.sound, text: b.text } : b.type === 'text' ? { k: 'text', style: b.style, text: b.text, sub: b.sub || '' } : b.type === 'black' ? { k: 'black', text: b.text } : b.type === 'card' ? { k: 'card', text: b.text } : null).filter(Boolean) })); }
+    beats: s.beats.map((b) => b.type === 'line' ? { k: 'line', who: name(b.char), emotion: b.emotion, how: b.how || '', text: b.hinglish || b.english || b.hindi, camera: b.camera || '' } : b.type === 'shot' ? { k: 'shot', camera: b.camera, label: b.camLabel || '', text: b.text, speed: b.speed || '' } : b.type === 'action' ? { k: 'action', who: name(b.char), action: b.action, target: b.target ? name(b.target) : '' } : b.type === 'sfx' ? { k: 'sfx', sound: b.sound, text: b.text } : b.type === 'pose' ? { k: 'pose', who: name(b.char), preset: b.preset } : b.type === 'text' ? { k: 'text', style: b.style, text: b.text, sub: b.sub || '' } : b.type === 'black' ? { k: 'black', text: b.text } : b.type === 'card' ? { k: 'card', text: b.text } : null).filter(Boolean) })); }

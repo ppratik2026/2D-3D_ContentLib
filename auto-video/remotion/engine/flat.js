@@ -3,6 +3,7 @@
 // (police, judge, lawyer, doctor, waiter, thief …). Arms use 2-bone IK, so hands really reach a cup, a mouth or a hand.
 // The object is shaped like the 3D actors (o, height, hipY, bones.Head / RightHand …) so the stage can use it the same way.
 import * as THREE from 'three';
+import { armTarget } from './pose.js';
 
 export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar };
 const SKINS = ['#f1c79a', '#e5b07e', '#d79d6c', '#f6d2b0', '#c98d5e', '#eab98c'];
@@ -201,17 +202,22 @@ export function poseFlat(a, t, st) {
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
+  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose: arms where the user put them
+  if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w; const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
+    if (PZ.armF) F = mix(F || hang, armTarget(PZ.armF, Lr)); if (PZ.armB) { const tg = armTarget(PZ.armB, Lr); B = mix(B || hang, { x: tg.x - (P.shoulderF.x - P.shoulderB.x), y: tg.y }); }
+    if (PZ.lean) P.body.rotation.z -= PZ.lean * 0.35 * w_; if (PZ.nod) P.body.rotation.z -= PZ.nod * 0.25 * w_; if (PZ.crouch && !seat) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
+    if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_; }
   arm('F', F); arm('B', B);
   // head: tilt, nod, look; face
-  P.head.rotation.z = -(g.tilt || 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0);
+  P.head.rotation.z = -(g.tilt || 0) - (PZ ? (PZ.tilt || 0) * 0.45 * PZ.w : 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0);
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
   const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; P.face.position.x = side ? FX.shift : 0;
   const emo = g.face || st.emotion || 'neutral'; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored';
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
   if (P.bags) P.bags.visible = tired && !back;
-  const look = g.look != null ? g.look : face === 0 ? 0 : 0.45; P.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; });
-  P.lids.forEach((l, i) => { l.scale.y = Math.max(0.01, blink); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - blink * FX.lidDrop; });
+  const look = Math.max(-1.2, Math.min(1.2, (g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0))); P.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; });
+  const eyeMode = PZ && PZ.w > 0.5 ? PZ.eyes : ''; P.lids.forEach((l, i) => { const bl = eyeMode === 'closed' ? 1 : eyeMode === 'wink' ? (i ? 0 : 1) : eyeMode === 'wide' ? 0 : blink; l.scale.y = Math.max(0.01, bl); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - bl * FX.lidDrop; });
   const browA = FX.browBase + (emo === 'angry' ? 0.3 : emo === 'sad' || emo === 'scared' || emo === 'worried' ? -0.38 : emo === 'surprised' ? -0.1 : tired ? -0.05 : 0); P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0); });
   const mouth = st.mouth || 0; const open = Math.max(mouth, emo === 'surprised' || emo === 'scared' ? 0.5 : emo === 'happy' && g.face === 'happy' ? 0.25 : 0);
   const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05 + Math.PI) : emo === 'happy' || emo === 'laugh' ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); P.smile.position.y = down ? FX.frownY : FX.smileY;

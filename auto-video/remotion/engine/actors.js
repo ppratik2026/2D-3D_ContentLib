@@ -300,8 +300,16 @@ export function poseActor(a, t, st) {
     let ang = Math.atan2(hf.x * d.z - hf.z * d.x, hf.x * d.x + hf.z * d.z); ang = -Math.max(-1.2, Math.min(1.2, ang));
     rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55); }
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1) * 0.04 * st.talk);
+  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
+  if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
+    if (PZ.armF) { rotW(a, 'RightArm', F, -up(PZ.armF) * 0.92); rotW(a, 'RightArm', R, -up(PZ.armF) * 0.25); rotW(a, 'RightForeArm', F, -bend(PZ.armF)); }
+    if (PZ.armB) { rotW(a, 'LeftArm', F, up(PZ.armB) * 0.92); rotW(a, 'LeftArm', R, -up(PZ.armB) * 0.25); rotW(a, 'LeftForeArm', F, bend(PZ.armB)); }
+    if (PZ.turn) { rotW(a, 'Neck', UP, -PZ.turn * 0.4 * w_); rotW(a, 'Head', UP, -PZ.turn * 0.55 * w_); } if (PZ.tilt) rotW(a, 'Head', F, PZ.tilt * 0.35 * w_); if (PZ.nod) rotW(a, 'Head', R, PZ.nod * 0.35 * w_);
+    if (PZ.lean) rotW(a, 'Spine1', R, PZ.lean * 0.4 * w_); if (PZ.nod && PZ.lean) rotW(a, 'Spine', R, PZ.lean * 0.3 * w_);
+    if (PZ.crouch) { const c_ = PZ.crouch * w_; a.o.position.y -= c_ * 0.35; for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * c_); rotW(a, side + 'Leg', R, -1.6 * c_); } }
+    if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; }
   // face
-  const mouth = st.mouth || 0; const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; const blink = face === 'sleep' ? 1 : face === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0;
+  const mouth = st.mouth || 0; const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : face === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0; if (PZ && PZ.w > 0.5) { if (PZ.eyes === 'closed' || PZ.eyes === 'wink') blink = PZ.eyes === 'closed' ? 1 : 0.6; if (PZ.eyes === 'wide') blink = 0; }
   if (a.vrm) { const em = a.vrm.expressionManager;
     if (em) { for (const v of VOW) em.setValue(v, 0); if (mouth > 0.02) em.setValue(VOW[Math.floor(t * 7.3 + a.id.length) % 5], Math.min(1, mouth * 1.1));
       em.setValue('blink', blink);

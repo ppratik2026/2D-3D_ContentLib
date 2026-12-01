@@ -2,12 +2,13 @@
 import { createEngine } from '../../remotion/engine/index.js';
 import { makeComposer } from '../render/compose.js';
 import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.js';
+import { POSE_PRESETS } from '../../remotion/engine/pose.js';
 
 const W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
 let E = null;
 window.AVEditor = {
-  textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
+  posePresets: POSE_PRESETS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   async load(gl, out, tl) { E = null; await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
   pick: (nx, ny) => E?.eng.pick?.(nx, ny) || null,
@@ -15,5 +16,6 @@ window.AVEditor = {
   info: (t) => E?.eng.editorInfo?.(t) || null,
   invalidate: () => E?.eng.invalidate?.(),
   inspect: (t) => E?.eng.inspect?.(t) || null,
+  poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
   ready: () => !!E,
 };

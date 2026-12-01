@@ -118,7 +118,7 @@ export function normalizeBeats(beats, chars, sc) {
   const out = []; const unsupported = [];
   for (const b of beats) {
     if (!b || typeof b !== 'object') continue;
-    if (b.type === 'shot' || b.type === 'sfx' || b.type === 'black' || b.type === 'text') { out.push({ ...b, char: b.char ? matchId(b.char, chars) || null : null }); continue; }
+    if (b.type === 'shot' || b.type === 'sfx' || b.type === 'black' || b.type === 'text' || b.type === 'pose') { out.push({ ...b, char: b.char ? matchId(b.char, chars) || null : null }); continue; }
     if (b.type === 'card') { const text = String(b.text || b.hinglish || b.english || '').trim(); if (text) out.push({ type: 'card', text: text.slice(0, 80) }); continue; }
     if (b.type === 'narration' || /^narrat|^sutradhar|^सूत्रधार/i.test(String(b.char || ''))) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim(); if (hindi) out.push({ type: 'line', char: 'narrator', emotion: 'neutral', hindi, hinglish, english: String(b.english || hinglish) });

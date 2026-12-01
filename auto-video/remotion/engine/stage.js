@@ -9,6 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
 import { shotAt as sharedShot } from './camfx.js';
+import { poseAt } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
 import { makeKite, makeCurve, makeFestPack, makeFish, makeWeeds } from './effects.js';
@@ -593,7 +594,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
       if (c.worry) pp.emotion = 'worried';
       for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const a0 = sc.start + fe.at, a1 = a0 + Math.max(0.3, fe.dur || 2); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
+      { const pz = poseAt(tl, sc, id, t); if (pz) { pp.pose = pz; if (pz.emotion && pz.w > 0.5) pp.emotion = pz.emotion; if (pz.mouth) pp.mouth = Math.max(pp.mouth || 0, pz.mouth * pz.w);
+        if (pz.facing && pz.w > 0.5) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
+      if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }
       poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp;
     }
     safa.visible = false; if (S.baraat && vis.includes(S.baraat.groom)) { const hp = headPos(actors[S.baraat.groom]); const hs = holders[S.baraat.groom].h.scale.x; safa.visible = true; safa.position.set(hp.x, hp.y + 0.15 * hs, hp.z + 0.01); safa.scale.setScalar(hs * 1.05); }
@@ -800,5 +804,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   function inspect(t) { const sc = sceneAt(t); const S = stateAt(sc, t); const b = B(sc); let shot = { type: 'wide' }; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) shot = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) shot = x;
     const line = lineAt(t); return { scene: sc.index, t, shot: { type: shot.type, char: shot.char, t0: shot.t0, t1: shot.t1 }, speaker: line?.char || null, gapNear: (0.42 * b.heightNear) / AR,
       chars: Object.entries(S.C).filter(([, c]) => c.visible && !c.inV).map(([id, c]) => ({ id, x: c.x, row: c.row, feetY: c.feetY ?? rowY(b, c.row), sit: c.sit > 0.5, lie: c.lie > 0.5, face: c.face, back: !!c.back, leaving: !!c.leaving, touch: !!(c.link || c.linkLead || c._touch || c.grab) })) }; }
-  return { renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  // editor: where shoulders, hands and the head are on screen (0–1), so they can be grabbed and dragged
+  function poseHandles(id) { const a = actors[id]; if (!a || !holders[id]?.h.visible) return null; const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
+    const toN = (v) => v && { x: (v.x - cam.left) / (cam.right - cam.left), y: (cam.top - v.y) / (cam.top - cam.bottom) }; const bone = (n, vrmName) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(vrmName) : a.bones[n]);
+    let shF, elF, hF, shB, elB, hB; if (a.flat) { const P = a.parts; shF = wp(P.armF.top); elF = wp(P.armF.knee); hF = wp(a.bones.RightHand); shB = wp(P.armB.top); elB = wp(P.armB.knee); hB = wp(a.bones.LeftHand); }
+    else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
+    const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
+    return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
+  return { poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }
