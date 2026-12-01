@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.19)
+# What Auto Video Studio can animate (v1.20)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.20
+
+- **Text on screen:** 18 styles (name strip, cinematic title, chapter card, location stamp, breaking news, comic pop, neon, note, quote, digital timer, word by word, glitch, sticker, caption, Hindi gold heading, sports bar, YouTube outline, thought cloud), 11 animations, 13 fonts (Hindi too), drag to place — editor Text track and script tags [TITLE] [SUPER] [NAME] [TIMER] [CHAPTER] [NEWS] [TEXT: style | …].
 
 ## v1.19
 

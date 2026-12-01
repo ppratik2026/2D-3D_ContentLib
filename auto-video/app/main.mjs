@@ -498,6 +498,7 @@ function createWindow() {
       await js(`document.querySelector('.blk.line')?.click(); 1`); await wait(1000); await shot('ed_line.png');
       await js(`document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(800); await shot('ed_pal.png');
       await js(`[...document.querySelectorAll('.chip.pal')].filter((c) => /"(wave|happy|door)"/.test(c.dataset.it)).forEach((c) => c.click()); 1`); await wait(1200); await shot('ed_added.png');
+      await js(`document.querySelector('.chip.pal.tx-lower_third')?.click(); 1`); await wait(1500); await shot('ed_text.png'); await js(`document.querySelector('.edtabs [data-tab=pal]').click(); 1`); await wait(500);
       await js(`document.querySelector('.edtabs [data-tab=doc]').click(); document.querySelector('#docRun').click(); 1`); await wait(12000); await shot('ed_doc.png');
       await js(`document.querySelector('.edtabs [data-tab=edit]').click(); document.querySelector('.blk.scene')?.click(); 1`); await wait(1000); await shot('ed_scene.png');
       await js(`document.querySelector('.blk.act')?.click(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })); 1`); await wait(1200);

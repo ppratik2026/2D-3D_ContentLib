@@ -64,6 +64,7 @@ export function buildTimeline(story, opts) {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
         events.push({ kind: 'hold', d: Math.max(1.5, Math.min(8, Number(b.seconds) || 3)), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
+      } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
       } else if (b.action in DUR) {
@@ -146,7 +147,7 @@ function director(sc, l, n, prev, story) {
 
 // Second pass once every line has a duration: lay out the real times.
 export function finalize(tl) {
-  tl.cards = []; tl.blacks = [];
+  tl.cards = []; tl.blacks = []; tl.texts = [];
   let t = TITLE; const shots = []; const cues = [];
   for (const sc of tl.scenes) {
     sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
@@ -181,6 +182,7 @@ export function finalize(tl) {
         (tl.cards ||= []).push({ text: e.text, t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'hold') {
         shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined, ...(e.speed ? { speed: e.speed } : {}) }); t += e.d;
+      } else if (e.kind === 'text') { tl.texts.push({ scene: sc.index, at: +(t - sc.start).toFixed(2), dur: e.dur, text: e.text, sub: e.sub, style: e.style, anim: 'auto' });
       } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen });
       } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'gesture') {

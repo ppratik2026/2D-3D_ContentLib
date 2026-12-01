@@ -1,4 +1,5 @@
 import { transIn, rawShot } from '../../remotion/engine/camfx.js';
+import { drawTexts, textsOf, loadTextFonts } from './textfx.js';
 // Canvas-2D compositor for the Chrome renderer: 3D frame + look (filters, grain, vignette, bars) + subtitles + title/end cards.
 // Same looks and subtitle styles as the Remotion version (remotion/Story.jsx).
 const FONT = '"Poppins","Noto Sans","Noto Sans Devanagari","Nirmala UI","Mangal","Segoe UI","DejaVu Sans",Arial,sans-serif';
@@ -108,6 +109,7 @@ export function makeComposer(W, H) {
     if (s.speed === 'slow' || s.speed === 'superslow') vignette(ctx, 0.18); }
   function blurAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0; const d = t - s.t0;
     if (s.type === 'whip_pan') return d < 0.35 ? 14 * (1 - d / 0.35) : 0; if (s.type === 'crash_zoom') return d < 0.3 ? 5 * (1 - d / 0.3) : 0; if (s.type === 'rack_focus') return d < 1.4 ? 7 * (1 - Math.min(1, Math.max(0, (d - 0.2) / 1.0))) : 0; if (s.type === 'fpv') return 0.8; return 0; }
+  loadTextFonts();
   return function compose(ctx, src, tl, t, frame) {
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
     ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
@@ -131,6 +133,7 @@ export function makeComposer(W, H) {
     if (look === 'vivid') vignette(ctx, 0.2);
     for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     shotLook(ctx, tl, t, frame); { const tf2 = transFx(tl, t); if (tf2?.kind === 'glitch') glitch(ctx, tf2.k, frame); if (tf2?.kind === 'zoom' || tf2?.kind === 'whip') { ctx.save(); ctx.globalAlpha = 0.25 * tf2.k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } }
+    drawTexts(ctx, textsOf(tl), t, W, H, frame);
     transition(ctx, tl, t); subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
   };
 }
