@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.30)
+# What Auto Video Studio can animate (v1.31)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.31
+
+- **Life & motion:** idle life (weight shift, glances), listeners nod and react, anticipation + overshoot on poses, squash & stretch, hair / clothes / bag swing (spring), footsteps for editor walks by walking style, teeth on wide mouth shapes — all adjustable per video.
 
 ## v1.30
 

@@ -256,6 +256,15 @@ function drawSide() { if (!ED) return; const tabs = `<div class="chips edtabs">$
       ${o.line ? `<div class="small">💬 Tied to a dialogue line — it moves with the voice. <button id="pUnlink" class="ghost small-btn">Untie</button></div>` : ''}
       <div class="btns"><button id="pPlay" class="ghost">▶ Play it</button><button id="pDup" class="ghost">Duplicate (next pose)</button><button id="pReset" class="ghost">Reset</button><button id="pDel" class="danger">Delete</button></div>
       <div class="small muted">A pose blends in and out smoothly. Put several poses one after another for an animation (e.g. hand down → hand up → wave).</div>`; }
+  else if (kind === 'life') { const L = ed().life || {}; const row = (k_, lab, help) => `<div class="liferow"><label>${lab}<input type="range" data-lf="${k_}" min="0" max="2" step="0.1" value="${L[k_] ?? 1}"></label><span class="small muted">${help}</span></div>`;
+    h = `<h3>✨ Life &amp; motion — the whole video</h3><div class="small muted">0 = off, 1 = normal, 2 = strong. Most of these are for the 2D styles; "Listeners react" works in 3D too.</div>
+      ${row('idle', '🧍 Alive while standing', 'weight shift, small head and arm moves, a look around now and then')}
+      ${row('listen', '👂 Listeners react', 'people who listen nod and show the feeling of what they hear')}
+      ${row('overshoot', '🎯 Anticipation &amp; overshoot', 'a small move back before a pose, then a little past it and settle')}
+      ${row('squash', '🟠 Squash &amp; stretch', 'jumps and crouches stretch in the air and squash on landing')}
+      ${row('swing', '💨 Hair &amp; clothes swing', 'long hair, ponytail, tie, dupatta and bags follow the body')}
+      ${row('foot', '👣 Footstep sounds', 'steps on every walk, timed by the walking style (press Update sound)')}
+      <div class="btns"><button id="lfReset" class="ghost">Back to normal</button><button id="lfPlay" class="ghost">▶ Play 6 s here</button></div>`; }
   else if (kind === 'mark') { const m = ed().markers?.[+idx]; if (m) h = `<h3>📍 Marker</h3><label>Name<input id="mkName" value="${esc(m.name || '')}"></label><div class="row"><label>At (s)<input type="number" id="mkT" step="0.1" value="${m.t}"></label><label>Colour<input type="color" id="mkC" value="${esc(m.color || '#ffd400')}"></label></div>
       <div class="btns"><button id="mkGo" class="ghost">⏯ Go there</button><button id="mkDel" class="danger">🗑 Delete</button></div><div class="small muted">Press <b>M</b> to add a marker at the playhead. Blocks stick to markers (Magnet). Jump with the 📍 Markers list or the minimap.</div>`; }
   else if (kind === 'hist') { h = `<h3>🕘 History — saved versions</h3><div class="small muted">The editor saves a version every minute while you work, and when you press Save. Restore one to go back (Ctrl+Z undoes the restore).</div>
@@ -413,6 +422,8 @@ function bindSide(kind, idx) { const on = (sel, ev, fn) => { const el = $(sel); 
     on('#xName', 'onchange', (e) => { o.name = e.target.value; changed(); drawAll(); }); on('#xEmo', 'onchange', (e) => { o.emotion = e.target.value || undefined; changed(); drawAll(); }); on('#xLook', 'onchange', (e) => { o.lookAt = e.target.value || undefined; changed(); drawAll(); });
     on('#xAt', 'onchange', (e) => { o.at = Math.max(0, +e.target.value); changed(); drawAll(); }); on('#xDur', 'onchange', (e) => { o.dur = Math.max(0.4, +e.target.value); changed(); drawAll(); });
     on('#xPlay', 'onclick', () => play(sc0.start + o.at - 0.5, sc0.start + o.at + o.dur + 0.5)); on('#xDel', 'onclick', () => { (kind === 'act' ? ed().acts : ed().faces).splice(idx, 1); ED.sel = null; changed(); drawAll(); }); }
+  if (kind === 'life') { $('#edSide').querySelectorAll('[data-lf]').forEach((r) => { r.oninput = () => { (ed().life ||= {})[r.dataset.lf] = +r.value; if (r.dataset.lf === 'foot') ED.audioDirty = true; window.AVEditor.invalidate(); frame(); }; r.onchange = () => changed(); });
+    on('#lfReset', 'onclick', () => { delete ed().life; ED.audioDirty = true; changed(); drawSide(); }); on('#lfPlay', 'onclick', () => play(ED.t, ED.t + 6)); }
   if (kind === 'mark') { const m = ed().markers?.[idx]; if (m) { on('#mkName', 'onchange', (e) => { m.name = e.target.value; changed(); drawTracks(); }); on('#mkT', 'onchange', (e) => { m.t = Math.max(0, +e.target.value); changed(); drawTracks(); }); on('#mkC', 'oninput', (e) => { m.color = e.target.value; drawTracks(); }); on('#mkC', 'onchange', () => changed());
     on('#mkGo', 'onclick', () => seek(m.t)); on('#mkDel', 'onclick', () => { ed().markers.splice(idx, 1); ED.sel = null; changed(); drawAll(); }); } }
   if (kind === 'hist') { on('#hsNow', 'onclick', async () => { await api.call('editor:save', { id: ED.id, tl: strip(), snap: true, force: true }); ED.dirty = false; ED.hist = await api.call('editor:history', ED.id); drawSide(); });
@@ -642,6 +653,7 @@ $('#edTracks').addEventListener('contextmenu', (e) => { if (!ED) return; e.preve
   const rows = [['⏯ Move the playhead here', () => seek(t)]]; if (ED.clip) rows.push(['📋 Paste here', () => (ED.clip.multi ? pasteMulti(ED.clip, t) : (seek(t), pasteItem(ED.clip, false)))]);
   rows.push(['📍 Add a marker here', () => { seek(t); addMarker(); }], ['⇥ Add time here', () => { seek(t); timeOp(1); }], ['⇤ Remove time here', () => { seek(t); timeOp(-1); }], ['⏵ Set loop in point', () => { ED.inOut = [t, Math.max(t + 0.5, ED.inOut?.[1] ?? t + 3)]; drawTracks(); }], ['⏴ Set loop out point', () => { ED.inOut = [Math.max(0, Math.min(t - 0.5, ED.inOut?.[0] ?? t - 3)), t]; drawTracks(); }]); ctxMenu(e.clientX, e.clientY, rows); });
 setInterval(async () => { if (!ED || $('#edModal').hidden || !ED.dirty || ED.autoBusy) return; ED.autoBusy = true; try { await api.call('editor:save', { id: ED.id, tl: strip(), snap: true }); ED.dirty = false; const m = $('#edMsg'); if (m && !m.textContent) m.textContent = `💾 Auto-saved ${new Date().toLocaleTimeString().slice(0, 5)}`; } catch {} ED.autoBusy = false; }, 60000);
+$('#edLife').onclick = () => { ED.sel = 'life:0'; ED.tab = 'edit'; drawAll(); };
 $('#edHist').onclick = async () => { ED.hist = await api.call('editor:history', ED.id).catch(() => []); ED.sel = 'hist:0'; ED.tab = 'edit'; drawAll(); };
 $('#edUndo').onclick = () => undo(); $('#edRedo').onclick = () => redo();
 $('#edSave').onclick = async () => { await api.call('editor:save', { id: ED.id, tl: strip(), snap: true }); ED.dirty = false; $('#edMsg').textContent = 'Saved ✓'; };

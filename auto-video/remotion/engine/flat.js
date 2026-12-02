@@ -92,11 +92,11 @@ export function createFlatActor(scene, ch, tex) {
   if (O.bow) { const b1 = circle(0.028 * k, O.bow, 0.008, 0.01); b1.position.set(-0.03 * k, tH / 2 - 0.05 * k, 0); const b2 = circle(0.028 * k, O.bow, 0.008, 0.01); b2.position.set(0.03 * k, tH / 2 - 0.05 * k, 0); torso.add(b1, b2); }
   if (O.bands) { for (const dx of [-0.018, 0.018]) { const b = bar(0.03 * k, 0.11 * k, '#f7f7f5', 0.01); b.position.set(dx * k, tH / 2 - 0.08 * k + tY, 0); torso.add(b); } }
   if (O.badge) { const b = circle(0.025 * k, '#e8b923', 0.006, 0.01); b.position.set(-torsoW * 0.22, tH * 0.2, 0); torso.add(b); }
-  if (ch.tie === 'tie') { const tc = ch.tie_color || '#c0283a'; const knot = pill(0.05 * k, 0.04 * k, tc, 0.006, 0.012); knot.position.y = tH / 2 - 0.05 * k + tY; torso.add(knot); const tl_ = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.022, 0], [0.022, 0], [0.03, -0.2], [0, -0.24], [-0.03, -0.2]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(tc)); tl_.position.set(0, tH / 2 - 0.07 * k + tY, 0.011); torso.add(tl_); }
+  if (ch.tie === 'tie') { const tc = ch.tie_color || '#c0283a'; const knot = pill(0.05 * k, 0.04 * k, tc, 0.006, 0.012); knot.position.y = tH / 2 - 0.05 * k + tY; torso.add(knot); const tl_ = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.022, 0], [0.022, 0], [0.03, -0.2], [0, -0.24], [-0.03, -0.2]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(tc)); tl_.position.set(0, tH / 2 - 0.07 * k + tY, 0.011); torso.add(tl_); (a._sw ||= []).push([tl_, 1.0]); }
   if (O.apron) { const ap = pill(torsoW * 0.8, tH * 0.85 + legLen * 0.25, O.apron, 0.01, 0.009, 0.05); ap.position.y = -0.08 * k; torso.add(ap); }
   if (O.belt) { const b = bar(torsoW, 0.04 * k, '#3a2b1c', 0.007); b.position.y = -tH / 2 + 0.06 * k; torso.add(b); }
   if (!O.robe && !O.coat && !O.vest && !O.stripes && !O.badge) { const v = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.05, 0], [0, -0.08], [0.05, 0], [0.04, 0], [0, -0.06], [-0.04, 0]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(INK)); v.position.set(0, tH / 2 - 0.01, 0.006); torso.add(v); }
-  if (fem && !O.robe && !O.coat && ch.age !== 'child') { const dup = bar(0.05 * k, tH * 0.95, ch.bottom_color || '#f2c418', 0.008); dup.rotation.z = 0.55; dup.position.set(0.02, 0.02, 0); torso.add(dup); }
+  if (fem && !O.robe && !O.coat && ch.age !== 'child') { const dup = bar(0.05 * k, tH * 0.95, ch.bottom_color || '#f2c418', 0.008); dup.rotation.z = 0.55; dup.userData.r0 = 0.55; dup.position.set(0.02, 0.02, 0); torso.add(dup); (a._sw ||= []).push([dup, 0.35]); }
   }
   // head
   const head = new THREE.Group(); head.position.set(0, headY, 0.08); body.add(head);
@@ -117,7 +117,7 @@ export function createFlatActor(scene, ch, tex) {
   const sweat = drop(0.035 * k, '#8fd3ff'); sweat.position.set(headR * 0.8, headR * 0.55, 0.03); sweat.visible = false; head.add(sweat);
   const anger = new THREE.Group(); for (let i = 0; i < 4; i++) { const v = bar(0.075 * k, 0.018 * k, '#e0242c', 0); v.rotation.z = (i * Math.PI) / 2 + Math.PI / 4; v.position.set(Math.cos((i * Math.PI) / 2) * 0.03 * k, Math.sin((i * Math.PI) / 2) * 0.03 * k, 0); anger.add(v); } anger.position.set(headR * 0.7, headR * 0.85, 0.035); anger.visible = false; head.add(anger);
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045 * k, 0.009 * k, 6, 18, Math.PI * 0.9), mat(INK)); smile.rotation.z = Math.PI * 1.05; smile.position.set(0, -0.055 * k, 0.006); face.add(smile);
-  const mouthO = new THREE.Group(); mouthO.position.set(0, -0.085 * k, 0.006); face.add(mouthO); const mo = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 20), mat('#3a1416')); const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.022 * k, 14), mat('#e05a6a')); tongue.position.set(0, -0.015 * k, 0.001); mouthO.add(mo, tongue);
+  const mouthO = new THREE.Group(); mouthO.position.set(0, -0.085 * k, 0.006); face.add(mouthO); const mo = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 20), mat('#3a1416')); const tongue = new THREE.Mesh(new THREE.CircleGeometry(0.022 * k, 14), mat('#e05a6a')); tongue.position.set(0, -0.015 * k, 0.001); mouthO.add(mo, tongue); { const teeth = new THREE.Mesh(new THREE.PlaneGeometry(0.06 * k, 0.014 * k), mat('#ffffff')); teeth.position.set(0, 0.024 * k, 0.0015); mouthO.add(teeth); a._teeth = teeth; }
   const beardK = ch.beard || 'auto'; if (beardK === 'beard' || beardK === 'stubble') { const bd = new THREE.Mesh(new THREE.CircleGeometry(headR * 0.95, 32, Math.PI * 1.08, Math.PI * 0.84), new THREE.MeshBasicMaterial({ color: new THREE.Color(old ? '#d9d9de' : hairC), transparent: beardK === 'stubble', opacity: beardK === 'stubble' ? 0.35 : 1 })); bd.material.userData.outlineParameters = { visible: false }; bd.position.set(0, -headR * 0.05, 0.005); face.add(bd); }
   if ((beardK === 'mustache' || beardK === 'beard') || (beardK === 'auto' && ch.gender === 'male' && (ch.age === 'adult' || old) && hash(ch.id + 'm') > 0.45)) { const mu = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.11 * k, 0.03 * k, 0.015 * k)), mat(old ? '#d9d9de' : hairC)); mu.position.set(0, -0.035 * k, 0.007); face.add(mu); }
   if (fem && !kid) { const bindi = new THREE.Mesh(new THREE.CircleGeometry(0.012 * k, 10), mat('#d61f26')); bindi.position.set(0, 0.11 * k, 0.007); face.add(bindi); }
@@ -142,11 +142,12 @@ export function createFlatActor(scene, ch, tex) {
   if (hatT === 'topi') { const tp = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-1.0, 0], [1.0, 0], [0.8, 0.42], [-0.8, 0.42]].map(([x, y]) => new THREE.Vector2(x * headR, y * headR)))), mat(ch.hat_color || '#f4f4f2')); tp.position.set(0, headR * 0.62, 0.02); head.add(tp); }
   if (hatT === 'fedora') { const br = pill(headR * 2.7, headR * 0.18, INK, 0.012, 0.021, headR * 0.08); br.position.set(0, headR * 0.7, 0); head.add(br); const cr = pill(headR * 1.6, headR * 0.7, hatC, 0.016, 0.02, headR * 0.25); cr.position.set(0, headR * 1.0, 0); head.add(cr); const bd = bar(headR * 1.6, headR * 0.13, INK, 0.0205); bd.position.set(0, headR * 0.82, 0); head.add(bd); }
   const bagT = ch.bag || 'none', bagC = ch.bag_color || '#6b3e22';
-  if (bagT === 'backpack') { const bp = pill(torsoW * 0.9, torsoH * 0.85, bagC, 0.018, -0.07, 0.06 * k); bp.position.set(-torsoW * 0.35, chestY - torsoH * 0.5, 0); body.add(bp); const st = bar(0.035 * k, torsoH * 0.8, shade(bagC, 0.7), 0.015); st.position.set(torsoW * 0.18, chestY - torsoH * 0.42, 0); body.add(st); a._bagBack = bp; }
-  if (bagT === 'sling') { const st = bar(0.035 * k, torsoH * 1.25, shade(bagC, 0.75), 0.016); st.rotation.z = 0.62; st.position.set(0, chestY - torsoH * 0.45, 0); body.add(st); const bg = pill(0.16 * k, 0.13 * k, bagC, 0.012, 0.017, 0.03 * k); bg.position.set(-torsoW * 0.42, hipY + 0.04 * k, 0); body.add(bg); }
-  if (bagT === 'purse') { const pu = pill(0.13 * k, 0.1 * k, bagC, 0.012, 0.005, 0.03 * k); pu.position.set(0, -0.06 * k, 0); armB.end.add(pu); const hd = new THREE.Mesh(new THREE.RingGeometry(0.035 * k, 0.045 * k, 16, 1, 0, Math.PI), mat(INK)); hd.position.set(0, -0.02 * k, 0.006); armB.end.add(hd); }
+  if (bagT === 'backpack') { const bp = pill(torsoW * 0.9, torsoH * 0.85, bagC, 0.018, -0.07, 0.06 * k); bp.position.set(-torsoW * 0.35, chestY - torsoH * 0.5, 0); body.add(bp); const st = bar(0.035 * k, torsoH * 0.8, shade(bagC, 0.7), 0.015); st.position.set(torsoW * 0.18, chestY - torsoH * 0.42, 0); body.add(st); a._bagBack = bp; (a._sw ||= []).push([bp, 0.2]); }
+  if (bagT === 'sling') { const st = bar(0.035 * k, torsoH * 1.25, shade(bagC, 0.75), 0.016); st.rotation.z = 0.62; st.position.set(0, chestY - torsoH * 0.45, 0); body.add(st); const bg = pill(0.16 * k, 0.13 * k, bagC, 0.012, 0.017, 0.03 * k); bg.position.set(-torsoW * 0.42, hipY + 0.04 * k, 0); body.add(bg); (a._sw ||= []).push([bg, 0.5]); }
+  if (bagT === 'purse') { const pu = pill(0.13 * k, 0.1 * k, bagC, 0.012, 0.005, 0.03 * k); pu.position.set(0, -0.06 * k, 0); armB.end.add(pu); (a._sw ||= []).push([pu, 0.9]); const hd = new THREE.Mesh(new THREE.RingGeometry(0.035 * k, 0.045 * k, 16, 1, 0, Math.PI), mat(INK)); hd.position.set(0, -0.02 * k, 0.006); armB.end.add(hd); }
   if (O.cap) { const cap = pill(headR * 2.1, headR * 0.55, O.cap, 0.018, 0.02, headR * 0.25); cap.position.set(0, headR * 0.78, 0); head.add(cap); const peak = bar(headR * 1.0, headR * 0.12, INK, 0.021); peak.position.set(headR * 0.65, headR * 0.5, 0); head.add(peak); }
   // back view (for over-the-shoulder shots): full hair, no face
+  if (fem || hst === 'long' || hst === 'ponytail') (a._sw ||= []).push([back, 0.45]);
   const backHair = new THREE.Group(); backHair.visible = false; head.add(backHair); { for (const dx of [-1, 1]) { const ear = circle(headR * 0.2, skin, 0.012, 0.025); ear.position.set(dx * headR * 0.95, -headR * 0.05, 0); backHair.add(ear); } const bh = circle(headR * 1.0, hairC, 0.022, 0.03); backHair.add(bh); if (fem && !kid) { const bh2 = pill(headR * 2.0, headR * 2.3, hairC, 0.02, 0.031, headR); bh2.position.y = -headR * 0.45; backHair.add(bh2); } }
   // bones for props / camera
   const mk = (parent, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; };
@@ -234,6 +235,7 @@ export function poseFlat(a, t, st) {
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
   a.o.position.copy(st.pos || new THREE.Vector3()); a.o.scale.set(face < 0 ? -1 : 1, 1, 1);
   const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male'); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
+  const LF = st.life || {}; const LIdle = LF.idle ?? 1, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
   const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
@@ -259,12 +261,13 @@ export function poseFlat(a, t, st) {
   P.legF.end.rotation.z = seat > 0.5 ? 0 : -(hipF + kneeF) + rollF; P.legB.end.rotation.z = seat > 0.5 ? 0 : -(hipB + kneeB) + rollB; // soles stay flat
   // body bob / lean / sit drop
   P.body.position.y = gait ? -drop : Math.sin(t * 1.7 + a.id.length) * 0.0045 * k; /* idle: slow breathing */ P.body.position.y -= seat * (P.thigh * 0.95) + (g.crouch || 0) * k; P.body.rotation.z = -(g.lean + (moving ? (r ? 0.14 : 0.04) : 0) + (st.struggle ? Math.sin(t * 13) * 0.08 * st.struggle : 0));
+  const still = !moving && !seat && !st.lie; if (still && LIdle) { P.body.position.x = Math.sin(t * 0.55 + seed) * 0.012 * k * LIdle; P.body.rotation.z += Math.sin(t * 0.5 + seed * 1.7) * 0.012 * LIdle; } else P.body.position.x = 0; /* v1.31 idle: weight shift */
   if (WS) { const ph2 = Math.sin(gaitP * Math.PI * 2); P.body.rotation.z -= (WS.lean || 0) + (WS.sway || 0) * ph2 + (WS.wobble ? Math.sin(t * 2.3) * 0.1 : 0); if (WS.crouch) P.body.position.y -= WS.crouch * 0.1 * k; if (WS.hop) P.body.position.y += Math.abs(ph2) * WS.hop * 0.035 * k; if (WS.limp) P.body.position.y -= Math.max(0, ph2) * 0.03 * k; }
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
     let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL); sh = sol.sh * gk; el = sol.el * gk; }
-    else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { sh = 0.55; el = 0.9; } }
+    else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08) + (still ? Math.sin(t * 0.9 + seed + (side === 'F' ? 0 : 2)) * 0.03 * LIdle : 0); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { sh = 0.55; el = 0.9; } }
     if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
   if (WS?.hands && gait && !F && !B) { if (WS.hands === 'front') { F = { x: 0.2 * k, y: -0.16 * k }; B = { x: 0.26 * k, y: -0.14 * k }; } else if (WS.hands === 'chest') { F = { x: 0.08 * k, y: -0.06 * k }; B = { x: 0.12 * k, y: -0.05 * k }; } else if (WS.hands === 'back') { F = { x: -0.14 * k, y: -0.3 * k }; B = { x: -0.06 * k, y: -0.3 * k }; } }
@@ -274,13 +277,13 @@ export function poseFlat(a, t, st) {
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose: arms where the user put them
-  if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w; const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
+  if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w + ((PZ.wa ?? PZ.w) - PZ.w) * LOv; /* v1.31 anticipation + overshoot on the arms */ const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
     if (PZ.armF) F = mix(F || hang, armTarget(PZ.armF, Lr)); if (PZ.armB) { const tg = armTarget(PZ.armB, Lr); B = mix(B || hang, { x: tg.x - (P.shoulderF.x - P.shoulderB.x), y: tg.y }); }
     if (PZ.lean) P.body.rotation.z -= PZ.lean * 0.35 * w_; if (PZ.nod) P.body.rotation.z -= PZ.nod * 0.25 * w_; if (PZ.crouch && !seat) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_; }
   arm('F', F); arm('B', B);
   // head: tilt, nod, look; face
-  P.head.rotation.z = -(g.tilt || 0) - (PZ ? (PZ.tilt || 0) * 0.45 * PZ.w : 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0);
+  P.head.rotation.z = -(g.tilt || 0) - (PZ ? (PZ.tilt || 0) * 0.45 * PZ.w : 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0) + (still ? Math.sin(t * 0.83 + seed * 2) * 0.02 * LIdle : 0) - (st.nod || 0) * 0.16;
   if (WS) P.head.rotation.z += -(WS.headDown || 0) * 0.5 + (WS.headBob ? Math.sin(gaitP * Math.PI * 4) * 0.07 * WS.headBob : 0) + (WS.look ? Math.sin(t * 3.1) * 0.18 : 0);
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
@@ -288,7 +291,8 @@ export function poseFlat(a, t, st) {
   const emo = g.face || st.emotion || 'neutral'; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored';
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
   if (P.bags) P.bags.visible = tired && !back;
-  const look = Math.max(-1.2, Math.min(1.2, (g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0))); P.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; });
+  const gq = ((t + seed * 3) % 7), glance = still && !st.talk && g.look == null && st.look == null ? (gq < 1.2 ? Math.sin((Math.PI * gq) / 1.2) : 0) * (Math.floor((t + seed * 3) / 7) % 2 ? 1 : -1) * 0.6 * LIdle : 0;
+  const look = Math.max(-1.2, Math.min(1.2, glance + (g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0))); P.eyes.forEach((e, i) => { e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; });
   const eyeMode = PZ && PZ.w > 0.5 ? PZ.eyes : ''; P.lids.forEach((l, i) => { const bl = eyeMode === 'closed' ? 1 : eyeMode === 'wink' ? (i ? 0 : 1) : eyeMode === 'wide' ? 0 : blink; l.scale.y = Math.max(0.01, bl); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - bl * FX.lidDrop; });
   const pw = PZ ? PZ.w : 0; const browA = FX.browBase + (emo === 'angry' ? 0.3 : emo === 'sad' || emo === 'scared' || emo === 'worried' ? -0.38 : emo === 'surprised' ? -0.1 : tired ? -0.05 : 0) * (PZ?.browTilt != null ? 1 - pw : 1) + (PZ?.browTilt ? PZ.browTilt * 0.4 * pw : 0);
   P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0) + (PZ?.browUp ? PZ.browUp * FX.browUp * 1.4 * pw : 0) + (PZ?.browOne && i === 1 ? FX.browUp * 1.6 * pw : 0); });
@@ -300,7 +304,12 @@ export function poseFlat(a, t, st) {
   if (P.smileNeutral) { const neutral = !down && !(emo === 'happy' || emo === 'laugh') && open < 0.12; P.smileNeutral.visible = neutral; if (neutral) P.smile.visible = false; P.smileNeutral.position.x = look * FX.mouthShift; }
   P.smile.position.x = look * FX.mouthShift;
   const vw = st.vw || 0, vr = st.vr || 0; /* mouth shape from the sound: wide (ee / s) or round (oo / o) */
+  if (a._teeth) a._teeth.visible = vw > 0.25 && open > 0.2;
   P.mouthO.visible = open >= 0.12; P.mouthO.scale.set((0.8 + open * 0.4) * (1 + vw * 0.5 - vr * 0.38), (0.25 + open * 1.0) * (1 - vw * 0.25 + vr * 0.3), 1); P.mouthO.position.x = look * FX.mouthShift;
+  if (LSq && PZ && (PZ.jump || PZ.crouch) && PZ._d) { const q = (t - PZ._t0) / Math.max(0.3, PZ._d); const land = (x) => Math.max(0, 1 - Math.abs(x) / 0.08); const s_ = (land(q - 0.04) + land(q - 0.94)) * 0.12 * LSq - (PZ.jump ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 0.1) / 0.8)))) * 0.08 * LSq * PZ.jump : 0); a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.6; } /* v1.31 squash & stretch */
+  if (LSw && a._sw) { const sp = (a._sp ||= { t, ang: 0, v: 0 }); let dt = t - sp.t; if (dt < 0 || dt > 0.25) { sp.ang = 0; sp.v = 0; dt = 0; } sp.t = t; /* v1.31 hair / tie / bag / dupatta swing (spring) */
+    const tgt = (-(w ? 0.16 : 0) - (r ? 0.32 : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * 0.07 : 0) + (st.talk ? Math.sin(t * 5) * 0.02 : 0) - P.body.rotation.z * 0.8 + (PZ?.jump ? -0.25 * PZ.w : 0) + (st.nod || 0) * 0.1) * LSw;
+    for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { const h = dt / n; sp.v += (60 * (tgt - sp.ang) - 7 * sp.v) * h; sp.ang += sp.v * h; } for (const [m, gain] of a._sw) m.rotation.z = (m.userData.r0 ?? 0) + sp.ang * gain; }
   if (a._single) { a._single.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.05 : (st.talk ? Math.sin(t * 4.1) * 0.015 : 0); a._single.scale.y = 1 + (st.mouth || 0) * 0.035; a._single.position.y = a._single.geometry.parameters.height / 2 + (gait ? Math.abs(Math.sin(gaitP * Math.PI * 2)) * 0.03 * P.k : 0); }
   a.o.updateMatrixWorld(true);
 }

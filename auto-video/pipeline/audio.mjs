@@ -213,12 +213,15 @@ export function mixAll(tl, mood, outFile) {
   for (const c of tl.cues || []) if (c.kind === 'gen' && GEN[c.name]) add(mix, GEN[c.name](), c.t, 0.85); // [SFX: …] from the script
   for (const x of MX.sfxList || []) { let buf = null; if (x.gen && GEN[x.gen]) buf = GEN[x.gen](); else if (x.file) { try { const w = readWav(x.file); const r = w.rate / SR; buf = new Float32Array(Math.floor(w.samples.length / r)); for (let i = 0; i < buf.length; i++) buf[i] = w.samples[Math.floor(i * r)]; } catch {} } if (buf) add(mix, buf, x.t, 0.8 * (Number(x.vol) || 1)); }
   for (const sc of tl.scenes) { const place = tl.backgrounds?.[sc.background]?.place; const a = place ? stageAmbience(PLACE_AMB[place] || 'street', sc.time_of_day === 'night', sc.end - sc.start + 0.6) : ambience(sc.location, sc.time_of_day, sc.end - sc.start + 0.6); for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] *= 0.18 * Math.min(1, t / 0.6, (a.length / SR - t) / 0.6); } add(mix, a, sc.start - 0.3); }
+  // v1.31 footsteps for the editor's own walks (timed by walking style), volume from Life & motion
+  const FOOT = Math.max(0, Number(tl.edits?.life?.foot ?? 1)); { const GAP = { sneak: [0.75, 0.35], march: [0.42, 1.4], angry: [0.42, 1.4], tired: [0.62, 0.8], skip: [0.36, 1], happy: [0.45, 1], robot: [0.5, 1.2], brisk: [0.4, 1.1], stroll: [0.6, 0.8], limp: [0.7, 1] };
+    if (FOOT > 0) for (const w of tl.edits?.walks || []) { const sc = tl.scenes[w.scene]; if (!sc) continue; const t0 = sc.start + (Number(w.at) || 0), t1 = t0 + Math.max(0.4, Number(w.dur) || 2); const [g, v] = w.run ? [0.3, 1.3] : GAP[w.style] || [0.52, 1]; for (let t = t0 + 0.1; t < t1 - 0.05; t += g) add(mix, step(), t, 0.32 * v * FOOT); } }
   // effects
   if (!tl._part) add(mix, sting(), 0.2, 0.9); /* only at the very start of the movie */
   for (const c of tl.cues) {
     if (c.kind === 'scene' && c.t > 4) add(mix, whoosh(), c.t - 0.5, 0.25);
     if (c.kind === 'door' && c.location !== 'street' && c.location !== 'park' && c.location !== 'forest' && c.location !== 'alley') add(mix, door(), c.t, 0.6);
-    if (c.kind === 'walk' || c.kind === 'run') { const gap = c.kind === 'run' ? 0.3 : 0.52; for (let t = c.t; t < c.t1; t += gap) add(mix, step(), t, c.kind === 'run' ? 0.45 : 0.32); }
+    if (c.kind === 'walk' || c.kind === 'run') { const gap = c.kind === 'run' ? 0.3 : 0.52; for (let t = c.t; t < c.t1; t += gap) add(mix, step(), t, (c.kind === 'run' ? 0.45 : 0.32) * FOOT); }
     if (c.kind === 'siren') add(mix, siren(c.t1 - c.t, c.amb), c.t, 0.13);
     if (c.kind === 'engine') add(mix, engine(c.t1 - c.t), c.t, 0.3);
     if (c.kind === 'chase_car') { const d = c.t1 - c.t; add(mix, engine(d + 0.4, 1.6), c.t, 0.38); add(mix, engine(d + 0.4, 1.3), c.t + 0.2, 0.25); if (c.police) add(mix, siren(d + 0.3), c.t, 0.16); }

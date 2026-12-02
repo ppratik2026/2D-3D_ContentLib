@@ -21,6 +21,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const poseAny = (a, t, pp) => (a.flat ? poseFlat(a, t, pp) : poseActor(a, t, pp));
 const CUP = /coffee|cup|tea|chai|glass|juice/i;
 const FACE = 1.05;
+const hs01 = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 // v1.30 easing for editor walks: linear (steady), smooth (slow start and stop), in (speeds up), out (slows down)
 const easeK = (m, k) => (m === 'smooth' ? k * k * (3 - 2 * k) : m === 'in' ? k * k : m === 'out' ? 1 - (1 - k) * (1 - k) : k); // yaw for a 3/4 side view
 const SIT_TYPES = new Set(['seat', 'desk', 'judge']);
@@ -614,7 +615,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     confetti.forEach((m, i) => { m.visible = !!(S.baraat && S.baraat.active); if (!m.visible) return; const y = 1.05 - (((t * (0.09 + (i % 5) * 0.012)) + i * 0.137) % 1.15); m.position.x = ((i * 0.618) % 1) * AR + Math.sin(t * 1.7 + i) * 0.02; m.position.y = y; m.rotation.set(t * 2 + i, t * 3 + i * 0.5, 0); });
     // talk / look / gestures
     flatState = { vis, st, cups: [], tableCups: [], leash: null, served: p.ev.some((e) => e.kind === 'give' && CUP.test(e.item || '')) }; st_ = (id) => st[id] || {};
-    let lastLine = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) lastLine = x;
+    const LIFE = tl.edits?.life || {}; let lastLine = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) lastLine = x;
     for (const id of vis) {
       const c = st[id]; const a = actors[id]; const speaking = line && line.char === id;
       const others = vis.filter((x) => x !== id);
@@ -626,9 +627,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       const odo_ = a.flat ? odometer(id, t, S) : null; const odoD = odo_ ? odo_.d : null;
       if (odo_ && odo_.ok && !c.inV && !c.lie && !c.swim && !(c.sit > 0.5) && !c.climbed) { const v = odo_.v; // legs follow the real speed: no marching on the spot, no sliding
         if (v < 0.22) { c.walk = 0; c.run = 0; } else if (c.run || v > 2.6) { c.run = 1; c.walk = 0; } else { c.walk = 1; c.run = 0; } }
-      const pp = { walkStyle: c.wstyle || null, visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob) };
+      const pp = { life: LIFE, walkStyle: c.wstyle || null, visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob) };
       pp.look = lookId && !c.lie ? headPos(actors[lookId]).clone() : null;
       if (speaking) { const f = Math.floor((t - line.start) * 30); pp.mouth = line.mouth[f] || 0; pp.vw = line.vw?.[f] || 0; pp.vr = line.vr?.[f] || 0; pp.talk = c.walk || c.run || c.cuffed || c.inV || c.lie ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); pp.emotion = line.emotion; }
+      else if (line && line.char !== id && vis.includes(line.char) && (LIFE.listen ?? 1) > 0 && !c.walk && !c.run && !c.lie) { const L_ = LIFE.listen ?? 1; const sd = hs01(id + '|' + line.id); let nod = 0; /* v1.31 listeners nod and react */
+        for (let i = 0; i < 20; i++) { const ti = line.start + 0.7 + sd * 0.6 + i * (1.6 + sd); if (ti > line.end - 0.2) break; const q = (t - ti) / 0.45; if (q > 0 && q < 1) nod = Math.max(nod, Math.sin(Math.PI * q)); } pp.nod = nod * L_;
+        const RE = { happy: 'happy', laugh: 'happy', sad: 'sad', angry: 'worried', scared: 'scared', surprised: 'surprised', worried: 'worried' }[line.emotion]; if (RE && L_ >= 0.5 && t > line.start + 0.5) pp.emotion = RE; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) pp.emotion = lastLine.emotion;
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop(); if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
