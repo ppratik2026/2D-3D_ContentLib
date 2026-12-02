@@ -455,3 +455,10 @@ You can close the app and continue with NEXT later.
 2. Click **Make video ▶**.
 
 The story is written out like a screenplay: every scene with its place and time, every action, every dialogue line and the narration. It goes to New Video in "My full story" mode. The video maker keeps the events and the dialogue, picks backgrounds, actions and camera, adds voices, music and subtitles, and renders the MP4. You can follow it in the Queue tab.
+
+## VM Cartoon Studio (v1.40 – v1.41)
+
+- **New look:** left menu, a Dashboard (videos, characters, voices, backgrounds, studio health with one-click fixes, recent projects, quick actions).
+- **Animation Studio (the editor):** 7 steps on top (Characters → Scene & background → Objects → Acting → Dialogue & voice → Text, sound & effects → Make the video), an icon menu with libraries on the left, the settings of what you selected on the right.
+- **Click a person in the preview:** Walk to, Run to, Turn 360°, Turn around, Pose / action, Face & look, Hold a thing, Face the other way, Farther / Closer, Dialogue, Walk a path, Comes in, Same place next scene, Hide.
+- **Timeline per person:** one row per person with all their lines, walks, actions, faces, poses and things in the hand (the "by type" layout is still there).
