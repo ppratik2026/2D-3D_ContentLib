@@ -76,12 +76,15 @@ export function castVoices(characters, pinned = {}, lang = 'hi') {
   return out;
 }
 
-function runPiper(voice, items) {
+// what a Piper exit code means on Windows (the message is empty when Piper crashes before it can write anything)
+const PIPER_CODE = { 3221225781: 'a file Piper needs (DLL) is missing — install "Microsoft Visual C++ Redistributable (x64)" from microsoft.com, or Settings → Re-check models / voices', 3221225477: 'Piper crashed (memory access) — Settings → Re-check models / voices; an antivirus may have damaged piper.exe', 3221226505: 'Piper crashed on some text', 3221225785: 'a Piper file (DLL) is the wrong version — Settings → Re-check models / voices', 1: 'Piper could not read the voice model — Settings → Re-check models / voices' };
+function runPiper(voice, items, quiet = true) {
   return new Promise((ok, fail) => {
     const bin = piperBin(); if (!bin) return fail(new Error('Piper not installed. Settings → Re-check models / voices.'));
-    const p = spawn(bin, ['-m', voicePath(voice), '--json-input', '--sentence_silence', '0.15', '-q'], { cwd: path.dirname(bin) });
-    let err = ''; p.stderr.on('data', (d) => (err = (err + d).slice(-2000))); p.on('error', fail);
-    p.on('close', (code) => (code === 0 ? ok() : fail(new Error('Piper failed: ' + err.slice(-400)))));
+    if (!fs.existsSync(voicePath(voice))) return fail(new Error(`Voice "${voice}" is missing. Settings → Re-check models / voices.`));
+    const p = spawn(bin, ['-m', voicePath(voice), '--json-input', '--sentence_silence', '0.15', ...(quiet ? ['-q'] : [])], { cwd: path.dirname(bin) });
+    let err = ''; p.stderr.on('data', (d) => (err = (err + d).slice(-2000))); p.on('error', (e) => fail(new Error('Piper could not start: ' + e.message + ' (an antivirus may be blocking piper.exe)')));
+    p.on('close', (code) => { if (code === 0) return ok(); const why = PIPER_CODE[code >>> 0] || PIPER_CODE[code]; const e = new Error(`Piper failed (code ${code})${why ? ': ' + why : ''}${err.trim() ? ' — ' + err.trim().split('\n').slice(-3).join(' ').slice(-300) : ''}`); e.code_ = code; fail(e); });
     for (const it of items) p.stdin.write(JSON.stringify({ text: it.text, output_file: it.file }) + '\n');
     p.stdin.end();
   });
@@ -108,7 +111,12 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
   for (const [base, items] of Object.entries(piperGroups)) {
     const count = () => items.reduce((n, l) => n + (fs.existsSync(l.file) ? 1 : 0), 0); const d0 = done;
     const timer = setInterval(() => { done = d0 + count(); tick(); }, 500);
-    try { await runPiper(base, items.map((l) => ({ text: l.say, file: path.resolve(l.file) }))); } finally { clearInterval(timer); }
+    const clean = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u2028\u2029\ufeff]/g, ' ').replace(/\s+/g, ' ').trim() || '…';
+    try { try { await runPiper(base, items.map((l) => ({ text: clean(l.say), file: path.resolve(l.file) }))); }
+      catch (e) { // find the line Piper cannot speak, so the message can name it; other lines are kept
+        onLog('⚠ ' + e.message + ' — trying the lines one by one'); let bad = null, firstErr = e;
+        for (const l of items) { if (fs.existsSync(l.file)) continue; try { await runPiper(base, [{ text: clean(l.say), file: path.resolve(l.file) }], false); } catch (e2) { firstErr = e2; bad ||= l; } }
+        if (bad) throw new Error(`${firstErr.message}${bad ? ` — first line that fails: ${bad.char}: "${String(bad.say).slice(0, 80)}"` : ''}`); } } finally { clearInterval(timer); }
     done = d0 + items.length; tick();
   }
   // ElevenLabs lines (paid, optional: Settings → Premium voices)

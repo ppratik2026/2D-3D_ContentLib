@@ -232,7 +232,17 @@ Reply with ONLY this JSON (no other text):
             {"type":"line","char":"id","emotion":"neutral|happy|sad|angry|surprised|scared","hindi":"देवनागरी","hinglish":"Roman Hinglish","english":"English"}]}]}`;
 }
 // characters picked from the library keep their saved look / voice even if the AI changed a colour
-export function keepCast(st, fixed = []) { for (const f of fixed) { const c = st.characters.find((x) => x.id === f.id || (x.name || '').toLowerCase() === (f.name || '').toLowerCase()); if (!c) continue; for (const [k, v] of Object.entries(f)) if (k !== 'id' && v != null && v !== '') c[k] = v; } return st; }
+export function keepCast(st, fixed = []) { keepPicked(st, fixed); return keepCast0(st, fixed); }
+// the AI sometimes leaves out a character the user picked: give that role to the AI character that fits best (same gender, most lines) and rename it everywhere
+function keepPicked(st, fixed) { if (!st?.characters || !fixed?.length) return; const used = new Set();
+  const lines = (id) => (st.scenes || []).reduce((a, sc) => a + (sc.beats || []).filter((b) => b.char === id).length, 0);
+  for (const f of fixed) { const hit = st.characters.find((x) => x.id === f.id || (x.castId && x.castId === f.castId) || (x.name || '').toLowerCase() === (f.name || '').toLowerCase()); if (hit) used.add(hit.id); }
+  for (const f of fixed) { if (st.characters.some((x) => x.id === f.id || (x.castId && x.castId === f.castId) || (x.name || '').toLowerCase() === (f.name || '').toLowerCase())) continue;
+    const pool = st.characters.filter((x) => x.id !== 'narrator' && !x.hidden && !used.has(x.id) && !fixed.some((g) => g.id === x.id)); if (!pool.length) continue;
+    const c = pool.sort((a, b) => (b.gender === f.gender) - (a.gender === f.gender) || lines(b.id) - lines(a.id))[0]; const oldName = c.name; used.add(c.id);
+    for (const [k, v] of Object.entries(f)) if (k !== 'id' && v != null && v !== '') c[k] = v; c.castId = f.castId || c.castId;
+    if (oldName && f.name && oldName !== f.name) { const re = new RegExp(oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'); for (const sc of st.scenes || []) { if (sc.summary) sc.summary = sc.summary.replace(re, f.name); for (const b of sc.beats || []) for (const k of ['hinglish', 'hindi', 'english', 'text']) if (typeof b[k] === 'string') b[k] = b[k].replace(re, f.name); } } } }
+function keepCast0(st, fixed = []) { for (const f of fixed) { const c = st.characters.find((x) => x.id === f.id || (x.name || '').toLowerCase() === (f.name || '').toLowerCase()); if (!c) continue; for (const [k, v] of Object.entries(f)) if (k !== 'id' && v != null && v !== '') c[k] = v; } return st; }
 export function storyFromObject(j, minutes = 1) {
   const src = JSON.parse(JSON.stringify(j)); normalizeOutline(j, Math.round(minutes * 60));
   j.scenes = j.scenes.map((sc, i) => { const beats = normalizeBeats(src.scenes?.[i]?.beats || [], j.characters, sc); return { ...sc, beats }; });
