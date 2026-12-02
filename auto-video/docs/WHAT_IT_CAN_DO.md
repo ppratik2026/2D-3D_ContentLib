@@ -1,6 +1,12 @@
-# What Auto Video Studio can animate (v1.32)
+# What Auto Video Studio can animate (v1.33)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.33
+
+- **Scenes on the timeline:** add a scene after, duplicate, move earlier / later, delete — everything made in a scene moves with it.
+- **Same places in other scenes:** copy where people stand / sit / face to the next, later or any scene (matched by name).
+- **360° turn** easy to find: Turn / 360° button on every person and Turn & spin in the palette.
 
 ## v1.32
 
