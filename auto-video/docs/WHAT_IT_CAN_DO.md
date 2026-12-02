@@ -1,6 +1,12 @@
-# What Auto Video Studio can animate (v1.31)
+# What Auto Video Studio can animate (v1.32)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.32
+
+- **Background life** per scene (clouds, birds, leaves, cars, butterflies, fireflies, dust, steam, rain, snow) — add, remove, speed, amount; depth with the camera.
+- **Colour grading** per scene (10 looks, vignette, grain); **3/4 turns** and turn-before-walking in 2D; **camera breathing**, **depth of field** on close shots.
+- **Final video quality:** 60 fps, motion blur, extra-smooth edges.
 
 ## v1.31
 

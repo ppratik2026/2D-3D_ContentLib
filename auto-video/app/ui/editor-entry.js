@@ -2,6 +2,7 @@
 import { createEngine } from '../../remotion/engine/index.js';
 import { makeComposer } from '../render/compose.js';
 import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.js';
+import { GRADES } from '../render/compose.js';
 import { POSE_PRESETS } from '../../remotion/engine/pose.js';
 import { WALK_STYLES } from '../../remotion/engine/flat.js';
 
@@ -9,7 +10,7 @@ let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
 let E = null;
 window.AVEditor = {
-  walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
+  grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
   async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
@@ -19,6 +20,7 @@ window.AVEditor = {
   invalidate: () => E?.eng.invalidate?.(),
   inspect: (t) => E?.eng.inspect?.(t) || null,
   poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
+  ambientAuto: (i) => E?.eng.ambientAuto?.(i) || [],
   loadProp: async (f) => (E?.eng.loadProp ? E.eng.loadProp(f) : false),
   ready: () => !!E,
 };

@@ -196,3 +196,4 @@ input[type=color]{height:36px;padding:2px 4px;min-width:60px;cursor:pointer}
 .blk.scene{background-size:cover;background-position:center;text-shadow:0 1px 3px #000}
 .edbar #edRate{width:auto;flex:0 0 auto;min-width:0}.edbar #edScrub{flex:1 1 160px;min-width:120px}.edbar #edScene{min-width:160px;max-width:260px}.edtools{flex-wrap:wrap;gap:6px 10px}.edtools select{width:auto;max-width:200px}.edtools button{padding:4px 8px}
 .liferow{margin:6px 0}.liferow label{display:block}.liferow .small{display:block;margin-top:-2px}
+.ambrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px;border-radius:8px;background:#ffffff08;margin:4px 0}.ambrow b{min-width:140px}.ambrow label{flex:1 1 120px}

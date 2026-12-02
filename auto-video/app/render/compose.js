@@ -11,6 +11,12 @@ const LOOK_FILTER = {
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerpk = (t, a, b) => clamp((t - a) / (b - a));
 
+// v1.32 colour grading per scene (CSS filters, strength a = 0…2)
+export const GRADES = { warm: { label: '☀️ Warm', f: (a) => `sepia(${0.22 * a}) saturate(${1 + 0.15 * a}) hue-rotate(${-6 * a}deg)` }, cool: { label: '❄️ Cool', f: (a) => `saturate(${1 - 0.1 * a}) hue-rotate(${12 * a}deg) brightness(${1 - 0.03 * a})` },
+  night: { label: '🌙 Night blue', f: (a) => `brightness(${1 - 0.32 * a}) saturate(${1 - 0.28 * a}) hue-rotate(${18 * a}deg) contrast(${1 + 0.1 * a})` }, flashback: { label: '📜 Flashback (old)', f: (a) => `sepia(${0.6 * a}) contrast(${1 - 0.1 * a}) brightness(${1 + 0.05 * a})` },
+  vivid: { label: '🌈 Vivid', f: (a) => `saturate(${1 + 0.45 * a}) contrast(${1 + 0.1 * a})` }, bw: { label: '⚫ Black & white', f: (a) => `grayscale(${Math.min(1, a)}) contrast(${1 + 0.15 * a})` },
+  dramatic: { label: '🎭 Dramatic', f: (a) => `contrast(${1 + 0.3 * a}) saturate(${1 - 0.15 * a}) brightness(${1 - 0.08 * a})` }, dreamy: { label: '💭 Dreamy (soft)', f: (a) => `brightness(${1 + 0.08 * a}) saturate(${1 + 0.1 * a}) blur(${0.6 * a}px)` },
+  sunset: { label: '🌇 Golden hour', f: (a) => `sepia(${0.3 * a}) saturate(${1 + 0.3 * a}) hue-rotate(${-15 * a}deg)` }, horror: { label: '👻 Horror green', f: (a) => `grayscale(${0.5 * a}) contrast(${1 + 0.35 * a}) brightness(${1 - 0.2 * a}) hue-rotate(${80 * a}deg)` } };
 export function makeComposer(W, H) {
   const grains = Array.from({ length: 6 }, (_, k) => { const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const x = c.getContext('2d'); const d = x.createImageData(c.width, c.height);
     let s = 1234 + k * 777; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = (s / 2147483647) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; });
@@ -112,10 +118,11 @@ export function makeComposer(W, H) {
   loadTextFonts();
   return function compose(ctx, src, tl, t, frame) {
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
-    ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
+    const GR = tl.edits?.grade?.[sc.index]; ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (GR && GRADES[GR.preset]) f = (f === 'none' ? '' : f + ' ') + GRADES[GR.preset].f(Number(GR.amount ?? 1)); if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
     ctx.filter = f; if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
     if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
     const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
+    if (GR) { if (Number(GR.vignette) > 0) vignette(ctx, Math.min(0.9, Number(GR.vignette) * 0.45)); if (Number(GR.grain) > 0) grain(ctx, frame, Math.min(0.5, Number(GR.grain) * 0.12)); }
     const wx = sc.weather || 'none';
     if (wx === 'rain' || wx === 'storm') { ctx.fillStyle = 'rgba(20,30,60,0.18)'; ctx.fillRect(0, 0, W, H); rain(ctx, frame, wx === 'storm' ? 320 : 200, wx === 'storm' ? 0.45 : 0.32); }
     if (wx === 'underwater') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(40,140,190,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'screen';

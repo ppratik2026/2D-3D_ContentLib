@@ -287,7 +287,7 @@ export function poseFlat(a, t, st) {
   if (WS) P.head.rotation.z += -(WS.headDown || 0) * 0.5 + (WS.headBob ? Math.sin(gaitP * Math.PI * 4) * 0.07 * WS.headBob : 0) + (WS.look ? Math.sin(t * 3.1) * 0.18 : 0);
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
-  const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; P.face.position.x = side ? FX.shift : 0;
+  const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; const tq = face === 0 && !back ? Math.min(1, Math.abs(yaw) / 0.45) : 0; P.face.position.x = side ? FX.shift : tq * FX.shift * 0.6 * Math.sign(yaw || 1); P.torso.scale.x = 1 - 0.1 * tq; /* v1.32 three-quarter view while turning */
   const emo = g.face || st.emotion || 'neutral'; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored';
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
   if (P.bags) P.bags.visible = tired && !back;
@@ -311,6 +311,7 @@ export function poseFlat(a, t, st) {
     const tgt = (-(w ? 0.16 : 0) - (r ? 0.32 : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * 0.07 : 0) + (st.talk ? Math.sin(t * 5) * 0.02 : 0) - P.body.rotation.z * 0.8 + (PZ?.jump ? -0.25 * PZ.w : 0) + (st.nod || 0) * 0.1) * LSw;
     for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { const h = dt / n; sp.v += (60 * (tgt - sp.ang) - 7 * sp.v) * h; sp.ang += sp.v * h; } for (const [m, gain] of a._sw) m.rotation.z = (m.userData.r0 ?? 0) + sp.ang * gain; }
   if (a._single) { a._single.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.05 : (st.talk ? Math.sin(t * 4.1) * 0.015 : 0); a._single.scale.y = 1 + (st.mouth || 0) * 0.035; a._single.position.y = a._single.geometry.parameters.height / 2 + (gait ? Math.abs(Math.sin(gaitP * Math.PI * 2)) * 0.03 * P.k : 0); }
+  if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);
 }
 
