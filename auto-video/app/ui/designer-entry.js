@@ -15,10 +15,12 @@ function viewOf(canvas) { let v = views.get(canvas); if (v) return v;
 function draw(v, ch, o = {}) { const tx = texOf(ch); const { _all, ...tex } = tx || {}; const key = JSON.stringify(ch) + '|' + Object.keys(tex).length; if (key !== v.key || !v.actor) { if (v.actor) v.scene.remove(v.actor.o); v.actor = createFlatActor(v.scene, { id: ch.id || ch.name || 'designer', ...ch }, tx ? tex : undefined); v.key = key; }
   const yaw = typeof o.view === 'number' ? o.view : o.view === 'side' ? 1.05 : o.view === 'side_l' ? -1.05 : 0; poseFlat(v.actor, o.t || 0, { visible: true, pos: new THREE.Vector3(0, 0, 0), yaw, back: o.view === 'back', emotion: o.emotion || 'happy', mouth: o.talk ? Math.abs(Math.sin((o.t || 0) * 9)) * 0.6 : 0, talk: o.talk ? 0.5 : 0, gesture: o.wave ? { name: 'wave', k: 1, ph: ((o.t || 0) * 0.5) % 1 } : null, ...(o.walk ? { walk: 1, walkDist: (o.t || 0) * 0.9, walkStyle: ch.walk_style || 'normal' } : {}) });
   v.renderer.render(v.scene, v.cam); }
-let thumbCanvas = null;
+let thumbCanvas = null; const THUMBS = new Map();
 window.AVDesigner = {
   walkStyles: WALK_STYLES,
   prepare(ch) { return new Promise((ok) => { let n = 0; const go = () => { const tx = texOf(ch); if (!tx || tx._all || ++n > 60) ok(true); else setTimeout(go, 100); }; go(); }); },
   render(canvas, ch, o) { try { draw(viewOf(canvas), ch, o); return true; } catch (e) { console.warn('designer', e); return false; } },
-  thumb(ch) { const tx = texOf(ch); if (tx && !tx._all) { const f = ch.puppet.files.single || ch.puppet.files.head || Object.values(ch.puppet.files).find(Boolean); return f ? purl(f) : ''; } try { thumbCanvas ||= Object.assign(document.createElement('canvas'), { width: 150, height: 190 }); draw(viewOf(thumbCanvas), ch, { emotion: 'happy' }); return thumbCanvas.toDataURL('image/png'); } catch { return ''; } },
+  // thumbnails are drawn once per look and kept (lists with many characters open fast); turned into blob URLs so the browser decodes each picture once
+  thumb(ch) { let k; try { k = JSON.stringify(ch); } catch { k = null; } if (k && THUMBS.has(k)) return THUMBS.get(k); const r = this._thumb(ch); if (k && r) { let u = r; if (r.startsWith('data:')) { try { const bin = atob(r.split(',')[1]); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); u = URL.createObjectURL(new Blob([a], { type: 'image/png' })); } catch {} } if (THUMBS.size > 600) THUMBS.clear(); THUMBS.set(k, u); return u; } return r; },
+  _thumb(ch) { const tx = texOf(ch); if (tx && !tx._all) { const f = ch.puppet.files.single || ch.puppet.files.head || Object.values(ch.puppet.files).find(Boolean); return f ? purl(f) : ''; } try { thumbCanvas ||= Object.assign(document.createElement('canvas'), { width: 150, height: 190 }); draw(viewOf(thumbCanvas), ch, { emotion: 'happy' }); return thumbCanvas.toDataURL('image/png'); } catch { return ''; } },
 };
