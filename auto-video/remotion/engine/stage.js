@@ -21,6 +21,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const poseAny = (a, t, pp) => (a.flat ? poseFlat(a, t, pp) : poseActor(a, t, pp));
 const CUP = /coffee|cup|tea|chai|glass|juice/i;
 const FACE = 1.05;
+const warned = new Set();
 const hs01 = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 // v1.30 easing for editor walks: linear (steady), smooth (slow start and stop), in (speeds up), out (slows down)
 const easeK = (m, k) => (m === 'smooth' ? k * k * (3 - 2 * k) : m === 'in' ? k * k : m === 'out' ? 1 - (1 - k) * (1 - k) : k); // yaw for a 3/4 side view
@@ -327,7 +328,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     for (const k of p.akeys) { const f = p.ev.find((e) => e.kind === 'animal' && e.animal === k); const type = animals[k]?.type || k; const home = type === 'dog' || type === 'cat' || type === 'monkey' ? { x: 0.08, row: 0.1 } : type === 'goat' ? { x: 0.12, row: 0.5 } : { x: 0.16, row: 0.92 };
       A[k] = { visible: f && f.act !== 'enter', x: home.x, row: home.row, home, face: home.x < 0.5 ? 1 : -1, move: 0, run: 0, head: null, act: null }; }
     p.vkeys.forEach((k, i) => { const f = p.ev.find((e) => e.vehicle === k || e.chaser === k); const visible = f && !['drive_in', 'car_chase', 'baraat', 'fly_by'].includes(f.kind); const park = [0.78, 0.3, 0.55][i % 3]; V[k] = { visible, park, alt: 0, fly: null, x: park, row: PARK.row, spin: 0, door: 0, siren: false, bob: 0, used: 0 }; });
-    for (const id of sc.cast) {
+    for (const id of sc.cast) { if (!actors[id] || !holders[id]) { if (!warned.has(id)) { warned.add(id); console.warn('no character drawing for', id, '— skipped'); } continue; } /* narrator / hidden / unknown names in a scene's cast */
       const s = p.sp[id] || { x: 0.5, row: 0 }; const an = p.anchor[id];
       C[id] = { visible: sc.initial.includes(id), x: an ? an.x : s.x, row: s.row, home: s, feetY: an ? an.y : null, face: s.x < 0.5 ? 1 : -1, walk: 0, run: 0, sit: an && SIT_TYPES.has(an.type) ? 1 : 0, lie: 0, anchor: an || null, inV: null, inK: 0, cuffed: false, grab: null, struggle: 0 };
       if (an && an.type === 'bed') C[id].lie = 1;
@@ -621,7 +622,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     for (const id of Object.keys(variants)) { const want = variants[id][sc.index] || baseActor[id]; if (actors[id] !== want) { actors[id].o.visible = false; actors[id] = want; } }
     const st = S.C; const vis = []; const yawOf = {}; const ppOf = {};
     for (const [id, c] of Object.entries(st)) {
-      const { h, pivot, sh, clip } = holders[id]; const a = actors[id]; clip.constant = 1e5;
+      if (!holders[id] || !actors[id]) continue; const { h, pivot, sh, clip } = holders[id]; const a = actors[id]; clip.constant = 1e5;
       let show = c.visible; let px, py, pz, sc_;
       if (c.inV && S.V[c.inV.key]) { const v = S.V[c.inV.key], m = vehicles[c.inV.key]; show = v.visible && (c.visible || c.inK > 0 || true); const fy = rowY(b, v.row); const s = (heightAt(b, fy) / 1.7) * VSCALE; const seat = m.seats[Math.min(c.inV.seat, m.seats.length - 1)];
         const dX = v.x * AR + (c.inK < 1 ? (doorWorld(m, c.inV.seat) * (1 - c.inK) + seat[0] * c.inK) : seat[0]) * s; px = dX; py = 1 - fy + (seat[1] - 0.5) * s * c.inK + (v.bob ? Math.abs(Math.sin(t * 17)) * 0.004 : 0); pz = zOf(fy) - 0.4 + lerp(1.1, -0.05, c.inK) * s; sc_ = s; c.face = 1; c.sit = c.inK; c.walk = 0; sh.visible = false;
