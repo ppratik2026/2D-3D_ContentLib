@@ -20,7 +20,9 @@ const sm = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
 const lerp = (a, b, k) => a + (b - a) * k;
 const poseAny = (a, t, pp) => (a.flat ? poseFlat(a, t, pp) : poseActor(a, t, pp));
 const CUP = /coffee|cup|tea|chai|glass|juice/i;
-const FACE = 1.05; // yaw for a 3/4 side view
+const FACE = 1.05;
+// v1.30 easing for editor walks: linear (steady), smooth (slow start and stop), in (speeds up), out (slows down)
+const easeK = (m, k) => (m === 'smooth' ? k * k * (3 - 2 * k) : m === 'in' ? k * k : m === 'out' ? 1 - (1 - k) * (1 - k) : k); // yaw for a 3/4 side view
 const SIT_TYPES = new Set(['seat', 'desk', 'judge']);
 // who goes to which marker at the start of a scene (by the character's role)
 const ROLE = [
@@ -259,7 +261,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {
     if (plan.has(sc)) return plan.get(sc);
-    const b = B(sc); const ms = marks(b); const ev = [...evOf(sc), ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, style: w.style, t0: spanOf(tl, sc, w)[0], t1: w.line ? spanOf(tl, sc, w)[0] + Math.max(0.4, w.dur || 2) : sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
+    const b = B(sc); const ms = marks(b); const ev = [...evOf(sc), ...(tl.edits?.walks || []).filter((w) => w.scene === sc.index && C_OK(w) && sc.cast.includes(w.char)).map((w) => ({ kind: 'walk_to', char: w.char, toX: w.toX, toRow: w.toRow, run: w.run, face: w.face, style: w.style, ease: w.ease, t0: spanOf(tl, sc, w)[0], t1: w.line ? spanOf(tl, sc, w)[0] + Math.max(0.4, w.dur || 2) : sc.start + w.at + Math.max(0.4, w.dur || 2) }))].sort((x, y) => x.t0 - y.t0); /* editor walks are relative to the scene start */
     const vkeys = [...new Set(ev.map((e) => e.vehicle).concat(ev.map((e) => e.chaser)).filter(Boolean))].filter((k) => vehicles[k]);
     const chase = ev.some((e) => e.kind === 'car_chase' || e.kind === 'foot_chase');
     const involved = new Set(ev.filter((e) => e.kind === 'car_chase' || e.kind === 'foot_chase').flatMap((e) => [e.char, ...(e.chasers || [])]));
@@ -344,7 +346,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         case 'enter': c.visible = true; free(c); go(c, side(c.home.x), c.home.x, false); c.leaving = !done; break;
         case 'exit': case 'run_exit': { if (c.anchor && c.anchor.type === 'door' && e.kind === 'exit') { const m = c.anchor; c.walk = done ? 0 : 1; c.back = true; c.x = m.x; c.feetY = lerp(m.y, m.y - 0.035, k); c.walkDist = k * 1.2; c.fade = sm(0.55, 1, k); if (done) c.visible = false; break; }
           c.leaving = true; const x0 = c.x, fy = c.feetY; free(c); c.feetY = fy; go(c, x0, side(x0), e.kind === 'run_exit'); if (done) c.visible = false; break; }
-        case 'walk_to': { const tc = e.target && C[e.target]; const x0 = c.x; if (e.toX != null) { const r0 = c.row; free(c); c.visible = true; go(c, x0, e.toX, !!e.run); if (!done && e.style) c.wstyle = e.style; if (e.toRow != null) c.row = lerp(r0, e.toRow, k); if (done && e.face) c.face = e.face; break; } /* editor: walk to a spot */ const x1 = tc ? tc.x + (x0 < tc.x ? -0.11 : 0.11) : c.home.x; free(c); c.row = tc ? tc.row : c.home.row; go(c, x0, x1, false); if (done && tc) c.face = tc.x > c.x ? 1 : -1; break; }
+        case 'walk_to': { const tc = e.target && C[e.target]; const x0 = c.x; if (e.toX != null) { const r0 = c.row; free(c); c.visible = true; const ke = easeK(e.ease, k); go(c, x0, e.toX, !!e.run, ke); if (!done && e.style) c.wstyle = e.style; if (e.toRow != null) c.row = lerp(r0, e.toRow, ke); if (done && e.face) c.face = e.face; break; } /* editor: walk to a spot */ const x1 = tc ? tc.x + (x0 < tc.x ? -0.11 : 0.11) : c.home.x; free(c); c.row = tc ? tc.row : c.home.row; go(c, x0, x1, false); if (done && tc) c.face = tc.x > c.x ? 1 : -1; break; }
         case 'go_to': { const m = p.ms.find((x) => x.type === e.place) || p.ms.find((x) => x.type === 'seat'); if (!m) break; const x0 = c.x, y0 = feet(c); c.anchor = null; c.lie = 0;
           const kw = sm(0, 0.75, k); c.x = lerp(x0, m.x, kw); c.feetY = lerp(y0, m.y, kw); if (kw < 1 && Math.abs(m.x - x0) > 0.005) { c.face = m.x > x0 ? 1 : -1; c.walk = 1; } else c.walk = 0;
           c.sit = SIT_TYPES.has(m.type) ? sm(0.75, 1, k) : 0; c.lie = m.type === 'bed' ? sm(0.75, 1, k) : 0; if (done) c.anchor = m; break; }

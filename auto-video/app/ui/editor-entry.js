@@ -5,12 +5,13 @@ import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.
 import { POSE_PRESETS } from '../../remotion/engine/pose.js';
 import { WALK_STYLES } from '../../remotion/engine/flat.js';
 
-const W = 1280, H = 720;
+let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
 let E = null;
 window.AVEditor = {
   walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
-  async load(gl, out, tl) { E = null; await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
+  setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
+  async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
   pick: (nx, ny) => E?.eng.pick?.(nx, ny) || null,
   toStage: (nx, ny, t) => E?.eng.toStage?.(nx, ny, t) || null,

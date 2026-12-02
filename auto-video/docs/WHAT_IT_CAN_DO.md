@@ -1,6 +1,10 @@
-# What Auto Video Studio can animate (v1.29)
+# What Auto Video Studio can animate (v1.30)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.30
+
+- **Timeline view:** sound wave, music beat snap, scene pictures, minimap, markers (M), hide / lock tracks, show only one person, walk speed curves, pose blend, fast half-size preview.
 
 ## v1.29
 

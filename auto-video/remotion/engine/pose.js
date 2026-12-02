@@ -6,7 +6,7 @@ export function spanOf(tl, sc, o) { if (o && o.line) { const l = (tl.lines || []
   const t0 = sc.start + (Number(o?.at) || 0); return [t0, t0 + Math.max(0.3, Number(o?.dur) || 2)]; }
 export function poseAt(tl, sc, id, t) { let best = null;
   for (const p of [...(tl.edits?.posesTaken ? [] : tl.poses || []), ...(tl.edits?.poses || [])]) { if (p.scene !== sc.index || p.char !== id) continue; const [t0, t1] = spanOf(tl, sc, p); if (t < t0 || t >= t1) continue;
-    const e = Math.min(0.35, (t1 - t0) / 3); const k = Math.min(1, (t - t0) / e, (t1 - t) / e); const w = k * k * (3 - 2 * k); best = { ...p, w, _t0: t0, _d: t1 - t0 }; }
+    const e = p.blend === 'snap' ? Math.min(0.06, (t1 - t0) / 3) : p.blend === 'slow' ? (t1 - t0) / 2.2 : Math.min(0.35, (t1 - t0) / 3); const k = Math.min(1, (t - t0) / e, (t1 - t) / e); const w = k * k * (3 - 2 * k); best = { ...p, w, _t0: t0, _d: t1 - t0 }; }
   return best; }
 export const POSE_PRESETS = {
   hands_up: { label: '🙌 Both hands up', armF: { ang: 142, ext: 1 }, armB: { ang: 142, ext: 1 } },
