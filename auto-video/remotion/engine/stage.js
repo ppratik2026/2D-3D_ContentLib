@@ -335,7 +335,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (p.inside[id]) { C[id].inV = p.inside[id]; C[id].inK = 1; C[id].visible = false; }
       const pe = tl.edits?.pos?.[sc.index]?.[id]; if (pe && !p.inside[id]) { const cc = C[id]; // timeline editor: where this person is at the start of the scene
         if (pe.seat != null && pe.seat >= 0) { const m = p.ms[pe.seat]; if (m) { cc.anchor = m; cc.x = m.x; cc.feetY = m.y; cc.sit = SIT_TYPES.has(m.type) ? 1 : 0; cc.lie = m.type === 'bed' ? 1 : 0; } }
-        else { if (pe.seat === -1) { cc.anchor = null; cc.feetY = null; cc.sit = 0; cc.lie = 0; } if (pe.x != null) { cc.x = pe.x; cc.edX = true; } if (pe.row != null) cc.row = pe.row; cc.home = { x: cc.x, row: cc.row }; }
+        else { if (pe.seat === -1) { cc.anchor = null; cc.feetY = null; cc.sit = 0; cc.lie = 0; } if (pe.seat === -2) { cc.anchor = null; cc.feetY = null; cc.sit = 1; cc.lie = 0; } /* sitting right here (no seat in the picture) */ if (pe.x != null) { cc.x = pe.x; cc.edX = true; } if (pe.row != null) cc.row = pe.row; cc.home = { x: cc.x, row: cc.row }; }
         if (pe.face) cc.face = pe.face; if (pe.hidden) cc.visible = false; }
     }
     const feet = (c) => c.feetY ?? rowY(b, c.row);
@@ -491,7 +491,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     // keep people apart (except those touching on purpose)
     { const TOUCH = new Set(['hug', 'punch', 'hit_back', 'grab', 'cuff', 'give', 'receive', 'push', 'slap', 'aarti', 'dandiya']); const touching = new Set(Object.entries(C).filter(([, c]) => c.grab || c._cuff || c.link || c.linkLead || c._touch || (c._g && TOUCH.has(c._g.name))).map(([id]) => id));
       const L = Object.entries(C).filter(([, c]) => c.visible && !c.inV && !c.lie && !c.swim && !c.climbed); /* seated people stay put, standing people step away from them */
-      for (let it = 0; it < 5; it++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [ia, A1] = L[i], [ib, B1] = L[j]; if (touching.has(ia) && touching.has(ib)) continue;
+      const OV = tl.edits?.overlap?.[sc.index]; const closeAll = OV === true || OV?.all; const closeOne = (id) => !!(OV && OV.people && OV.people[id]); /* v1.33.1 people allowed to stand / sit / walk close together */
+      for (let it = 0; it < 5; it++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [ia, A1] = L[i], [ib, B1] = L[j]; if (touching.has(ia) && touching.has(ib)) continue; if (closeAll || closeOne(ia) || closeOne(ib)) continue;
         const fa = feet(A1), fb = feet(B1); if (Math.abs(fa - fb) > 0.3) continue; const gap = ((tl.bean ? 0.55 : 0.42) * Math.max(heightAt(b, fa), heightAt(b, fb))) / AR * (A1.sit > 0.5 || B1.sit > 0.5 ? 1.45 : 1); /* seated legs stick out */ const dx = B1.x - A1.x; if (Math.abs(dx) >= gap) continue;
         const push = (gap - Math.abs(dx)) / 2; const sgn = dx === 0 ? (ia < ib ? 1 : -1) : Math.sign(dx); const am = A1.anchor ? 0 : 1, bm = B1.anchor ? 0 : 1; const tot = Math.max(1, am + bm);
         A1.x = Math.max(0.08, Math.min(0.92, A1.x - sgn * push * 2 * (am / tot))); B1.x = Math.max(0.08, Math.min(0.92, B1.x + sgn * push * 2 * (bm / tot))); } }
@@ -637,7 +638,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (sc.weather === 'underwater' && !c.inV) { py += 0.01 + Math.sin(t * 1.3 + px * 5) * 0.006; }
       const sf = showFx(sc, id, t); if (sf && !sf.on) show = false;
       if (!show) continue; h.visible = true; vis.push(id);
-      const childK = a.height / 1.7; h.scale.setScalar((sc_ * 1.7 * childK) / a.height); const wk = Number(a.ch?.width) || 1; if (wk !== 1) h.scale.x *= Math.max(0.7, Math.min(1.4, wk)); const lay = Number(tl.edits?.layer?.[sc.index]?.[id]) || 0; h.position.set(px, py, pz + lay * 3); h.rotation.y = 0;
+      const childK = a.height / 1.7; h.scale.setScalar((sc_ * 1.7 * childK) / a.height); const wk = Number(a.ch?.width) || 1; if (wk !== 1) h.scale.x *= Math.max(0.7, Math.min(1.4, wk)); const lay = Number(tl.edits?.layer?.[sc.index]?.[id]) || 0; h.position.set(px, py, pz + lay * 3 + (sc.cast.indexOf(id) % 8) * 0.004); /* tiny fixed order so people at the same depth never flicker */ h.rotation.y = 0;
       { const k = sf ? sf.k : 1; setAlpha(a, sf && (sf.fx === 'fade' || sf.fx === 'spin') ? k : 1); if (sf && k < 1) { if (sf.fx === 'pop') { const e = k < 1 ? 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) : 1; h.scale.multiplyScalar(Math.max(0.01, e)); } if (sf.fx === 'spin') { h.scale.x *= Math.cos((1 - k) * Math.PI * 3); h.scale.y *= 0.4 + 0.6 * k; } } sh.material = shadowMat; sh.scale.set(k, 0.45 * k, 1); }
       // lying down: roll the body flat, head towards the left
       pivot.rotation.z = c.swim ? -c.face * Math.PI / 2 * 0.92 : c.lie * Math.PI / 2; pivot.position.set(c.swim ? -c.face * 0.8 : c.lie * 0.85, c.swim ? 0.15 : c.lie * 0.12, 0);
