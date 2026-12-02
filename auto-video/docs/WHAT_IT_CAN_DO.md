@@ -462,3 +462,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Animation Studio (the editor):** 7 steps on top (Characters → Scene & background → Objects → Acting → Dialogue & voice → Text, sound & effects → Make the video), an icon menu with libraries on the left, the settings of what you selected on the right.
 - **Click a person in the preview:** Walk to, Run to, Turn 360°, Turn around, Pose / action, Face & look, Hold a thing, Face the other way, Farther / Closer, Dialogue, Walk a path, Comes in, Same place next scene, Hide.
 - **Timeline per person:** one row per person with all their lines, walks, actions, faces, poses and things in the hand (the "by type" layout is still there).
+
+## v1.42
+- **🪄 AI Character Maker:** describe a person → a full-body cartoon (free painter without a key, or Gemini) → background removed automatically → saved as a character that moves and talks.
+- **🧊 3D Character Builder:** pick a 3D body, colours and height with a live 3D preview; plays in the 3D styles.
+- **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
+- **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.

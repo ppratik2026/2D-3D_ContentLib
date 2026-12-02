@@ -7,21 +7,21 @@
 <div id="boot" class="boot"><div class="spin"></div><div>Loading VM Cartoon Studio…</div></div>
 <div id="busy" class="busy" hidden><b id="busyTitle">Working…</b><div class="bar"><div id="busyBar"></div></div><div id="busyMsg" class="small"></div></div>
 <aside id="side">
-  <div class="brand"><span class="logo">VM</span><span><b>VM Cartoon Studio</b><span class="small muted">Cartoon · Voice · AI</span></span></div>
+  <div class="brand"><span class="logo">VM</span><span class="btxt"><b>VM Cartoon Studio</b><span class="small muted">Cartoon · Voice · AI</span></span><button id="sideTog" title="Hide / show the menu (Ctrl+B)">«</button></div>
   <nav id="tabs">
-    <button data-tab="dash" class="on"><span class="ni">▦</span>Dashboard</button>
+    <button data-tab="dash" class="on"><span class="ni">▦</span><span class="nl">Dashboard</span></button>
     <div class="ngroup">Create</div>
-    <button data-tab="new"><span class="ni">✨</span>Make with AI</button>
-    <button data-tab="manual"><span class="ni">✋</span>Make it yourself</button>
-    <button data-tab="studio"><span class="ni">🧠</span>Prompt Studio</button>
-    <button data-tab="queue"><span class="ni">📋</span>Queue <span id="qbadge" class="badge" hidden></span></button>
+    <button data-tab="new"><span class="ni">✨</span><span class="nl">Make with AI</span></button>
+    <button data-tab="manual"><span class="ni">✋</span><span class="nl">Make it yourself</span></button>
+    <button data-tab="studio"><span class="ni">🧠</span><span class="nl">Prompt Studio</span></button>
+    <button data-tab="queue"><span class="ni">📋</span><span class="nl">Queue </span><span id="qbadge" class="badge" hidden></span></button>
     <div class="ngroup">Library</div>
-    <button data-tab="library"><span class="ni">🎞</span>My videos</button>
-    <button data-tab="chars"><span class="ni">🧑</span>Characters</button>
-    <button data-tab="bgs"><span class="ni">🏞</span>Backgrounds</button>
+    <button data-tab="library"><span class="ni">🎞</span><span class="nl">My videos</span></button>
+    <button data-tab="chars"><span class="ni">🧑</span><span class="nl">Characters</span></button>
+    <button data-tab="bgs"><span class="ni">🏞</span><span class="nl">Backgrounds</span></button>
     <div class="ngroup">System</div>
-    <button data-tab="settings"><span class="ni">⚙</span>Settings &amp; voices</button>
-    <button data-tab="help"><span class="ni">❓</span>Help</button>
+    <button data-tab="settings"><span class="ni">⚙</span><span class="nl">Settings &amp; voices</span></button>
+    <button data-tab="help"><span class="ni">❓</span><span class="nl">Help</span></button>
   </nav>
   <div class="sidefoot"><button id="teamData" class="primary small-btn" hidden>New team data → Update</button><div><span id="teamName" class="small"></span> <button id="teamLogout" class="ghost small-btn" hidden>Log out</button></div><button id="updBtn" class="primary small-btn" hidden>Update available</button><div class="small muted"><span class="live"></span> Engine running · <span id="ver"></span></div></div>
 </aside>
@@ -37,7 +37,7 @@
     <div class="dgrid">
       <div class="card"><div class="qhead"><h3 class="dh">🕘 Recent projects</h3><button class="ghost small-btn" data-go="queue">All projects ›</button></div><div id="dRecent" class="dlist"></div></div>
       <div class="card"><h3 class="dh">⚡ Quick actions</h3><div class="qa">
-        <button data-go="new"><span>✨</span>Make with AI<small>idea or your story → video</small></button><button data-go="manual"><span>✋</span>Make it yourself<small>scenes, people, timeline</small></button><button data-go="chars"><span>🧑</span>Characters<small>design · generate · import</small></button>
+        <button data-go="new"><span>✨</span>Make with AI<small>idea or your story → video</small></button><button data-go="new2d"><span>🎨</span>New 2D project<small>flat cartoon, your characters</small></button><button data-go="new3d"><span>🧊</span>New 3D project<small>3D models and places</small></button><button data-go="chars"><span>🧑</span>Characters<small>design · generate · import</small></button><button data-go="charai"><span>🪄</span>AI Character Maker<small>describe → cartoon, free</small></button><button data-go="char3d"><span>🧊</span>3D Character Builder<small>body, colours, height</small></button>
         <button data-go="bgs"><span>🏞</span>Backgrounds<small>library · paint new</small></button><button data-go="studio"><span>🧠</span>Prompt Studio<small>series, big stories</small></button><button data-go="settings"><span>🎙</span>Voices &amp; AI keys<small>free / paid voices</small></button></div></div>
     </div>
   </section>
@@ -99,7 +99,7 @@ Dadi: Beta, khana kha lo.
         <label class="check"><input type="checkbox" id="reviewPlan" checked> Show me the plan before the video is made (characters, the background of every scene, props — swap anything, then press Make video)</label>
         <label class="check"><input type="checkbox" id="reviewCast" checked> Show me the characters first (AI plans the story and its characters → I check, swap or add them → then the script is written)</label>
         <div class="row">
-          <div><h3>4. Style</h3><select id="style"></select></div>
+          <div><h3>4. Style</h3><div class="chips dimchips" id="nvDim"><span class="chip" data-dim="2d">🎨 2D</span><span class="chip" data-dim="3d">🧊 3D</span></div><select id="style"></select></div>
           <div><h3>5. Look</h3><select id="look"></select></div>
           <div><h3>6. Subtitles</h3><div class="chips" id="subsOn"><span class="chip on" data-s="on">On</span><span class="chip" data-s="off">Off</span></div><select id="subs"></select></div>
         </div>
@@ -128,6 +128,7 @@ Dadi: Beta, khana kha lo.
   <!-- QUEUE -->
   <section id="tab-manual" class="tab">
     <div class="card"><div class="qhead"><div><b>🎬 Manual Studio — make the film yourself</b><div class="small muted">1. Name it and pick the style. 2. Add scenes: for each one pick the background, the time of day, how long it lasts and who is in it. 3. <b>Create &amp; open in the editor</b> — then add everything on the timeline: dialogue (Scene panel → Add a dialogue line), entries and walks (Top view: put someone outside the picture, then drag them in later in the scene — they walk in and stop there), actions, poses and 360° turns, camera angles, text, your PNG props (chair, table, bed…), music and sounds. No AI needed.</div></div></div>
+      <div class="dimpick" id="msDim"><button type="button" data-dim="2d"><span>🎨</span><b>2D project</b><small>flat cartoon · your designed, AI and picture characters · painted backgrounds</small></button><button type="button" data-dim="3d"><span>🧊</span><b>3D project</b><small>3D models · 3D places · free camera around people</small></button></div>
       <div class="row"><label>Film name<input id="msTitle" placeholder="e.g. Chai Wali Shaam"></label><label>Style<select id="msStyle"></select></label><label>Genre (music mood)<select id="msCat"></select></label><label>Language (voices)<select id="msLang"><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select></label></div></div>
     <div id="msScenes"></div>
     <div class="card qhead"><div class="btns"><button id="msAdd" class="ghost" type="button">➕ Add scene</button><span id="msTotal" class="small muted"></span></div><div class="btns"><span id="msMsg" class="small muted"></span><button id="msCreate" class="primary" type="button">🎬 Create &amp; open in the editor</button></div></div>
@@ -175,7 +176,7 @@ Dadi: Beta, khana kha lo.
   <!-- CHARACTERS -->
   <section id="tab-chars" class="tab">
     <div class="card"><div class="qhead"><div><b>Story characters</b><div class="muted small">Every character from your videos and series, and the ones you design. Pick them in New Video → Characters (or press <i>Use</i>). The look (colours, hair, clothes, glasses, hat, bag…) is drawn in the <b>Flat 2D</b> style; in the 3D styles a 3D model plays them.</div></div>
-      <div class="btns"><button id="castNew" class="primary" type="button">🎨 Design a new character</button><label class="inl">Make<input id="genN" type="number" min="1" max="50" value="20" style="width:64px"></label><select id="genG"><option value="mix">boys + girls</option><option value="male">only male</option><option value="female">only female</option></select><select id="genA"><option value="mix">all ages</option><option value="child">children</option><option value="young">young</option><option value="adult">adults</option><option value="old">old</option></select><button id="castGen" class="ghost" type="button">🎲 Generate new 2D characters</button></div></div>
+      <div class="btns"><button id="castAI" class="primary" type="button" onclick="window.AVCharMaker?.()">🪄 AI Character Maker</button><button id="cast3D" class="primary" type="button" onclick="window.AVChar3D?.()">🧊 3D Character Builder</button><button id="castNew" class="primary" type="button">🎨 Design a new character</button><label class="inl">Make<input id="genN" type="number" min="1" max="50" value="20" style="width:64px"></label><select id="genG"><option value="mix">boys + girls</option><option value="male">only male</option><option value="female">only female</option></select><select id="genA"><option value="mix">all ages</option><option value="child">children</option><option value="young">young</option><option value="adult">adults</option><option value="old">old</option></select><button id="castGen" class="ghost" type="button">🎲 Generate new 2D characters</button></div></div>
       <input id="castFind" placeholder="Search characters (name, role)…" style="margin:6px 0;max-width:360px">
       <div id="castList" class="castgrid"></div></div>
     <div class="grid2 chars">
@@ -391,7 +392,7 @@ Dadi: Beta, khana kha lo.
 <div id="edModal" class="modal ed" hidden><div class="card edcard">
   <div class="edtop"><div class="edbrand"><span class="logo">🎬</span><div><b>Animation Studio</b><div class="edproj"><span id="edTitle">Project</span> · <span id="edSaved" class="small">● Saved</span></div></div></div>
     <div id="edSteps" class="edsteps"></div>
-    <div class="btns"><button id="edUndo" class="ghost" title="Undo (Ctrl+Z)">↶</button><button id="edRedo" class="ghost" title="Redo (Ctrl+Y)">↷</button><button id="edSave" class="ghost" title="Save (also saves by itself every few seconds)">💾 Save</button><button id="edClose" class="ghost" title="Close — your changes are kept">✕ Close</button><button id="edRender" class="primary" title="Make the final video">⬇ Export video</button></div></div>
+    <div class="btns"><button id="edLibTog" class="ghost" title="Hide / show the library on the left">◧</button><button id="edSideTog" class="ghost" title="Hide / show the settings panel on the right">◨</button><button id="edUndo" class="ghost" title="Undo (Ctrl+Z)">↶</button><button id="edRedo" class="ghost" title="Redo (Ctrl+Y)">↷</button><button id="edSave" class="ghost" title="Save (also saves by itself every few seconds)">💾 Save</button><button id="edClose" class="ghost" title="Close — your changes are kept">✕ Close</button><button id="edRender" class="primary" title="Make the final video">⬇ Export video</button></div></div>
   <div class="edmsgbar"><span id="edMsg" class="small"></span><button id="edNext" class="ghost small-btn" title="go to the next step">Next step →</button></div>
   <div class="edgrid">
     <nav id="edRail" class="edrail"></nav>
@@ -455,6 +456,8 @@ Dadi: Beta, khana kha lo.
 <script src="../build/designer.js"></script>
 <script type="module" src="editor.js"></script>
 <script type="module" src="edshell.js"></script>
+<script type="module" src="charmaker.js"></script>
+<script type="module" src="char3d.js"></script>
 <script type="module" src="extras.js"></script>
 <script type="module" src="loader.js"></script>
 <script type="module" src="designer.js"></script>

@@ -25,7 +25,7 @@ async function health() { $('#dHealth').innerHTML = '<div class="small muted">Ch
   const ok = H.filter((x) => x.ok).length; const pct = Math.round((ok / Math.max(1, H.length)) * 100); $('#dPct').textContent = pct + '%'; $('#dRing').style.setProperty('--p', pct); $('#dHN').textContent = `${ok} / ${H.length}`;
   $('#dHealth').innerHTML = H.map((x) => `<div class="hrow"><span class="hdot ${x.ok ? 'ok' : x.warn ? 'warn' : 'bad'}"></span><span>${esc(x.label)}${x.ok ? '' : `<span class="small muted"> — ${esc(x.hint || '')}</span>`}</span>${x.ok ? '<b class="hok">OK</b>' : x.fix ? `<button class="ghost small-btn" data-fix="${esc(x.fix)}">${esc(x.fixLabel || 'Fix')}</button>` : '<b class="hbad">!</b>'}</div>`).join(''); }
 $('#tab-dash').addEventListener('click', async (e) => {
-  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+  const g = e.target.closest('[data-go]'); if (g) { if (g.dataset.go === 'charai') window.AVCharMaker?.(); else if (g.dataset.go === 'char3d') window.AVChar3D?.(); else if (g.dataset.go === 'new2d' || g.dataset.go === 'new3d') window.AVNewProject?.(g.dataset.go.slice(3)); else go(g.dataset.go); return; }
   const r = e.target.closest('.reelc'); if (r) { go('library'); return; }
   const j = e.target.closest('[data-job]'); if (j) { if (j.dataset.st === 'edit') window.AVOpenEditor?.(j.dataset.job); else go('queue'); return; }
   const f = e.target.closest('[data-fix]'); if (f) { const k = f.dataset.fix; if (k === 'setup') { f.disabled = true; f.textContent = 'Downloading…'; try { await api.call('setup:run'); } catch {} health(); } else go(k); return; }

@@ -35,14 +35,15 @@ function lib() {
   if (S.cat === 'chars') {
     const inScene = x.visChars(sc); const others = E.tl.story.characters.filter((c) => !c.hidden && c.id !== 'narrator' && !inScene.includes(c.id));
     const lib_ = (E.people || []).filter((p) => !E.tl.story.characters.some((c) => c.castId === p.id || c.id === p.id));
-    const F = S.filter; const fl = lib_.filter((p) => (F === 'all' || (F === '3d' ? p.id.startsWith('model:') : !p.id.startsWith('model:'))) && (!S.q || p.name.toLowerCase().includes(S.q)));
+    const F = S.filter === 'all' ? (x.is3D() ? '3d' : '2d') : S.filter; const fl = lib_.filter((p) => (F === 'all' || (F === '3d' ? p.id.startsWith('model:') || p.k3 : !p.id.startsWith('model:') && !p.k3)) && (!S.q || p.name.toLowerCase().includes(S.q)));
     h = head('🧑 Characters', `Scene ${sc.index + 1}: click a person for everything they can do (or click them in the preview).`)
       + `<div class="pgrid">${inScene.map((id) => `<div class="pcard${E.palChar === id ? ' on' : ''}" data-person="${esc(id)}">${avatar(id, x.chName(id))}<b>${esc(x.chName(id))}</b><span class="small">in this scene</span></div>`).join('') || '<div class="small muted">Nobody in this scene yet.</div>'}</div>`
       + (others.length ? `<div class="lsub" style="margin-top:10px">Also in this story (not in scene ${sc.index + 1}):</div><div class="pgrid">${others.map((c) => `<div class="pcard" data-addstory="${esc(c.castId || c.id)}" title="add to this scene">${avatar(c.id, c.name)}<b>${esc(c.name)}</b><span class="small">➕ add to scene</span></div>`).join('')}</div>` : '')
       + `<div class="lsub" style="margin-top:12px"><b>➕ Add from your character library</b></div><input class="lsearch" id="libQ" placeholder="🔍 Search characters" value="${esc(S.q)}">
-      <div class="fchips">${[['all', 'All'], ['2d', 'Designed 2D'], ['3d', '3D models']].map(([k, l]) => `<span data-filter="${k}" class="${F === k ? 'on' : ''}">${l}</span>`).join('')}</div>
+      <div class="fchips">${[['2d', '🎨 2D characters'], ['3d', '🧊 3D models']].map(([k, l]) => `<span data-filter="${k}" class="${F === k ? 'on' : ''}">${l}</span>`).join('')}</div>
       <div class="pgrid">${fl.slice(0, 60).map((p) => `<div class="pcard" data-addlib="${esc(p.id)}" title="add ${esc(p.name)} to scene ${sc.index + 1}">${avatar(p.id, p.name)}<b>${esc(p.name)}</b><span class="small">${esc(p.sub || '')}</span></div>`).join('') || '<div class="small muted">No more characters. Make new ones in <b>Characters</b> (left menu of the app).</div>'}</div>
-      <div class="small muted" style="margin-top:8px">New characters: app menu → <b>Characters</b> → Designer, a PNG cut-out puppet, or 🪄 AI Character Maker.</div>`;
+      ${x.is3D() ? '<button class="bigbtn" data-act="char3d" style="margin-top:8px"><span>🧊</span><div><b>Build a 3D character</b><small>body, colours, height — live 3D preview</small></div></button>' : ''}<button class="bigbtn" data-act="charai" style="margin-top:8px"><span>🪄</span><div><b>Make a new character with AI</b><small>describe them — free painter, no key needed</small></div></button>
+      <div class="small muted">Also: app menu → <b>Characters</b> → Designer or a PNG cut-out puppet.</div>`;
   } else if (S.cat === 'bgs') {
     const L = (E.backgrounds || []).filter((b) => !S.q || `${b.id} ${b.tag || ''}`.toLowerCase().includes(S.q));
     h = head('🏞 Scene & background', `Click a picture to use it for scene ${sc.index + 1}. The scene settings (zoom, background life, colour, transition) are on the right.`)
@@ -84,7 +85,8 @@ $('#edLib').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-bg]'); if (b) { msg('Changing the background…'); await x.setBg(b.dataset.bg, sc); msg(`🏞 Scene ${sc.index + 1}: new background`); lib(); return; }
   const l = e.target.closest('[data-line]'); if (l) { const ln = E.tl.lines[+l.dataset.line]; E.sel = 'line:' + l.dataset.line; E.tab = 'edit'; x.seek(ln.start + 0.05); x.drawAll(); return; }
   const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
-  if (k === 'addline') x.addLineAt(E.t, E.palChar);
+  if (k === 'charai') window.AVCharMaker?.(); else if (k === 'char3d') window.AVChar3D?.();
+  else if (k === 'addline') x.addLineAt(E.t, E.palChar);
   else if (k === 'life') $('#edLife')?.click();
   else if (k === 'scene') { E.sel = null; E.tab = 'edit'; x.drawAll(); $('#edSide').scrollTop = 0; msg('Scene settings are on the right →'); }
   else if (k === 'copyplaces') { const nx = E.tl.scenes[sc.index + 1]; if (!nx) msg('There is no next scene.'); else x.copyPlaces(sc, [nx]); }
@@ -92,7 +94,7 @@ $('#edLib').addEventListener('click', async (e) => {
   else if (k === 'prevscene') $('#edPrevScene')?.click();
   else if (k === 'render') $('#edRender')?.click();
 });
-$('#edRail').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (S.cat === b.dataset.cat && S.open) { S.open = false; $('.edgrid').classList.add('libclosed'); drawSteps(); return; } openCat(b.dataset.cat); });
+$('#edRail').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (S.cat === b.dataset.cat && S.open) { S.open = false; $('.edgrid').classList.add('libclosed'); $('#edLibTog').classList.add('off'); drawSteps(); return; } $('#edLibTog').classList.remove('off'); openCat(b.dataset.cat); });
 $('#edSteps').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (!b) return; S.step = +b.dataset.step; openCat(STEPS[S.step][0], { step: false }); stepSide(); });
 $('#edNext').onclick = () => { if (S.step >= STEPS.length - 1) { $('#edRender')?.click(); return; } S.step++; openCat(STEPS[S.step][0], { step: false }); stepSide(); };
 function stepSide() { const x = X(); const E = x?.ED; if (!E) return; const k = STEPS[S.step][0]; if (k === 'bgs' || k === 'chars') { E.sel = null; E.tab = 'edit'; x.drawSide(); } if (k === 'make') { E.tab = 'doc'; x.drawSide(); } }
@@ -136,8 +138,13 @@ function act(k, id) {
 setInterval(() => { const E = X()?.ED; if (!E || $('#edModal').hidden) return; const s = $('#edSaved'); if (s) { s.textContent = E.dirty ? '● Not saved yet' : '● Saved'; s.classList.toggle('dirty', !!E.dirty); } }, 800);
 $('#edView').onchange = (e) => { const E = X()?.ED; if (!E) return; E.view = e.target.value; try { localStorage.setItem('vm.edView', E.view); } catch {} X().drawTracks(); };
 $('#edClose')?.addEventListener('click', closeFloat);
+// hide / show the library (left) and the settings panel (right) — remembered
+{ const g = () => $('.edgrid'); let r0 = false; try { r0 = localStorage.getItem('vm.edSideOff') === '1'; } catch {} if (r0) { g().classList.add('sideclosed'); $('#edSideTog').classList.add('off'); }
+  $('#edSideTog').onclick = () => { const off = g().classList.toggle('sideclosed'); $('#edSideTog').classList.toggle('off', off); try { localStorage.setItem('vm.edSideOff', off ? '1' : ''); } catch {} setTimeout(() => X()?.frame(), 50); };
+  $('#edLibTog').onclick = () => { S.open = g().classList.contains('libclosed'); g().classList.toggle('libclosed', !S.open); $('#edLibTog').classList.toggle('off', !S.open); drawSteps(); if (S.open) lib(); setTimeout(() => X()?.frame(), 50); }; }
 let lastSi = -1;
 // called by the editor when it opens and when the playhead moves to another scene
-window.AVShell = { lib: () => lib(), opened() { const E = X().ED; E.view = S.view || 'person'; $('#edView').value = E.view; $('#edTitle').textContent = E.tl.story?.title || E.tl.title || 'My video'; lastSi = -1; S.q = ''; drawSteps(); lib(); X().drawTracks(); },
+window.AVCharMakerSaved = async (c) => { const E = X()?.ED; if (!E || $('#edModal').hidden) return; (E.people ||= []).unshift({ id: c.id, name: c.name, sub: 'AI character', thumb: (() => { try { return window.AVDesigner?.thumb(c) || ''; } catch { return ''; } })() }); if (S.cat === 'chars') lib(); msg(`🪄 ${c.name} is in your library — click them under "Add from your character library"`); };
+window.AVShell = { lib: () => lib(), opened() { const E = X().ED; E.view = S.view || 'person'; $('#edView').value = E.view; $('#edTitle').innerHTML = `<span class="dimtag">${X().is3D() ? '3D' : '2D'}</span>${esc(E.tl.story?.title || E.tl.title || 'My video')}`; lastSi = -1; S.q = ''; drawSteps(); lib(); X().drawTracks(); },
   tick() { const E = X()?.ED; if (!E) return; const si = X().sceneAt(E.t).index; if (si !== lastSi) { lastSi = si; if (['chars', 'bgs', 'voice', 'acting', 'objects'].includes(S.cat)) lib(); } }, openCat };
 window.__shell = () => ({ cat: S.cat, step: S.step, float: !!$('#edFloat'), floatBtns: document.querySelectorAll('#edFloat .fg button').length, libCards: document.querySelectorAll('#edLib .pcard, #edLib .bgc, #edLib .chip.pal, #edLib .lrow, #edLib .bigbtn').length, personRows: document.querySelectorAll('#edTracks .edtrk.person').length, view: X()?.ED?.view });

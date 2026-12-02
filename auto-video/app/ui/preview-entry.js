@@ -14,7 +14,7 @@ async function show(canvas, char) {
   const me = { renderer, stop: false }; cur = me;
   kitP ||= loadActorKit(url);
   const kit = await kitP;
-  const ch = { id: 'preview', name: char.name, gender: char.gender, age: char.age, top_color: '#3a6ea5', bottom_color: '#2b2b30', hair_color: '#1c1612' };
+  const ch = { id: 'preview', name: char.name, gender: char.gender, age: char.age, top_color: char.top_color || '#3a6ea5', bottom_color: char.bottom_color || '#2b2b30', hair_color: char.hair_color || '#1c1612', size: Number(char.size) || 1 };
   let a;
   try { a = await createActor(kit, scene, ch, { file: char.file, type: char.type }); }
   catch (e) { renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.dispose(); return { ok: false, error: String(e.message || e) }; }

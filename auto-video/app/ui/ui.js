@@ -13,7 +13,7 @@ const fill = (sel, obj, auto) => { sel.innerHTML = (auto ? '<option value="auto"
 async function initNew() {
   O = await api.call('options'); window.AVOptions = O; window.AVDrawSeries?.();
   drawCats(); $('#gMood').innerHTML = (O.moods || ['drama']).map((m) => `<option>${m}</option>`).join('');
-  fill($('#style'), O.styles); fill($('#look'), O.looks, true); fill($('#subs'), O.subs, true); ensureMine(); loadSeriesList(); loadCastPick(); langNote();
+  fill($('#style'), O.styles); window.__STYALL = $('#style').innerHTML; nvDim(null, true); fill($('#look'), O.looks, true); fill($('#subs'), O.subs, true); ensureMine(); loadSeriesList(); loadCastPick(); langNote();
   for (const id of ['#min', '#style', '#count']) $(id).oninput = est; est();
 }
 function drawCats() { $('#cats').innerHTML = Object.entries(O.categories).map(([k, v]) => `<span class="chip${k === cat ? ' on' : ''}" data-k="${k}">${esc(v.label)}${v.custom ? ` <b data-del="${k}" title="delete">×</b>` : ''}</span>`).join('') + '<span class="chip" data-add="1">＋ Add genre</span>'; }
@@ -121,7 +121,7 @@ function langNote() { $('#langNote').textContent = LANG === 'english' ? (O?.engl
 async function loadSeriesList() { SERIES = await api.call('series:list'); const v = $('#seriesSel').value; $('#seriesSel').innerHTML = '<option value="">＋ New series</option>' + SERIES.map((x) => `<option value="${esc(x.id)}">${esc(x.title)} (${x.episodes} ep · ${x.characters} characters)</option>`).join(''); $('#seriesSel').value = v; seriesInfo(); }
 async function seriesInfo() { const id = $('#seriesSel').value; $('#serTitleL').hidden = !!id; if (!id) { $('#seriesInfo').textContent = 'A new series: episode 1 introduces the characters. Everything (story, characters with names, looks and voices, backgrounds) is saved so the next episode continues it.'; return; }
   const s = await api.call('series:get', id); $('#seriesInfo').innerHTML = `Next: <b>episode ${s.episodes.length + 1}</b> · ${esc(O?.categories[s.category]?.label || s.category)} · ${esc(s.language)} · characters: ${esc(s.castFull.map((c) => c.name).join(', ') || '—')}${s.episodes.length ? '<br>Last: ' + esc(s.episodes.at(-1).title) : ''}`;
-  if (s.category && O.categories[s.category]) { cat = s.category; $$('#cats .chip').forEach((c) => c.classList.toggle('on', c.dataset.k === cat)); } if (s.style) $('#style').value = s.style; if (s.language) { LANG = s.language; $$('#lang .chip').forEach((c) => c.classList.toggle('on', c.dataset.l === LANG)); langNote(); } if (s.bgMode) { BGM = s.bgMode; $$('#bgMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.b === BGM)); } }
+  if (s.category && O.categories[s.category]) { cat = s.category; $$('#cats .chip').forEach((c) => c.classList.toggle('on', c.dataset.k === cat)); } if (s.style) { nvDim(['flat2d', 'bean2d', 'cartoon2d'].includes(s.style) ? '2d' : '3d'); $('#style').value = s.style; } if (s.language) { LANG = s.language; $$('#lang .chip').forEach((c) => c.classList.toggle('on', c.dataset.l === LANG)); langNote(); } if (s.bgMode) { BGM = s.bgMode; $$('#bgMode .chip').forEach((c) => c.classList.toggle('on', c.dataset.b === BGM)); } }
 $('#seriesSel').onchange = seriesInfo; window.AVReloadSeries = () => loadSeriesList();
 function drawTopics() { $('#topicList').innerHTML = TOPICS.map((t, i) => `<div class="topic${topicSel.has(i) ? ' on' : ''}" data-i="${i}"><input type="checkbox"${topicSel.has(i) ? ' checked' : ''}><div><b>${esc(t.title)}</b><div class="small">${esc(t.summary)}</div><div class="src">${esc([t.place, t.date, t.source].filter(Boolean).join(' · '))}${t.real ? ' · real' : ''}</div></div></div>`).join('');
   $('#topicMsg').className = 'small muted'; if (TOPICS.length) $('#topicMsg').textContent = FMT === 'series' ? `${TOPICS.length} topics · pick ONE for the series` : `${TOPICS.length} topics · ${topicSel.size} picked (each picked topic = one video)`; }
@@ -459,3 +459,15 @@ $('#adRefresh').onclick = loadAdmin; $('#adClose').onclick = () => { $('#admin')
 $('#adPublish').onclick = async () => { tmProg = tmProgress('#adBar', '#adBarWrap', '#adMsg'); $('#adPublish').disabled = true;
   try { const r = await api.call('team:admin:publish', { note: $('#adNote').value }); $('#adMsg').textContent = `Published team data v${r.version} ✓ — ${r.files} files, ${r.uploaded} uploaded (${(r.bytes / 1e6).toFixed(1)} MB).`; $('#adNote').value = ''; renderTeam(await api.call('team:status')); }
   catch (e) { $('#adMsg').textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); } finally { $('#adPublish').disabled = false; $('#adBarWrap').hidden = true; } };
+
+// v1.42 hide / show the left menu (remembered)
+{ const set = (on) => { document.body.classList.toggle('sidemini', on); try { localStorage.setItem('vm.sidemini', on ? '1' : ''); } catch {} const b = document.querySelector('#sideTog'); if (b) b.title = on ? 'Show the menu (Ctrl+B)' : 'Hide the menu (Ctrl+B)'; document.querySelectorAll('#tabs button').forEach((x) => (x.title = on ? x.querySelector('.nl')?.textContent.trim() || '' : '')); };
+  let v = false; try { v = localStorage.getItem('vm.sidemini') === '1'; } catch {} set(v);
+  document.querySelector('#sideTog')?.addEventListener('click', () => set(!document.body.classList.contains('sidemini')));
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !e.target.closest('input,textarea,select')) { e.preventDefault(); set(!document.body.classList.contains('sidemini')); } }); }
+
+// v1.42 2D / 3D: the style list shows the styles of the chosen kind
+function nvDim(dim, keep) { const all = window.__STYALL; if (!all) return; let d = dim; if (!d) { try { d = localStorage.getItem('vm.dim'); } catch {} } d ||= '2d'; const D2 = ['flat2d', 'bean2d', 'cartoon2d']; const sel = document.querySelector('#style'); const cur = sel.value; const box = document.createElement('div'); box.innerHTML = `<select>${all}</select>`;
+  const opts = [...box.querySelectorAll('option')].filter((o) => (d === '2d') === D2.includes(o.value)); sel.innerHTML = opts.map((o) => o.outerHTML).join(''); if (keep && opts.some((o) => o.value === cur)) sel.value = cur; sel.dispatchEvent(new Event('change'));
+  document.querySelectorAll('#nvDim [data-dim]').forEach((c) => c.classList.toggle('on', c.dataset.dim === d)); if (dim) { try { localStorage.setItem('vm.dim', d); } catch {} } }
+document.querySelector('#nvDim')?.addEventListener('click', (e) => { const c = e.target.closest('[data-dim]'); if (c) nvDim(c.dataset.dim); });

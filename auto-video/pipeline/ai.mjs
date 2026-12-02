@@ -120,14 +120,14 @@ export async function askJSON(chain, { system, user, temperature = 0.9, onLog = 
 
 // ---------- pictures: Gemini image models (new backgrounds) ----------
 const IMAGE_MODELS = ['gemini-2.5-flash-image', 'gemini-2.5-flash-image-preview', 'gemini-2.0-flash-preview-image-generation'];
-export async function makeImage(key, prompt, { onLog = () => {} } = {}) {
+export async function makeImage(key, prompt, { onLog = () => {}, aspect = '16:9' } = {}) {
   let all = []; try { const r = await fetch(`${PROVIDERS.gemini.base}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } }); const j = await r.json(); all = (j.models || []).map((m) => String(m.name).replace(/^models\//, '')); } catch {}
   const models = [...IMAGE_MODELS.filter((m) => !all.length || all.includes(m)), ...all.filter((m) => /image/.test(m) && /gemini/.test(m) && !IMAGE_MODELS.includes(m))];
   let last = null;
   for (const model of models) {
     for (let i = 0; i < 3; i++) {
       try {
-        const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'], ...(/2\.5/.test(model) ? { imageConfig: { aspectRatio: '16:9' } } : {}) } };
+        const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'], ...(/2\.5/.test(model) ? { imageConfig: { aspectRatio: aspect } } : {}) } };
         const r = await fetch(`${PROVIDERS.gemini.base}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
         const t = await r.text(); if (!r.ok) throw apiError(r.status, t, r.headers);
         const part = (JSON.parse(t).candidates?.[0]?.content?.parts || []).find((x) => x.inlineData?.data);
@@ -141,8 +141,8 @@ export async function makeImage(key, prompt, { onLog = () => {} } = {}) {
 }
 
 // free pictures without a key (Pollinations, FLUX model) — used when the story AI is not Gemini, or Gemini cannot paint
-export async function makeImageFree(prompt, { onLog = () => {}, seed = Math.floor(Math.random() * 1e6) } = {}) {
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?width=1920&height=1080&nologo=true&model=flux&seed=${seed}`;
+export async function makeImageFree(prompt, { onLog = () => {}, seed = Math.floor(Math.random() * 1e6), width = 1920, height = 1080 } = {}) {
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 1500))}?width=${width}&height=${height}&nologo=true&model=flux&seed=${seed}`;
   let last = null;
   for (let i = 0; i < 3; i++) {
     try { const r = await fetch(url, { headers: { 'User-Agent': 'AutoVideoStudio' } }); if (!r.ok) throw Object.assign(new Error(`free painter HTTP ${r.status}`), { status: r.status });
