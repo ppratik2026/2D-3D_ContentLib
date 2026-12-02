@@ -92,6 +92,14 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     fragmentShader: 'uniform sampler2D map; uniform mat3 uvT; uniform float op; uniform vec2 px; varying vec2 vUv; void main() { vec2 q = (uvT * vec3(vUv, 1.0)).xy; vec4 c = vec4(0.0); float w = 0.0; for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) { float k = exp(-float(i * i + j * j) / 8.0); c += texture2D(map, q + vec2(float(i), float(j)) * px) * k; w += k; } gl_FragColor = vec4(c.rgb / w, op);\n#include <colorspace_fragment>\n}' });
   bgBMat.userData.outlineParameters = { visible: false }; const bgB = new THREE.Mesh(new THREE.PlaneGeometry(AR, 1), bgBMat); bgB.position.set(AR / 2, 0.5, -99.95); bgB.visible = false; scene.add(bgB);
   const CLOSE_SHOTS = new Set(['cu', 'ecu', 'mcu', 'ots', 'react', 'insert', 'focus_pull', 'rack', 'rack_focus', 'split_diopter', 'selfie', 'pov', 'push']);
+  // v1.33.3 "in front of people": a box of the background picture (a table, counter, wall…) drawn in front of the people who are farther back than its bottom edge
+  const forePool = []; function drawFore(sc) { const L = tl.edits?.fore?.[sc.index] || []; const base = bgMat.map; forePool.forEach((m) => (m.visible = false)); if (!base || base !== bgTex[sc.background]) return;
+    L.forEach((f, i) => { let m = forePool[i]; if (!m) { const mt = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, alphaTest: 0.5 }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); bg.add(m); forePool[i] = m; }
+      const W0 = Math.min(f.x0, f.x1) * AR, W1 = Math.max(f.x0, f.x1) * AR, T0 = 1 - Math.min(f.y0, f.y1), T1 = 1 - Math.max(f.y0, f.y1); /* box in stage space → this background's own space (it may be zoomed / moved) */
+      const sx = bg.scale.x || 1, sy = bg.scale.y || 1; const u0 = Math.max(0, ((W0 - bg.position.x) / sx + AR / 2) / AR), u1 = Math.min(1, ((W1 - bg.position.x) / sx + AR / 2) / AR), v0 = Math.max(0, 0.5 - (T0 - bg.position.y) / sy), v1 = Math.min(1, 0.5 - (T1 - bg.position.y) / sy); if (u1 - u0 < 0.003 || v1 - v0 < 0.003) return;
+      let tx = m.userData.tx; if (!tx || tx.source !== base.source) { tx = base.clone(); tx.needsUpdate = true; m.userData.tx = tx; m.material.map = tx; m.material.needsUpdate = true; }
+      tx.repeat.set(base.repeat.x * (u1 - u0), base.repeat.y * (v1 - v0)); tx.offset.set(base.offset.x + base.repeat.x * u0, base.offset.y + base.repeat.y * (1 - v1));
+      const dfy = Number(f.depth ?? Math.max(f.y0, f.y1)); m.scale.set((u1 - u0) * AR, v1 - v0, 1); m.position.set(((u0 + u1) / 2) * AR - AR / 2, 0.5 - (v0 + v1) / 2, zOf(dfy) + 100 + 0.05); m.visible = true; }); }
   // v1.32 background life: clouds, birds, leaves, cars, butterflies, fireflies, dust, steam, rain, snow — per scene: add / remove / speed / amount
   const AMB_TYPES = ['clouds', 'birds', 'leaves', 'cars', 'butterflies', 'fireflies', 'dust', 'steam', 'rain', 'snow'];
   function ambAuto(sc) { const bi = tl.backgrounds?.[sc.background] || {}; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase(); const night = sc.time_of_day === 'night'; const L = [];
@@ -610,6 +618,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[sc.background] || null; if (bgMat.map !== tex) { bgMat.map = tex; bgMat.needsUpdate = true; }
     const S = stateAt(sc, t);
     if (tex) { const f = fit[sc.background]; tex.offset.x = f.ox + S.scroll * f.rx; }
+    drawFore(sc);
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
     let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
     { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
