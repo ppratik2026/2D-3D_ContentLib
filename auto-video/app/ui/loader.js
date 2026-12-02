@@ -19,7 +19,7 @@ window.addEventListener('av-call', (e) => { const { ch, id, end } = e.detail || 
   if (live.size && !timer) timer = setInterval(show, 250); setTimeout(show, 320); show(); });
 void seq;
 // the queue: a pill in the header while a video is being made (click → Queue)
-const pill = document.createElement('button'); pill.id = 'avJob'; pill.className = 'ghost small-btn'; pill.hidden = true; pill.onclick = () => document.querySelector('[data-tab=queue]')?.click(); document.querySelector('.hdr-right')?.prepend(pill);
+const pill = document.createElement('button'); pill.id = 'avJob'; pill.className = 'ghost small-btn'; pill.hidden = true; pill.onclick = () => document.querySelector('[data-tab=queue]')?.click(); (document.querySelector('#side .sidefoot') || document.querySelector('.hdr-right'))?.prepend(pill);
 api.on('queue', (q) => { const j = (q.jobs || []).find((x) => x.status === 'running'); if (!j) { pill.hidden = true; return; } pill.hidden = false; const p = Math.round((j.progress || 0) * 100);
   pill.innerHTML = `<span class="spin"></span> Making: ${esc((j.title || 'video').slice(0, 28))} · ${p}%<span class="muted"> · ${esc((j.msg || '').slice(0, 40))}</span>`; pill.style.setProperty('--p', p + '%'); });
 

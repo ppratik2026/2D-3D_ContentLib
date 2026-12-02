@@ -1,29 +1,48 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Auto Video Studio</title>
+<title>VM Cartoon Studio</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' av:; script-src 'self' av:; style-src 'self' av: 'unsafe-inline'; img-src 'self' av: data: blob:; media-src av: blob:; connect-src av: blob: data:; worker-src blob:">
 <link rel="stylesheet" href="ui.css">
 </head><body>
-<div id="boot" class="boot"><div class="spin"></div><div>Loading Auto Video Studio…</div></div>
+<div id="boot" class="boot"><div class="spin"></div><div>Loading VM Cartoon Studio…</div></div>
 <div id="busy" class="busy" hidden><b id="busyTitle">Working…</b><div class="bar"><div id="busyBar"></div></div><div id="busyMsg" class="small"></div></div>
-<header>
-  <div class="brand">🎬 Auto Video Studio</div>
+<aside id="side">
+  <div class="brand"><span class="logo">VM</span><span><b>VM Cartoon Studio</b><span class="small muted">Cartoon · Voice · AI</span></span></div>
   <nav id="tabs">
-    <button data-tab="new" class="on">New Video</button>
-    <button data-tab="manual">🎬 Manual Studio</button>
-    <button data-tab="studio">Prompt Studio</button>
-    <button data-tab="queue">Queue <span id="qbadge" class="badge" hidden></span></button>
-    <button data-tab="library">Library</button>
-    <button data-tab="chars">Characters</button>
-    <button data-tab="bgs">Backgrounds</button>
-    <button data-tab="settings">Settings</button>
-    <button data-tab="help">❓ Help</button>
+    <button data-tab="dash" class="on"><span class="ni">▦</span>Dashboard</button>
+    <div class="ngroup">Create</div>
+    <button data-tab="new"><span class="ni">✨</span>Make with AI</button>
+    <button data-tab="manual"><span class="ni">✋</span>Make it yourself</button>
+    <button data-tab="studio"><span class="ni">🧠</span>Prompt Studio</button>
+    <button data-tab="queue"><span class="ni">📋</span>Queue <span id="qbadge" class="badge" hidden></span></button>
+    <div class="ngroup">Library</div>
+    <button data-tab="library"><span class="ni">🎞</span>My videos</button>
+    <button data-tab="chars"><span class="ni">🧑</span>Characters</button>
+    <button data-tab="bgs"><span class="ni">🏞</span>Backgrounds</button>
+    <div class="ngroup">System</div>
+    <button data-tab="settings"><span class="ni">⚙</span>Settings &amp; voices</button>
+    <button data-tab="help"><span class="ni">❓</span>Help</button>
   </nav>
-  <div class="hdr-right"><button id="teamData" class="primary small-btn" hidden>New team data → Update</button><span id="teamName" class="small"></span><button id="teamLogout" class="ghost small-btn" hidden>Log out</button><span id="ver" class="muted small"></span><button id="updBtn" class="primary small-btn" hidden>Update available</button></div>
-</header>
+  <div class="sidefoot"><button id="teamData" class="primary small-btn" hidden>New team data → Update</button><div><span id="teamName" class="small"></span> <button id="teamLogout" class="ghost small-btn" hidden>Log out</button></div><button id="updBtn" class="primary small-btn" hidden>Update available</button><div class="small muted"><span class="live"></span> Engine running · <span id="ver"></span></div></div>
+</aside>
 <main>
+  <!-- DASHBOARD -->
+  <section id="tab-dash" class="tab on">
+    <div class="dhead card"><div class="dtitle"><span class="logo big">VM</span><div><h2>VM Cartoon Studio</h2><div class="small muted">2D &amp; 3D cartoon videos · voices · AI — <span id="dKey"></span></div></div></div><div class="btns"><button id="dRefresh" class="ghost">↻ Refresh</button><button class="primary" data-go="new">✨ Make with AI</button><button class="ghost" data-go="manual">✋ Make it yourself</button></div></div>
+    <div id="dStats" class="dstats"></div>
+    <div class="dgrid">
+      <div class="card"><div class="qhead"><h3 class="dh">🎞 Your cartoon reel · <span id="dReelN">0</span></h3><button class="ghost small-btn" data-go="library">All videos ›</button></div><div id="dReel" class="reel"></div></div>
+      <div class="card"><div class="qhead"><h3 class="dh">🩺 Studio health</h3><span class="pill" id="dHN">…</span></div><div class="hwrap"><div id="dRing" class="ring"><b id="dPct">…</b><span class="small muted">ready</span></div><div id="dHealth" class="hlist"></div></div><div class="btns"><button id="dRecheck" class="ghost small-btn">Check again</button></div></div>
+    </div>
+    <div class="dgrid">
+      <div class="card"><div class="qhead"><h3 class="dh">🕘 Recent projects</h3><button class="ghost small-btn" data-go="queue">All projects ›</button></div><div id="dRecent" class="dlist"></div></div>
+      <div class="card"><h3 class="dh">⚡ Quick actions</h3><div class="qa">
+        <button data-go="new"><span>✨</span>Make with AI<small>idea or your story → video</small></button><button data-go="manual"><span>✋</span>Make it yourself<small>scenes, people, timeline</small></button><button data-go="chars"><span>🧑</span>Characters<small>design · generate · import</small></button>
+        <button data-go="bgs"><span>🏞</span>Backgrounds<small>library · paint new</small></button><button data-go="studio"><span>🧠</span>Prompt Studio<small>series, big stories</small></button><button data-go="settings"><span>🎙</span>Voices &amp; AI keys<small>free / paid voices</small></button></div></div>
+    </div>
+  </section>
   <!-- NEW VIDEO -->
-  <section id="tab-new" class="tab on">
+  <section id="tab-new" class="tab">
     <div class="grid2">
       <div class="card">
         <h3>Format</h3>
@@ -436,4 +455,5 @@ Dadi: Beta, khana kha lo.
 <script type="module" src="manual.js"></script>
 <script type="module" src="ui.js"></script>
 <script type="module" src="studio.js"></script>
+<script type="module" src="dash.js"></script>
 </body></html>

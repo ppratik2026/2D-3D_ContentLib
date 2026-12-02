@@ -1,5 +1,5 @@
 <h2>Welcome — what this app does</h2>
-<p><b>Auto Video Studio</b> turns a story into a finished animated video: the AI writes (or adapts) the story, Hindi / English voices speak every line, the characters act it out on 2D or 3D stages with camera cuts, music and sound effects, and you get an MP4 with subtitles. You can check and change everything before the video is rendered.</p>
+<p><b>VM Cartoon Studio</b> turns a story into a finished animated video: the AI writes (or adapts) the story, Hindi / English voices speak every line, the characters act it out on 2D or 3D stages with camera cuts, music and sound effects, and you get an MP4 with subtitles. You can check and change everything before the video is rendered.</p>
 <p><b>The usual path:</b> <b>New Video</b> → choose genre, story, length, language, style → <b>Add &amp; start</b> → in <b>Queue</b>: <b>Review plan</b> (characters, backgrounds, props) → <b>Open editor</b> (move people, camera, dialogue, sound) → <b>Render video</b> → the video appears in <b>Library</b>, where you can make <b>Shorts</b>, a <b>YouTube</b> thumbnail / texts and upload it.</p>
 <div class="tip">Tip: every screen in the app has short grey notes under the options. This help book explains every option in detail. Use the list on the left to jump to a topic.</div>
 
@@ -213,6 +213,12 @@
 <li>If an antivirus quarantined <i>piper.exe</i>, allow it again (or add the app's folder as an exception), then Re-check.</li>
 <li>If the message names a line, change that line's text (odd symbols) and try again.</li></ul>
 
+<h2>🏠 Dashboard (v1.40)</h2>
+<ul><li>The app is now <b>VM Cartoon Studio</b>: menu on the left (Dashboard · Make with AI · Make it yourself · Prompt Studio · Queue · My videos · Characters · Backgrounds · Settings &amp; voices · Help).</li>
+<li><b>Dashboard:</b> your numbers, your latest videos, recent projects (click one that is "Ready to edit" to open the editor) and quick actions.</li>
+<li><b>Studio health</b> checks everything needed to make a video — voice files, a real voice test (Piper), voices, characters, backgrounds, the video encoder and the AI key — and gives a button to fix each problem (Download / Repair / Open / Add key).</li>
+<li>Your files stay where they were (Documents\AutoVideo).</li></ul>
+
 <h2>Queue</h2>
 <ul>
 <li>Steps of every job: Story → Voices → Music &amp; sound → Render → Save. The bar and "about … left" are live.</li>
@@ -317,7 +323,7 @@
 <ol>
 <li>Open <code>console.cloud.google.com</code> with the Google account of your channel → create a project (any name).</li>
 <li><b>APIs &amp; Services → Library</b> → search <b>YouTube Data API v3</b> → <b>Enable</b>.</li>
-<li><b>APIs &amp; Services → OAuth consent screen</b> → External → app name (e.g. "Auto Video Studio"), your email → save. Under <b>Test users</b> add your own Gmail address. (Leaving the app in "Testing" is fine.)</li>
+<li><b>APIs &amp; Services → OAuth consent screen</b> → External → app name (e.g. "VM Cartoon Studio"), your email → save. Under <b>Test users</b> add your own Gmail address. (Leaving the app in "Testing" is fine.)</li>
 <li><b>APIs &amp; Services → Credentials → Create credentials → OAuth client ID</b> → Application type <b>Desktop app</b> → Create. Copy the <b>Client ID</b> and <b>Client secret</b>.</li>
 <li>In this app: <b>Settings → YouTube</b> → paste both → <b>Save keys</b> → <b>Connect my channel</b>. A browser opens: choose your channel, allow (if Google warns "app not verified", click Advanced → continue — it is your own app). The page says "YouTube connected".</li>
 </ol>
