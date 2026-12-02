@@ -468,3 +468,6 @@ The story is written out like a screenplay: every scene with its place and time,
 - **🧊 3D Character Builder:** pick a 3D body, colours and height with a live 3D preview; plays in the 3D styles.
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
+
+## v1.43
+- AI Character Maker: ready lists of Indian and international people, "make a whole set" in one click, import many PNG / JPG pictures at once (background removed), Save all.
