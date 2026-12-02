@@ -1,6 +1,11 @@
-# What Auto Video Studio can animate (v1.28)
+# What Auto Video Studio can animate (v1.29)
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
+
+## v1.29
+
+- **18 walking styles** (sneak, march, swagger, tired, happy bounce, skip, limp, robot, catwalk, angry stomp…) per character or per walk.
+- **Timeline:** multi-select and box select, trim both ends, split (S), magnet snapping, ripple, add / remove time, J/K/L shuttle, frame step, speed 0.25×–2×, loop in / out, right-click menu, auto-save with version history.
 
 ## v1.28
 

@@ -40,6 +40,26 @@ function outfit(ch) { // colours and extras from the role
   return o;
 }
 
+// v1.29 walking styles (2D): step length, foot lift, arm swing, lean, sway, bounce, head, crouch…
+export const WALK_STYLES = {
+  normal: { label: '🚶 Normal' },
+  stroll: { label: '🌿 Relaxed stroll', step: 0.85, swing: 0.6, lean: -0.02 },
+  brisk: { label: '⚡ Fast / in a hurry', step: 1.25, swing: 1.6, lean: 0.09, lift: 1.2 },
+  sneak: { label: '🤫 Sneaking (tiptoe)', step: 0.7, lift: 2.4, crouch: 0.35, lean: 0.12, hands: 'front' },
+  march: { label: '🎖 March (soldier)', step: 1.0, lift: 2.8, swing: 2.0, stiff: true, lean: -0.03 },
+  swagger: { label: '😎 Swagger (cool)', step: 0.95, swing: 0.35, sway: 0.07, headBob: 1, lean: -0.06 },
+  proud: { label: '🦚 Proud (chest out)', step: 1.0, swing: 0.8, lean: -0.1 },
+  tired: { label: '😩 Tired / old', step: 0.65, lift: 0.5, swing: 0.25, lean: 0.2, headDown: 0.3, crouch: 0.12 },
+  sad: { label: '😔 Sad (head down)', step: 0.75, swing: 0.2, headDown: 0.45, lean: 0.06 },
+  happy: { label: '😄 Happy bounce', step: 1.0, swing: 1.3, hop: 1, lift: 1.5 },
+  skip: { label: '🤸 Skipping', step: 1.1, lift: 2.6, hop: 1.8, swing: 1.6 },
+  limp: { label: '🦵 Limping', step: 0.7, limp: 1, swing: 0.4, lean: 0.05 },
+  wobbly: { label: '🥴 Wobbly (dizzy)', step: 0.8, wobble: 1, sway: 0.1, swing: 0.9 },
+  catwalk: { label: '💃 Catwalk (model)', step: 1.05, sway: 0.05, swing: 0.7, lean: -0.05, headBob: 0.5 },
+  robot: { label: '🤖 Robot', step: 0.8, stiff: true, swing: 1.4, lift: 1.4, jerk: 1 },
+  scared: { label: '😨 Scared (looks around)', step: 0.8, crouch: 0.2, hands: 'chest', look: 1, lean: 0.08 },
+  angry: { label: '😠 Angry stomp', step: 1.1, lift: 2.0, swing: 1.4, lean: 0.12, stiff: true },
+  thinking: { label: '🤔 Thinking (hands behind)', step: 0.7, swing: 0, hands: 'back', headDown: 0.15 } };
 export function createFlatActor(scene, ch, tex) {
   const kid = ch.age === 'child', old = ch.age === 'old', fem = ch.gender === 'female';
   const H = (kid ? 1.15 : old ? 1.55 : fem ? 1.6 : 1.68) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.68; /* size: user height adjust */ const O = outfit(ch);
@@ -214,15 +234,15 @@ export function poseFlat(a, t, st) {
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
   a.o.position.copy(st.pos || new THREE.Vector3()); a.o.scale.set(face < 0 ? -1 : 1, 1, 1);
   const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male'); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
-  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r);
+  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
   const sit = st.sit || 0, ride = st.ride || 0; let hipF = 0, hipB = 0, kneeF = 0, kneeB = 0;
   const seat = Math.max(sit, ride);
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift
   let drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0;
-  if (moving && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL, sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k; // short cartoon steps: the standing leg stays almost straight
-    gaitP = (((dist / L) + (a.id.length % 7) * 0.13) % 1 + 1) % 1;
+  if (moving && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1); // short cartoon steps: the standing leg stays almost straight
+    gaitP = (((dist / L) + (a.id.length % 7) * 0.13) % 1 + 1) % 1; if (WS?.jerk) gaitP = Math.floor(gaitP * 8) / 8;
     const foot = (u) => { u = ((u % 1) + 1) % 1; if (u < sF) return { x: S / 2 - (u / sF) * S, y: 0, st: true }; const v = (u - sF) / (1 - sF); const e = v * v * (3 - 2 * v); return { x: -S / 2 + e * S, y: lift * Math.sin(Math.PI * v), st: false }; };
     const fF = foot(gaitP), fB = foot(gaitP + 0.5); const roll = (u) => { u = ((u % 1) + 1) % 1; if (u < 0.14) return 0.32 * (1 - u / 0.14); if (u < sF && u > sF - 0.16) return -0.55 * ((u - (sF - 0.16)) / 0.16); if (u >= sF) { const v = (u - sF) / (1 - sF); return -0.55 * (1 - Math.min(1, v * 3)) + 0.18 * Math.sin(Math.PI * v); } return 0; }; rollF = roll(gaitP); rollB = roll(gaitP + 0.5); const reach = legL * 0.995; let hh = Infinity;
     for (const f of [fF, fB]) if (f.st) hh = Math.min(hh, Math.sqrt(Math.max(0.01, reach * reach - f.x * f.x)));
@@ -232,19 +252,22 @@ export function poseFlat(a, t, st) {
     [hipF, kneeF] = legIK(fF); [hipB, kneeB] = legIK(fB); } hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat);
   const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, t, st.gesture?.ph ?? ((t * 0.5) % 1), P);
   if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; }
+  if (WS?.crouch && !seat) { const c_ = WS.crouch; hipF += 0.55 * c_; hipB += 0.45 * c_; kneeF -= 1.0 * c_; kneeB -= 0.9 * c_; }
   if (g.kick) { hipF = -0.5 + 1.8 * g.kick; kneeF = -0.9 * (1 - g.kick); }
   if (st.lie) { hipF = hipB = kneeF = kneeB = 0; }
   P.legF.top.rotation.z = hipF; P.legF.knee.rotation.z = kneeF; P.legB.top.rotation.z = hipB; P.legB.knee.rotation.z = kneeB;
   P.legF.end.rotation.z = seat > 0.5 ? 0 : -(hipF + kneeF) + rollF; P.legB.end.rotation.z = seat > 0.5 ? 0 : -(hipB + kneeB) + rollB; // soles stay flat
   // body bob / lean / sit drop
   P.body.position.y = gait ? -drop : Math.sin(t * 1.7 + a.id.length) * 0.0045 * k; /* idle: slow breathing */ P.body.position.y -= seat * (P.thigh * 0.95) + (g.crouch || 0) * k; P.body.rotation.z = -(g.lean + (moving ? (r ? 0.14 : 0.04) : 0) + (st.struggle ? Math.sin(t * 13) * 0.08 * st.struggle : 0));
+  if (WS) { const ph2 = Math.sin(gaitP * Math.PI * 2); P.body.rotation.z -= (WS.lean || 0) + (WS.sway || 0) * ph2 + (WS.wobble ? Math.sin(t * 2.3) * 0.1 : 0); if (WS.crouch) P.body.position.y -= WS.crouch * 0.1 * k; if (WS.hop) P.body.position.y += Math.abs(ph2) * WS.hop * 0.035 * k; if (WS.limp) P.body.position.y -= Math.max(0, ph2) * 0.03 * k; }
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
     let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL); sh = sol.sh * gk; el = sol.el * gk; }
-    else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { sh = 0.55; el = 0.9; } }
-    A.top.rotation.z = sh; A.knee.rotation.z = el; };
+    else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { sh = 0.55; el = 0.9; } }
+    if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
+  if (WS?.hands && gait && !F && !B) { if (WS.hands === 'front') { F = { x: 0.2 * k, y: -0.16 * k }; B = { x: 0.26 * k, y: -0.14 * k }; } else if (WS.hands === 'chest') { F = { x: 0.08 * k, y: -0.06 * k }; B = { x: 0.12 * k, y: -0.05 * k }; } else if (WS.hands === 'back') { F = { x: -0.14 * k, y: -0.3 * k }; B = { x: -0.06 * k, y: -0.3 * k }; } }
   if (st.talk && !F) { const c = Math.sin(t * 3.1), d = Math.sin(t * 5.3); F = { x: (0.22 + 0.06 * c) * k, y: (-0.12 + 0.08 * d) * k }; }
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
@@ -258,6 +281,7 @@ export function poseFlat(a, t, st) {
   arm('F', F); arm('B', B);
   // head: tilt, nod, look; face
   P.head.rotation.z = -(g.tilt || 0) - (PZ ? (PZ.tilt || 0) * 0.45 * PZ.w : 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0);
+  if (WS) P.head.rotation.z += -(WS.headDown || 0) * 0.5 + (WS.headBob ? Math.sin(gaitP * Math.PI * 4) * 0.07 * WS.headBob : 0) + (WS.look ? Math.sin(t * 3.1) * 0.18 : 0);
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
   const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; P.face.position.x = side ? FX.shift : 0;

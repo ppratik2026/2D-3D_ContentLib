@@ -134,6 +134,11 @@ details summary{cursor:pointer;margin:10px 0}
 /* v1.15 editor: actions / sounds tracks, palette, doctor, templates; settings library */
 .blk.act{background:#1f4a5c}.blk.act.face{background:#5c2f4a}.blk.sfx{background:#4a4a1f}
 .blk .rz{position:absolute;right:0;top:0;width:7px;height:100%;cursor:ew-resize;background:rgba(255,255,255,.18)}
+.blk .lz{position:absolute;left:0;top:0;width:6px;height:100%;cursor:ew-resize;background:rgba(255,255,255,.12)}.blk.msel{outline:2px solid #ffd400;outline-offset:-2px}
+.edguide{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #ffd400;pointer-events:none;z-index:9}.edbox{position:absolute;border:1px dashed #ffd400;background:rgba(255,212,0,.08);pointer-events:none;z-index:9}
+.edloop{position:absolute;top:0;height:100%;background:rgba(80,200,255,.12);border-left:2px solid #4cc3ff;border-right:2px solid #4cc3ff;pointer-events:none}
+#edCtx{position:fixed;z-index:200;background:#1d2230;border:1px solid #39425a;border-radius:8px;padding:4px;min-width:200px;box-shadow:0 8px 24px #0008}#edCtx button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 10px;border-radius:6px;cursor:pointer}#edCtx button:hover{background:#2d3550}#edCtx .sep{border-top:1px solid #39425a;margin:4px 0}
+.edtime{display:inline-flex;gap:4px;align-items:center}
 .edtrk.drop:hover{background:rgba(255,184,77,.05)}
 .edtabs{margin-bottom:8px}.edtabs .chip{cursor:pointer}
 .palg{margin:8px 0}.palg b{display:block;font-size:12px;opacity:.8;margin-bottom:3px}
