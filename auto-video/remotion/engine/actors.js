@@ -127,7 +127,7 @@ export async function createActor(kit, scene, ch, cast, opts = {}) {
     const map = mapRig(a.o); a.problems = rigProblems(map); if (!a.problems.length) scene.add(a.o); if (a.problems.length) throw new Error(`Not a standard humanoid rig: ${a.problems.join(', ')}. Use a Mixamo / VRoid / MakeHuman style rig.`);
     a.bones = map;
     a.o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
-      m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); tintGLB(m, ch); if (opts.toon) toonify(m, opts.toon);
+      m.material = Array.isArray(m.material) ? m.material.map((x) => cutAlpha(x.clone())) : cutAlpha(m.material.clone()); tintGLB(m, ch); if (opts.toon) toonify(m, opts.toon);
       const d = m.morphTargetDictionary; if (d) { const mk = MOUTH_KEYS.find((k) => k in d), sk = SMILE_KEYS.find((k) => k in d), bk = BLINK_KEYS.find((k) => k in d); if (mk || sk || bk) a.face.push({ m, mouth: d[mk], smile: d[sk], blink: d[bk] }); } } });
     a.o.traverse((b) => { if (b.isBone && !a.jaw && /jaw/i.test(b.name)) a.jaw = b; }); if (a.jaw) a.jawRest = a.jaw.quaternion.clone();
     const rest = SkeletonUtils.clone(g.scene); const rmap = mapRig(rest); tPose(rest, rmap);
@@ -167,6 +167,11 @@ function simplify(m, grad) { // MToon → MeshToonMaterial (much cheaper on soft
     // the outline pass ignores cut-out alpha (it would paint hidden cloth parts), so only outline fully opaque parts
     n.userData.outlineParameters = { visible: !(mat.transparent || (mat.alphaTest || 0) > 0 || /CLOTH|HAIR|Tops|Bottoms|Shoes/i.test(mat.name || '')) }; return n; };
   m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material); }
+// hair / eyebrows / eyelashes whose see-through part is the colour texture's own alpha: FBX files often link that same picture as the
+// "alpha map", which three.js reads from the GREEN channel (so dark hair vanishes) — use the picture's alpha as a cut-out instead
+function cutAlpha(mat) { const a = mat?.alphaMap, c = mat?.map; if (!a || !c) return mat;
+  if (a === c || a.image === c.image || (a.name && a.name === c.name) || (a.source && a.source === c.source)) { mat.alphaMap = null; mat.alphaTest = Math.max(0.4, mat.alphaTest || 0); mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; mat.needsUpdate = true; }
+  return mat; }
 function toonify(m, grad) {
   const conv = (mat) => { if (!mat || mat.isMeshToonMaterial || mat.isShaderMaterial) return mat; const n = new THREE.MeshToonMaterial({ map: mat.map || null, color: mat.color ? mat.color.clone() : new THREE.Color(1, 1, 1), gradientMap: grad, transparent: mat.transparent, opacity: mat.opacity, alphaTest: mat.alphaTest, side: mat.side }); n.name = mat.name; return n; };
   m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material); }

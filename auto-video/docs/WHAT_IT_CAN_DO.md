@@ -469,6 +469,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.45.1
+- 3D characters (.fbx / .glb): hair, eyebrows and eyelashes whose see-through part is in the colour picture no longer vanish.
+
 ## v1.45
 - **Blur in close shots** is the film "depth of field" look. Turn it off: editor → ✨ Effects (or 🎥 Camera) → "🔍 Background blur on close shots: ON/OFF" (also in ✨ Life & motion).
 - **🔤 Subtitles row** in the timeline: each dialogue line's subtitle (click → change the words or hide it), your own subtitles anywhere (🔤 Subtitle button, double-click the row), move / stretch them, subtitles on/off for the video. They show in the preview and are burned into the export.
