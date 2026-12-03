@@ -469,6 +469,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.44
+- Editor → Dialogue → "📋 Many lines with times": paste `1:03 Name: words` lines (optional `(emotion)`), check list, all voices made in one go, lip-sync per person, optional "keep the camera wide".
+- Lines dropped into empty time use up that time (later things keep their times); a line that runs over is given back by the next empty time.
+- A line's own camera now also wins over the automatic reaction shot.
+
 ## v1.43.1
 - Editor: a new dialogue line starts at the playhead (it used to go before the next line, or to the end of the scene when no line came after). Inside empty time the hold is split around the line; on top of a spoken line it goes right after it.
 - Line panel: "📍 Move this line to the playhead".

@@ -212,6 +212,12 @@ async function revoiceSafe(t_, busyMsg) { $('#edMsg').textContent = busyMsg || '
   catch (e) { const m = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); $('#edMsg').textContent = '⚠ ' + m; alert('Could not make the voices:\n\n' + m + '\n\nOpen Settings → Re-check models / voices, then try again.'); return null; } }
 // 💬 add a dialogue line from anywhere (tool bar, Dialogue track)
 function addLineAt(t, who) { const sc = sceneAt(t); seek(t); ED.sel = null; ED.tab = 'edit'; drawAll(); setTimeout(() => { const box = $('#nlText')?.closest('details'); if (box) { if (who && $('#nlWho') && [...$('#nlWho').options].some((o) => o.value === who)) $('#nlWho').value = who; box.open = true; box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.classList.add('flash'); $('#nlText').focus(); } }, 80); $('#edMsg').textContent = `💬 Type the line for scene ${sc.index + 1} at ${fmt(t)} on the right, then press "Add line & make the voice"`; }
+// v1.44: many dialogue lines at given times in one go (e.g. 1:03 Ravi, 1:10 Meena); camWide = the camera stays on the wide view for them
+async function addLinesBatch(items, camWide) { if (!items.length) return null; await api.call('editor:save', { id: ED.id, tl: strip(), snap: true, force: true }).catch(() => {});
+  const t_ = strip(); t_._addLines = items.map((it) => ({ scene: sceneAt(it.at).index, at: +(+it.at).toFixed(2), char: it.char, emotion: it.emotion || 'neutral', text: it.text, ...(camWide ? { camera: 'wide' } : {}) }));
+  const r = await revoiceSafe(t_, `Making ${items.length} voice${items.length > 1 ? 's' : ''}…`); if (!r) return null; ED.tl = r.tl; audio.src = r.audio; ED.sel = null; await reload(); drawAll();
+  const got = items.map((it) => { const m = ED.tl.lines.filter((l) => l.char === it.char && (l.hinglish === it.text || l.english === it.text)).sort((x, y) => Math.abs(x.start - it.at) - Math.abs(y.start - it.at))[0]; return { ...it, start: m?.start }; });
+  $('#edMsg').textContent = `💬 ${items.length} line${items.length > 1 ? 's' : ''} added ✓`; return got; }
 function itemOf(sel) { const [k, i] = sel.split(':'); const tl = ED.tl; const o = k === 'act' ? ed().acts?.[+i] : k === 'face' ? ed().faces?.[+i] : k === 'walk' ? ed().walks?.[+i] : k === 'sfx' ? tl.mix?.sfxList?.[+i] : k === 'mycam' ? ed().cams?.[+i] : k === 'text' ? ed().texts?.[+i] : k === 'pose' ? ed().poses?.[+i] : k === 'prop' ? ed().props?.[+i] : k === 'hold' ? ed().holds?.[+i] : k === 'show' ? ed().shows?.[+i] : null; return { k, o }; }
 // ---------- v1.30: sound wave, beats, markers, minimap, track lock / hide, one person only, fast preview ----------
 let waveSrc = '', waveJob = 0;
@@ -644,7 +650,7 @@ function bindSide(kind, idx) { const on = (sel, ev, fn) => { const el = $(sel); 
 const strip = () => { const t = { ...ED.tl }; delete t._forceWide; return t; };
 async function addPerson(castId, sc) { const t_ = strip(); t_._addChars = [{ scene: sc.index, castId }]; $('#edMsg').textContent = 'Adding the person…'; const r = await revoiceSafe(t_); if (!r) return; ED.tl = r.tl; audio.src = r.audio; await reload(); drawAll(); $('#edMsg').textContent = '➕ Added ✓'; }
 async function setBg(id, sc) { const b = (ED.backgrounds || []).find((x) => x.id === id); if (!b) return; const { url, tag, ...meta } = b; ED.tl.backgrounds[b.id] = meta; sc.background = b.id; ED.dirty = true; pushUndo(); await reload(); drawAll(); }
-window.__EDX = { get ED() { return ED; }, $, esc, fmt, seek, frame, drawAll, drawSide, drawTracks, addItem, addTurn, addLineAt, addCam, changed, pushUndo, chName, sceneAt, visChars, ed, is3D, play, palette, bindPalette, addPerson, setBg, copyPlaces, PCOL };
+window.__EDX = { addLinesBatch, get ED() { return ED; }, $, esc, fmt, seek, frame, drawAll, drawSide, drawTracks, addItem, addTurn, addLineAt, addCam, changed, pushUndo, chName, sceneAt, visChars, ed, is3D, play, palette, bindPalette, addPerson, setBg, copyPlaces, PCOL };
 
 // ---------- preview: drag people, pick walk targets ----------
 function drawMarks() { const c = $('#edOv'); const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!$('#edWide').checked) return; const info = window.AVEditor.info(ED.t); if (!info || !info.b) return;

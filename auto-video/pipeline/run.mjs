@@ -192,9 +192,9 @@ function placeAtTime(sc, nl, at, S) {
   const first = bt[0]?.[1] ?? S.btEnd;
   if (k < 0) { nl.pause = +Math.max(0, Math.min(5, at - (first ?? at))).toFixed(2) || undefined; B.splice(bt[0]?.[0] ?? B.length, 0, nl); return true; }
   const [j, tj] = bt[k]; const tNext = bt[k + 1]?.[1] ?? S.btEnd ?? at; const b = B[j];
-  if (b.type === 'shot') { const d = Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)); const head = at - tj, rest = d - head;
-    if (head < 1.5) { nl.pause = +Math.min(5, head).toFixed(2) || undefined; B.splice(j, 0, nl); return true; } // just before the hold
-    if (rest > 0.05) { b.seconds = +head.toFixed(2); b.manual = true; B.splice(j + 1, 0, nl, ...(rest >= 1.5 ? [{ ...b, seconds: +rest.toFixed(2), manual: true }] : [])); return true; } }
+  if (b.type === 'shot') { const d = b._cut ? Number(b.seconds) || 0 : tNext - tj; /* cut already by a later line of this same batch: only its first part is left here */ const head = at - tj, rest = d - head; // d = how long this empty time really lasts now
+    if (rest > 0.05 && head < 1.5) { nl.pause = +Math.min(5, head).toFixed(2) || undefined; b.seconds = +d.toFixed(2); b.manual = true; b.eat = true; B.splice(j, 0, nl); return true; } // the line goes first; the empty time after it shrinks by the line
+    if (rest > 0.05) { b.seconds = +head.toFixed(2); b.manual = true; b._cut = true; delete b.eat; B.splice(j + 1, 0, nl, { ...b, seconds: +rest.toFixed(2), manual: true, eat: true }); return true; } }
   nl.pause = +Math.max(0, Math.min(5, at - tNext)).toFixed(2) || undefined; // after the line / action that is playing at the playhead
   B.splice(j + 1, 0, nl); return true;
 }
@@ -207,10 +207,13 @@ function beatTimesFor(story, prev, si) { const S = prev.scenes?.[si]; if (S?.bt)
 export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
   let k = 0; const ref = []; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { ref[k] = { sc, b }; const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause', 'char', 'key']) if (l[f] != null) b[f] = l[f]; if (l.rec) b.rec = l.rec; else delete b.rec; if (l._del) b._del = true; } }
-  for (const add of prev._addLines || []) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.hinglish || add.text, hindi: add.hindi || add.text, english: add.english || add.text, ...(add.key ? { key: add.key } : {}), ...(add.rec ? { rec: add.rec } : {}), ...(add.tune ? { tune: add.tune } : {}) };
-    if (add.at == null || !placeAtTime(sc, nl, add.at, beatTimesFor(story, prev, add.scene))) { const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl); }
+  const BT = {}; const adds = [...(prev._addLines || [])].sort((a, b) => (b.at ?? -1) - (a.at ?? -1)); // latest first, so beat numbers of earlier ones stay right
+  for (const add of adds) if (add.at != null && !(add.scene in BT)) BT[add.scene] = beatTimesFor(story, prev, add.scene);
+  for (const add of adds) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { ...(add.camera ? { camera: String(add.camera) } : {}), type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.hinglish || add.text, hindi: add.hindi || add.text, english: add.english || add.text, ...(add.key ? { key: add.key } : {}), ...(add.rec ? { rec: add.rec } : {}), ...(add.tune ? { tune: add.tune } : {}) };
+    if (add.at == null || !placeAtTime(sc, nl, add.at, BT[add.scene])) { const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl); }
     if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
   (prev.scenes || []).forEach((s, i) => { if (story.scenes[i] && s.background && story.scenes[i].background !== undefined) story.scenes[i].background = s.background; }); // keep backgrounds changed in the editor
+  for (const sc of story.scenes) for (const b of sc.beats || []) delete b._cut;
   for (const op of prev._sceneOps || []) { const S = story.scenes; const i = Number(op.scene); if (!S[i]) continue; // editor: scenes on the timeline
     if (op.op === 'delete' && S.length > 1) S.splice(i, 1);
     else if (op.op === 'dup') { const c = JSON.parse(JSON.stringify(S[i])); for (const b of c.beats || []) { delete b.key; delete b._del; } S.splice(i + 1, 0, c); }

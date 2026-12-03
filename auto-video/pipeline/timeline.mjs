@@ -64,7 +64,7 @@ export function buildTimeline(story, opts) {
       } else if (b.type === 'card') {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
-        events.push({ kind: 'hold', d: Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
+        events.push({ kind: 'hold', d: b.eat ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
       } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)) });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });
@@ -156,12 +156,12 @@ export function finalize(tl) {
     sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
     const est = sc.index === 0 ? 1.8 : 1.4; shots.push({ t0: t, t1: t + est, type: 'wide' }); t += est;
     sc.events = []; const busy = {}; let lineN = 0, prevSpeaker = null; // a character finishes one gesture before the next action / gesture
-    sc.bt = []; for (const e of sc._events) { if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
+    sc.bt = []; let span_ = 0, owe_ = 0; for (const e of sc._events) { const lastSpan = span_; span_ = 0; const t_in = t; if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
       if (e.kind === 'line') {
-        const l = e.ref; t += Math.max(0, Math.min(5, Number(l.pause) || 0)); /* editor: a pause before the line */ l.start = t; l.end = t + l.duration; t = l.end + 0.32;
+        const l = e.ref; t += Math.max(0, Math.min(5, Number(l.pause) || 0)); /* editor: a pause before the line */ l.start = t; l.end = t + l.duration; t = l.end + 0.32; span_ = t - t_in;
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
         const dir = director(sc, l, lineN++, prevSpeaker, tl.story);
-        if (dir.react && l.duration > 3.6) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }
+        if (dir.react && l.duration > 3.6 && !(l._beat?.camera && l.char !== 'narrator')) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }
         else if (l._beat?.camera && l.char !== 'narrator') shots.push({ t0: l.start - 0.15, t1: t, type: l._beat.camera, char: l.char, listener: dir.listener }); // the script's own camera for this line
         else shots.push({ t0: l.start - 0.15, t1: t, type: dir.type, char: l.char, listener: dir.listener });
         if (l.char !== 'narrator') prevSpeaker = l.char;
@@ -183,7 +183,7 @@ export function finalize(tl) {
         t = Math.max(t, g0) + (e.kind === 'crowd' ? 0 : 0.25);
       } else if (e.kind === 'card') {
         (tl.cards ||= []).push({ text: e.text, t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
-      } else if (e.kind === 'hold') {
+      } else if (e.kind === 'hold') { if (e.eat) { const left = e.d - lastSpan - owe_; owe_ = Math.max(0, -left); e.d = Math.max(0, left); } /* a long line that runs over: the next empty time gives the rest back */ /* editor: a line dropped into empty time uses that time (what comes after keeps its time) */ if (e.d < 0.05) continue;
         shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined, ...(e.speed ? { speed: e.speed } : {}) }); t += e.d;
       } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; tl.poses.push({ scene: sc.index, char: e.char, at: +(t - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)) });
       } else if (e.kind === 'text') { tl.texts.push({ scene: sc.index, at: +(t - sc.start).toFixed(2), dur: e.dur, text: e.text, sub: e.sub, style: e.style, anim: 'auto' });

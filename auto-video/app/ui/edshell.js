@@ -52,6 +52,7 @@ function lib() {
     const L = E.tl.lines.map((l, i) => [l, i]).filter(([l]) => l.scene === sc.index);
     h = head('💬 Dialogue & voice', `Scene ${sc.index + 1}: click a line to change its words, voice, speed or emotion. Double-click a person's row in the timeline to add a line there.`)
       + `<button class="bigbtn primary" data-act="addline"><span>➕</span><div><b>Add a dialogue line</b><small>at the playhead · type or record your voice</small></div></button>`
+      + `<button class="bigbtn" data-act="linelist"><span>📋</span><div><b>Many lines with times</b><small>paste: 1:03 Ravi: … · 1:10 Meena: … — all at once, lips move by themselves</small></div></button>`
       + L.map(([l, i]) => `<div class="lrow" data-line="${i}"><b style="color:${colorOf(l.char)}">${esc(x.chName(l.char))}</b><span>${esc(l.hinglish)}</span></div>`).join('') || '<div class="small muted">No lines in this scene.</div>';
   } else if (S.cat === 'fx') {
     h = head('✨ Effects', 'Make it alive and cinematic.')
@@ -87,6 +88,7 @@ $('#edLib').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
   if (k === 'charai') window.AVCharMaker?.(); else if (k === 'char3d') window.AVChar3D?.();
   else if (k === 'addline') x.addLineAt(E.t, E.palChar);
+  else if (k === 'linelist') openLineList();
   else if (k === 'life') $('#edLife')?.click();
   else if (k === 'scene') { E.sel = null; E.tab = 'edit'; x.drawAll(); $('#edSide').scrollTop = 0; msg('Scene settings are on the right →'); }
   else if (k === 'copyplaces') { const nx = E.tl.scenes[sc.index + 1]; if (!nx) msg('There is no next scene.'); else x.copyPlaces(sc, [nx]); }
@@ -148,3 +150,38 @@ window.AVCharMakerSaved = async (c) => { const E = X()?.ED; if (!E || $('#edModa
 window.AVShell = { lib: () => lib(), opened() { const E = X().ED; E.view = S.view || 'person'; $('#edView').value = E.view; $('#edTitle').innerHTML = `<span class="dimtag">${X().is3D() ? '3D' : '2D'}</span>${esc(E.tl.story?.title || E.tl.title || 'My video')}`; lastSi = -1; S.q = ''; drawSteps(); lib(); X().drawTracks(); },
   tick() { const E = X()?.ED; if (!E) return; const si = X().sceneAt(E.t).index; if (si !== lastSi) { lastSi = si; if (['chars', 'bgs', 'voice', 'acting', 'objects'].includes(S.cat)) lib(); } }, openCat };
 window.__shell = () => ({ cat: S.cat, step: S.step, float: !!$('#edFloat'), floatBtns: document.querySelectorAll('#edFloat .fg button').length, libCards: document.querySelectorAll('#edLib .pcard, #edLib .bgc, #edLib .chip.pal, #edLib .lrow, #edLib .bigbtn').length, personRows: document.querySelectorAll('#edTracks .edtrk.person').length, view: X()?.ED?.view });
+
+// ---------- v1.44: 📋 many dialogue lines with times ----------
+const DL = document.createElement('div'); DL.id = 'dlModal'; DL.className = 'modal'; DL.hidden = true;
+DL.innerHTML = `<div class="card wide dlm"><div class="qhead"><div><b>📋 Dialogue with times</b><div class="small muted">One line each: <code>time  Name: words</code>. The voice is made for every line and the person's lips move with it — they stay where they are.</div></div><div class="btns"><button id="dlClose" class="ghost">✕ Close</button></div></div>
+  <div class="dlgrid"><div><textarea id="dlText" rows="12" placeholder="1:03 Ravi: Aaj meeting me sab aa gaye?\n1:10 Meena: Haan, bas Sunil late hai.\n1:16 Sunil (worried): Sorry sorry, traffic tha!\n1:22 Boss (angry): Chalo shuru karte hain."></textarea>
+    <label class="check"><input type="checkbox" id="dlWide" checked> Keep the camera wide (everyone in the picture, no close-ups)</label>
+    <div class="btns"><button id="dlAt" class="ghost" type="button">⏱ Insert the playhead time</button><button id="dlGo" class="primary" type="button">💬 Add all lines</button></div><div id="dlMsg" class="small"></div></div>
+  <div><div class="small"><b>People</b> <span class="muted">(click a name to add it)</span></div><div id="dlPeople" class="dlpeople"></div><div class="small"><b>Check</b></div><div id="dlCheck" class="dlcheck"></div>
+    <div class="small muted">Time: <code>1:03</code>, <code>1:03.5</code>, <code>0:01:03</code> or <code>63s</code>. Feeling (optional): <code>Ravi (happy): …</code> — happy, sad, angry, surprised, scared, worried, tired. If someone is still talking at that time, the next line starts right after.</div></div></div></div>`;
+document.body.appendChild(DL);
+const dlPeople = () => { const x = X(); const ch = (x?.ED?.tl?.story?.characters || []).filter((c) => !c.hidden && c.id !== 'narrator'); const seen = {}; return [...ch.map((c) => { const n = x.chName(c.id); seen[n] = (seen[n] || 0) + 1; return { id: c.id, name: seen[n] > 1 ? `${n} ${seen[n]}` : n }; }), { id: 'narrator', name: 'Narrator' }]; };
+const tsec = (s) => { s = s.trim().replace(/s$/i, ''); if (/^\d+(\.\d+)?$/.test(s)) return +s; const p = s.split(':').map(Number); if (p.some((n) => !Number.isFinite(n))) return NaN; return p.reduce((a, n) => a * 60 + n, 0); };
+function dlParse(txt) { const P = dlPeople(); const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, '');
+  const find = (n) => { const k = norm(n); if (!k) return null; return P.find((p) => norm(p.name) === k || norm(p.id) === k) || P.find((p) => norm(p.name).startsWith(k) || norm(p.name.split(/\s+/)[0]) === k) || null; };
+  return txt.split(/\n/).map((raw, i) => { const line = raw.trim(); if (!line) return null; const m = line.match(/^\[?((?:\d+:)?\d+:\d+(?:\.\d+)?|\d+(?:\.\d+)?s?)\]?\s*[-|,.]?\s*([^:：]+?)\s*(?:\(([a-z]+)\))?\s*[:：]\s*(.+)$/i);
+    if (!m) return { n: i + 1, raw: line, err: 'Write it like:  1:03 Ravi: words' };
+    const at = tsec(m[1]), who = find(m[2]), emo = (m[3] || '').toLowerCase(); if (!Number.isFinite(at)) return { n: i + 1, raw: line, err: 'Time not clear' };
+    if (!who) return { n: i + 1, raw: line, err: `No person called "${m[2].trim()}" in this video` };
+    return { n: i + 1, at, char: who.id, name: who.name, emotion: EMOS_.includes(emo) ? emo : 'neutral', text: m[4].trim() }; }).filter(Boolean); }
+const EMOS_ = ['happy', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral'];
+function dlCheck() { const x = X(); const L = dlParse($('#dlText').value); const dur = x?.ED?.tl?.duration || 0;
+  $('#dlCheck').innerHTML = L.map((l) => l.err ? `<div class="bad">Line ${l.n}: ⚠ ${esc(l.err)}</div>` : `<div><b>${x.fmt(l.at)}</b> <span style="color:${colorOf(l.char)}">${esc(l.name)}</span>${l.emotion !== 'neutral' ? ' · ' + l.emotion : ''} — ${esc(l.text.slice(0, 60))}${l.at > dur ? ' <i class="bad">(after the end — goes at the end)</i>' : ''}</div>`).join('') || '<div class="small muted">Nothing yet.</div>';
+  return L; }
+function openLineList() { DL.hidden = false; $('#dlPeople').innerHTML = dlPeople().map((p) => `<button type="button" class="chip" data-dlp="${esc(p.name)}" style="border-color:${colorOf(p.id)}">${esc(p.name)}</button>`).join(''); dlCheck(); $('#dlText').focus(); }
+const dlIns = (s) => { const ta = $('#dlText'); const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + s + ta.value.slice(ta.selectionEnd ?? a); ta.selectionStart = ta.selectionEnd = a + s.length; ta.focus(); dlCheck(); };
+DL.addEventListener('input', (e) => { if (e.target.id === 'dlText') dlCheck(); });
+DL.addEventListener('click', async (e) => { const x = X();
+  if (e.target.closest('#dlClose')) { DL.hidden = true; return; }
+  const p = e.target.closest('[data-dlp]'); if (p) { dlIns(p.dataset.dlp + ': '); return; }
+  if (e.target.closest('#dlAt')) { const ta = $('#dlText'); const a = ta.selectionStart ?? ta.value.length; dlIns((a && ta.value[a - 1] !== '\n' ? '\n' : '') + x.fmt(x.ED.t).replace(/^0(\d:)/, '$1') + ' '); return; }
+  if (e.target.closest('#dlGo')) { const L = dlCheck(); const bad = L.filter((l) => l.err); if (bad.length) { $('#dlMsg').textContent = `⚠ Fix ${bad.length} line${bad.length > 1 ? 's' : ''} first (see Check).`; return; } if (!L.length) { $('#dlMsg').textContent = 'Type at least one line.'; return; }
+    const b = $('#dlGo'); b.disabled = true; $('#dlMsg').textContent = `Making ${L.length} voices… (a few seconds per line)`;
+    try { const got = await x.addLinesBatch(L, $('#dlWide').checked); if (got) { $('#dlMsg').innerHTML = '✓ Added: ' + got.map((g) => `${esc(g.name)} ${x.fmt(g.start ?? g.at)}`).join(' · '); $('#dlText').value = ''; dlCheck(); lib(); } else $('#dlMsg').textContent = '⚠ Could not add the lines.'; }
+    catch (err) { $('#dlMsg').textContent = '⚠ ' + String(err.message || err); } finally { b.disabled = false; } } });
+window.__dl = { parse: dlParse, open: openLineList };
