@@ -302,3 +302,13 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .dlpeople{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.dlpeople .chip{border:1px solid;background:transparent;color:inherit;border-radius:14px;padding:3px 10px;cursor:pointer}
 .dlcheck{max-height:260px;overflow:auto;font-size:12.5px;display:grid;gap:4px;margin:6px 0 10px;padding:8px;border-radius:8px;background:rgba(127,127,127,.08)}.dlcheck .bad{color:#ff7a7a}
 @media (max-width:820px){.dlgrid{grid-template-columns:1fr}}
+/* v1.45 — subtitles / music / effects rows, transitions */
+.edtrk.subtrk{background:rgba(255,255,255,.025)}.edtrk.subtrk.off .blk.lsub{opacity:.35}
+.blk.lsub{background:#33363f;color:#e8e8e8;top:2px;height:12px!important;line-height:12px!important;font-size:10px}.blk.lsub.mine{background:#2f5470}.blk.lsub.muted{background:#3a2a2a;text-decoration:line-through;opacity:.6}
+.blk.msub{background:#1f6fa8;top:15px!important;height:13px!important;line-height:13px!important;font-size:10px;z-index:2}
+.blk.mclip{background:#2f5a6e}.blk.mclip.k-cut{background:repeating-linear-gradient(45deg,#5a2a2a,#5a2a2a 6px,#6e3030 6px,#6e3030 12px)}.blk.mclip.k-vol{background:#4a4a6e}.blk.mclip.k-track{background:#2f6e4a}
+.blk.vfx{background:linear-gradient(90deg,#7a2f8c,#b0407a)}
+.trmk{position:absolute;top:4px;width:22px;height:22px;line-height:22px;text-align:center;z-index:4;color:#ffd400;font-size:15px;cursor:pointer;text-shadow:0 0 4px #000}.trmk:hover,.trmk.sel{transform:scale(1.3);color:#fff}
+.trpick{display:flex;flex-wrap:wrap;gap:5px}
+.edlib .fxgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px}.edlib .fxgrid button{padding:7px 6px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#eee;font-size:12px;cursor:pointer;text-align:left}.edlib .fxgrid button:hover{border-color:#a78bfa}
+.edtrk.subtrk{height:30px}

@@ -29,6 +29,7 @@ function drawSteps() {
 function openCat(cat, { step = true } = {}) { S.cat = cat; S.open = true; if (step) S.step = STEP_OF[cat] ?? S.step; $('.edgrid').classList.remove('libclosed'); drawSteps(); lib(); }
 
 // ---------- the library on the left ----------
+const blurBtn = (E) => { const on = (E.tl.edits?.life?.dof ?? 1) > 0; return `<button class="bigbtn" data-act="blur"><span>🔍</span><div><b>Background blur on close shots: ${on ? 'ON' : 'OFF'}</b><small>${on ? 'click to keep the background sharp in close-ups' : 'click to blur the background again in close-ups (film look)'}</small></div></button>`; };
 function lib() {
   const x = X(); if (!x?.ED) return; const E = x.ED; const sc = x.sceneAt(E.t); const box = $('#edLib'); let h = '';
   const head = (t, sub) => `<h3>${t}</h3><div class="lsub">${sub}</div>`;
@@ -55,7 +56,9 @@ function lib() {
       + `<button class="bigbtn" data-act="linelist"><span>📋</span><div><b>Many lines with times</b><small>paste: 1:03 Ravi: … · 1:10 Meena: … — all at once, lips move by themselves</small></div></button>`
       + L.map(([l, i]) => `<div class="lrow" data-line="${i}"><b style="color:${colorOf(l.char)}">${esc(x.chName(l.char))}</b><span>${esc(l.hinglish)}</span></div>`).join('') || '<div class="small muted">No lines in this scene.</div>';
   } else if (S.cat === 'fx') {
-    h = head('✨ Effects', 'Make it alive and cinematic.')
+    h = head('✨ Effects', 'Click an effect = it goes on the Effects row at the playhead (or on the part you selected on the time ruler). Drag / stretch it there.')
+      + `<div class="fxgrid">${Object.entries(x.VFX).map(([k, v]) => `<button type="button" data-fx="${k}">${esc(v)}</button>`).join('')}</div>`
+      + blurBtn(E) + `<button class="bigbtn" data-act="trans"><span>◆</span><div><b>Transitions between scenes</b><small>click a ◆ on the Scenes row — fade, white flash, wipe, whip, zoom, glitch…</small></div></button>`
       + [['life', '✨', 'Life & motion', 'breathing, listening, smooth moves, camera breath'], ['scene', '🌿', 'Background life', 'birds, leaves, fan, rain… + speed'], ['scene', '🎨', 'Colour look', 'warm, cool, film, night…'], ['scene', '🎬', 'Scene transition', 'fade, wipe, whip, zoom…']].map(([a, ic, t, s]) => `<button class="bigbtn" data-act="${a}"><span>${ic}</span><div><b>${t}</b><small>${s}</small></div></button>`).join('');
   } else if (S.cat === 'ready') {
     h = head('📐 Ready-made', 'Re-use what you made before.')
@@ -71,7 +74,10 @@ function lib() {
   } else {
     const keys = { acting: ['turn', 'acts', 'face', 'look', 'poses', 'my'], objects: ['props', 'hold'], camera: ['cam'], text: ['text'], audio: ['sfx'] }[S.cat] || [];
     const T = { acting: ['🤸 Acting', 'Click = add at the playhead for the person chosen. Or drag onto their row in the timeline.'], objects: ['🪑 Objects', 'Place a picture in the scene, or put it in a hand.'], camera: ['🎥 Camera', 'Click = a camera angle at the playhead. Drag onto the Camera track for another time.'], text: ['🔤 Text', 'Click = add a text at the playhead, then type on the right.'], audio: ['🔊 Sound', 'Click = a sound effect at the playhead. Music and volumes are below the timeline.'] }[S.cat];
-    h = head(T[0], T[1]) + `<div id="libPal" data-keys="${keys.join(',')}"></div>`;
+    const pre = S.cat === 'text' ? `<button class="bigbtn primary" data-act="sub"><span>🔤</span><div><b>Add a subtitle</b><small>at the playhead (or the selected part) · type the words on the right</small></div></button><button class="bigbtn" data-act="subson"><span>${E.tl.edits?.subsOn === false ? '🚫' : '✅'}</span><div><b>Subtitles in this video: ${E.tl.edits?.subsOn === false ? 'OFF' : 'ON'}</b><small>click to turn ${E.tl.edits?.subsOn === false ? 'on' : 'off'} · click a subtitle on the 🔤 row to change its words</small></div></button><div class="lsub" style="margin:8px 0 4px"><b>Text on screen</b></div>`
+      : S.cat === 'audio' ? Object.entries(x.MCL).map(([k, v]) => `<button class="bigbtn" data-mus="${k}"><span>${v.split(' ')[0]}</span><div><b>${esc(v.slice(v.indexOf(' ') + 1))}</b><small>${k === 'cut' ? 'cut the background music on a part' : k === 'vol' ? 'make the music quieter (or louder) on a part' : 'a different song on a part (from your music library or a file)'}</small></div></button>`).join('') + '<div class="small muted" style="margin:4px 0 8px">Tip: drag on the time ruler to select the part first.</div><div class="lsub"><b>Sound effects</b></div>'
+      : S.cat === 'camera' ? blurBtn(E) : '';
+    h = head(T[0], T[1]) + pre + `<div id="libPal" data-keys="${keys.join(',')}"></div>`;
   }
   box.innerHTML = h;
   const pal = box.querySelector('#libPal');
@@ -85,10 +91,16 @@ $('#edLib').addEventListener('click', async (e) => {
   const al = e.target.closest('[data-addlib],[data-addstory]'); if (al) { const id = al.dataset.addlib || al.dataset.addstory; al.style.opacity = 0.5; await x.addPerson(id, sc); lib(); return; }
   const b = e.target.closest('[data-bg]'); if (b) { msg('Changing the background…'); await x.setBg(b.dataset.bg, sc); msg(`🏞 Scene ${sc.index + 1}: new background`); lib(); return; }
   const l = e.target.closest('[data-line]'); if (l) { const ln = E.tl.lines[+l.dataset.line]; E.sel = 'line:' + l.dataset.line; E.tab = 'edit'; x.seek(ln.start + 0.05); x.drawAll(); return; }
+  const fx = e.target.closest('[data-fx]'); if (fx) { x.addFx(fx.dataset.fx); return; }
+  const mu = e.target.closest('[data-mus]'); if (mu) { x.addMusic(mu.dataset.mus); return; }
   const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
   if (k === 'charai') window.AVCharMaker?.(); else if (k === 'char3d') window.AVChar3D?.();
   else if (k === 'addline') x.addLineAt(E.t, E.palChar);
   else if (k === 'linelist') openLineList();
+  else if (k === 'sub') x.addSub();
+  else if (k === 'subson') { const ed_ = (E.tl.edits ||= {}); ed_.subsOn = ed_.subsOn === false ? undefined : false; x.changed(); x.drawAll(); lib(); msg(ed_.subsOn === false ? '🚫 Subtitles off for this video' : '✅ Subtitles on'); }
+  else if (k === 'blur') { const L = ((E.tl.edits ||= {}).life ||= {}); L.dof = (L.dof ?? 1) ? 0 : 1; x.changed(); window.AVEditor.invalidate?.(); x.frame(); lib(); msg(L.dof ? '🔍 Background blur on close shots: ON' : '🔍 Background blur: OFF — backgrounds stay sharp'); }
+  else if (k === 'trans') { const sc2 = E.tl.scenes[Math.max(1, sc.index)] || E.tl.scenes[1]; if (!sc2) msg('There is only one scene.'); else { E.sel = 'trans:' + sc2.index; E.tab = 'edit'; x.drawAll(); } }
   else if (k === 'life') $('#edLife')?.click();
   else if (k === 'scene') { E.sel = null; E.tab = 'edit'; x.drawAll(); $('#edSide').scrollTop = 0; msg('Scene settings are on the right →'); }
   else if (k === 'copyplaces') { const nx = E.tl.scenes[sc.index + 1]; if (!nx) msg('There is no next scene.'); else x.copyPlaces(sc, [nx]); }

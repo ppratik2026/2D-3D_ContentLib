@@ -17,6 +17,7 @@ export const GRADES = { warm: { label: '☀️ Warm', f: (a) => `sepia(${0.22 * 
   vivid: { label: '🌈 Vivid', f: (a) => `saturate(${1 + 0.45 * a}) contrast(${1 + 0.1 * a})` }, bw: { label: '⚫ Black & white', f: (a) => `grayscale(${Math.min(1, a)}) contrast(${1 + 0.15 * a})` },
   dramatic: { label: '🎭 Dramatic', f: (a) => `contrast(${1 + 0.3 * a}) saturate(${1 - 0.15 * a}) brightness(${1 - 0.08 * a})` }, dreamy: { label: '💭 Dreamy (soft)', f: (a) => `brightness(${1 + 0.08 * a}) saturate(${1 + 0.1 * a}) blur(${0.6 * a}px)` },
   sunset: { label: '🌇 Golden hour', f: (a) => `sepia(${0.3 * a}) saturate(${1 + 0.3 * a}) hue-rotate(${-15 * a}deg)` }, horror: { label: '👻 Horror green', f: (a) => `grayscale(${0.5 * a}) contrast(${1 + 0.35 * a}) brightness(${1 - 0.2 * a}) hue-rotate(${80 * a}deg)` } };
+export const SUBPREV = { on: false }; // the editor shows the subtitles in its preview (the export burns them in afterwards)
 export function makeComposer(W, H) {
   const grains = Array.from({ length: 6 }, (_, k) => { const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const x = c.getContext('2d'); const d = x.createImageData(c.width, c.height);
     let s = 1234 + k * 777; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = (s / 2147483647) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; });
@@ -27,6 +28,12 @@ export function makeComposer(W, H) {
     for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; }
   function box(ctx, x, y, w, h, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
 
+  // v1.45 editor preview of the subtitles that will be burned in (dialogue with your changes + your own subtitles)
+  function subPreview(ctx, tl, t) { if (!SUBPREV.on || tl.edits?.subsOn === false) return; const lang = tl.bubbleLang || tl.buildOpts?.language || 'hinglish'; const txt = (l) => l.sub ?? (lang === 'hindi' ? l.hindi || l.hinglish : lang === 'english' ? l.english || l.hinglish : l.hinglish || l.hindi);
+    let s = null; for (const x of tl.edits?.subs || []) if (t >= x.t0 && t < x.t1) s = { text: x.text, a: Math.min(1, (t - x.t0) / 0.1, (x.t1 - t) / 0.1) };
+    if (!s) { const l = tl.lines.find((x) => t >= x.start && t < x.end + 0.15 && !x.subHide); if (l) s = { text: txt(l), name: l.char === 'narrator' ? '' : tl.story.characters.find((c) => c.id === l.char)?.name, a: 1 }; }
+    if (!s || !String(s.text || '').trim()) return; ctx.save(); ctx.globalAlpha = Math.max(0, s.a); ctx.font = `700 34px ${FONT}`; ctx.textAlign = 'center'; const lines = wrap(ctx, s.text, W * 0.84); const lh = 44, bottom = H * 0.92;
+    lines.forEach((ln, i) => { const y = bottom - (lines.length - 1 - i) * lh; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(ln, W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(ln, W / 2, y); }); ctx.restore(); }
   function subtitle(ctx, tl, t) {
     const style = tl.subs; if (style === 'none') return;
     const l = tl.lines.find((x) => t >= x.start - 0.05 && t < x.end + 0.25); if (!l) return;
@@ -115,11 +122,34 @@ export function makeComposer(W, H) {
     if (s.speed === 'slow' || s.speed === 'superslow') vignette(ctx, 0.18); }
   function blurAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0; const d = t - s.t0;
     if (s.type === 'whip_pan') return d < 0.35 ? 14 * (1 - d / 0.35) : 0; if (s.type === 'crash_zoom') return d < 0.3 ? 5 * (1 - d / 0.3) : 0; if (s.type === 'rack_focus') return d < 1.4 ? 7 * (1 - Math.min(1, Math.max(0, (d - 0.2) / 1.0))) : 0; if (s.type === 'fpv') return 0.8; return 0; }
+  // v1.45 effect clips on the timeline (Effects track): edits.vfx = [{ t0, t1, kind, amt }] — eased in / out
+  function vfxAt(tl, t, frame) { const L = tl.edits?.vfx; const V = { f: '', z: 1, dx: 0, dy: 0, flash: 0, glitch: 0, vig: 0, black: 0, white: 0, bars: 0 }; if (!L?.length || tl._noVfx) return V;
+    for (const x of L) { if (!(t >= x.t0 && t < x.t1)) continue; const a = Math.max(0, Math.min(2, Number(x.amt ?? 1))); const u = (t - x.t0) / Math.max(0.05, x.t1 - x.t0); const e = Math.min(1, (t - x.t0) / 0.25, (x.t1 - t) / 0.25); const k = e * a;
+      switch (x.kind) {
+        case 'shake': V.dx += (hash(frame, 11) - 0.5) * 22 * k; V.dy += (hash(frame, 12) - 0.5) * 16 * k; V.z = Math.max(V.z, 1 + 0.04 * k); break;
+        case 'flash': { const d = t - x.t0; V.flash = Math.max(V.flash, d < 0.45 ? (1 - d / 0.45) * Math.min(1, a) : 0); break; }
+        case 'bw': V.f += ` grayscale(${Math.min(1, k)})`; break;
+        case 'flashback': V.f += ` sepia(${0.7 * Math.min(1, k)}) contrast(${1 - 0.08 * k}) brightness(${1 + 0.05 * k})`; V.vig = Math.max(V.vig, 0.35 * k); break;
+        case 'blur': V.f += ` blur(${(5 * k).toFixed(1)}px)`; break;
+        case 'dream': V.f += ` blur(${(1.5 * k).toFixed(1)}px) brightness(${1 + 0.1 * k}) saturate(${1 + 0.2 * k})`; V.white = Math.max(V.white, 0.12 * k); break;
+        case 'zoomin': V.z *= 1 + 0.18 * a * (u * u * (3 - 2 * u)); break;
+        case 'zoomout': V.z *= 1 + 0.18 * a * (1 - u * u * (3 - 2 * u)); break;
+        case 'punch': { const d = t - x.t0; V.z *= 1 + 0.22 * a * (d < 0.12 ? d / 0.12 : Math.max(0, 1 - (d - 0.12) / 0.35)); break; }
+        case 'pulse': V.z *= 1 + 0.045 * k * Math.max(0, Math.sin(t * Math.PI * 2 * 1.2)) ** 4; V.vig = Math.max(V.vig, 0.3 * k); V.f += ` saturate(${1 + 0.2 * k})`; break;
+        case 'glitch': V.glitch = Math.max(V.glitch, 0.6 * k); break;
+        case 'vignette': V.vig = Math.max(V.vig, 0.6 * k); break;
+        case 'dark': V.f += ` brightness(${1 - 0.45 * Math.min(1, k)})`; break;
+        case 'fadeblack': V.black = Math.max(V.black, Math.min(1, u * 1.15) * Math.min(1, a)); break;
+        case 'fadein': V.black = Math.max(V.black, (1 - Math.min(1, u * 1.15)) * Math.min(1, a)); break;
+        case 'bars': V.bars = Math.max(V.bars, e * Math.min(1, a)); break;
+        case 'thunder': { const d = (t - x.t0) % 2.2; V.flash = Math.max(V.flash, d < 0.1 ? 0.85 * a : d > 0.2 && d < 0.28 ? 0.45 * a : 0); V.f += ` brightness(${1 - 0.25 * Math.min(1, k)})`; break; }
+      } }
+    return V; }
   loadTextFonts();
-  return function compose(ctx, src, tl, t, frame) {
+  return function compose(ctx, src, tl, t, frame) { const VX = vfxAt(tl, t, frame);
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
     const GR = tl.edits?.grade?.[sc.index]; ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (GR && GRADES[GR.preset]) f = (f === 'none' ? '' : f + ' ') + GRADES[GR.preset].f(Number(GR.amount ?? 1)); if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
-    ctx.filter = f; if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    if (VX.f) f = (f === 'none' ? '' : f) + VX.f; ctx.filter = f || 'none'; if (VX.z !== 1 || VX.dx || VX.dy) { ctx.translate(W / 2 + VX.dx, H / 2 + VX.dy); ctx.scale(VX.z, VX.z); ctx.translate(-W / 2, -H / 2); } if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
     if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
     const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
     if (GR) { if (Number(GR.vignette) > 0) vignette(ctx, Math.min(0.9, Number(GR.vignette) * 0.45)); if (Number(GR.grain) > 0) grain(ctx, frame, Math.min(0.5, Number(GR.grain) * 0.12)); }
@@ -140,7 +170,10 @@ export function makeComposer(W, H) {
     if (look === 'vivid') vignette(ctx, 0.2);
     for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     shotLook(ctx, tl, t, frame); { const tf2 = transFx(tl, t); if (tf2?.kind === 'glitch') glitch(ctx, tf2.k, frame); if (tf2?.kind === 'zoom' || tf2?.kind === 'whip') { ctx.save(); ctx.globalAlpha = 0.25 * tf2.k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } }
+    if (VX.vig) vignette(ctx, Math.min(0.9, VX.vig)); if (VX.glitch) glitch(ctx, VX.glitch, frame); if (VX.white) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(255,255,255,${VX.white})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (VX.bars) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.1 * VX.bars); ctx.fillRect(0, H - H * 0.1 * VX.bars, W, H * 0.1 * VX.bars); }
+    if (VX.flash) { ctx.save(); ctx.globalAlpha = Math.min(1, VX.flash); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } if (VX.black) { ctx.save(); ctx.globalAlpha = Math.min(1, VX.black); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     drawTexts(ctx, textsOf(tl), t, W, H, frame);
-    transition(ctx, tl, t); subtitle(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
+    transition(ctx, tl, t); subtitle(ctx, tl, t); subPreview(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
   };
 }

@@ -123,6 +123,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   for (const ch of story.characters) if (ch.voice && !pinned[ch.id] && !pinUsed.has(ch.voice) && /^en_/.test(ch.voice) === (vlang === 'en')) { pinned[ch.id] = ch.voice; pinUsed.add(ch.voice); } /* saved characters keep their voice */
   if (vlang === 'en' && pinned.narrator === 'm_psi') pinned.narrator = 'en_m_michael';
   voices = castVoices(story.characters, pinned, vlang);
+  if (opts.restore?.voicesMap) voices = { ...voices, ...opts.restore.voicesMap }; // editing a finished video again: the same voices
   stage('voice', 0, tl.lines.length, `Voices 0/${tl.lines.length} lines`);
   await speakAll(tl.lines, voices, path.join(work, 'voice'), (m) => step('voice', m), (d, n) => stage('voice', d, n, `Voices ${d}/${n} lines`));
   finalize(tl); check();
@@ -130,6 +131,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
   if (opts.edit) { // timeline editor before the render (every style: 2D and 3D)
+    if (opts.restore) { const R = opts.restore; if (R.edits) tl.edits = R.edits; if (R.mix) tl.mix = { ...(tl.mix || {}), ...R.mix }; if (R.cast) tl.cast = { ...(tl.cast || {}), ...R.cast }; step('voice', `Your editor changes from "${R.from || 'the old video'}" are back`); }
     fs.writeFileSync(path.join(work, 'edit_timeline.json'), JSON.stringify(tl)); mixAuto(tl, CATEGORIES[category].mood, path.join(pubDir, 'mix.wav'));
     step('voice', 'Ready to edit — open the editor', { title: story.title }); return { edit: true, id, story, duration: tl.duration }; }
   }
@@ -147,6 +149,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   fs.writeFileSync(path.join(work, 'timeline.json'), JSON.stringify(clean)); fs.writeFileSync(path.join(work, 'render_ready.json'), JSON.stringify({ subStyle })); /* checkpoint: a restart continues with the render */
   return finish(clean, subStyle);
   async function finish(clean, subStyle) {
+  if (clean.edits?.subsOn === false) subStyle = { ...subStyle, off: true }; else if (clean.edits?.subsOn === true && subStyle.off) subStyle = { ...subStyle, off: false }; // editor: subtitles on / off
   const mixFile = path.join(pubDir, 'mix.wav');
   const out = path.join(work, 'video_clean.mp4');
   const onProgress = (p, frames, secs) => { step('render', `Rendering ${(p * 100).toFixed(0)}% (${frames}/${clean.durationInFrames} frames)`, { progress: p, eta: p > 0.02 ? secs / p - secs : null, stage: { name: 'render', done: frames, total: clean.durationInFrames, label: `Frames ${frames}/${clean.durationInFrames}` } }); };
@@ -206,7 +209,7 @@ function beatTimesFor(story, prev, si) { const S = prev.scenes?.[si]; if (S?.bt)
 // timeline editor: changed dialogue → new voices for the changed lines and new timing (positions, background and audio edits stay)
 export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
-  let k = 0; const ref = []; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { ref[k] = { sc, b }; const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause', 'char', 'key']) if (l[f] != null) b[f] = l[f]; if (l.rec) b.rec = l.rec; else delete b.rec; if (l._del) b._del = true; } }
+  let k = 0; const ref = []; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { ref[k] = { sc, b }; const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause', 'char', 'key']) if (l[f] != null) b[f] = l[f]; if (l.rec) b.rec = l.rec; else delete b.rec; if (l.sub != null) b.sub = l.sub; else delete b.sub; if (l.subHide) b.subHide = true; else delete b.subHide; if (l._del) b._del = true; } }
   const BT = {}; const adds = [...(prev._addLines || [])].sort((a, b) => (b.at ?? -1) - (a.at ?? -1)); // latest first, so beat numbers of earlier ones stay right
   for (const add of adds) if (add.at != null && !(add.scene in BT)) BT[add.scene] = beatTimesFor(story, prev, add.scene);
   for (const add of adds) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { ...(add.camera ? { camera: String(add.camera) } : {}), type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.hinglish || add.text, hindi: add.hindi || add.text, english: add.english || add.text, ...(add.key ? { key: add.key } : {}), ...(add.rec ? { rec: add.rec } : {}), ...(add.tune ? { tune: add.tune } : {}) };
@@ -214,6 +217,20 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
     if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
   (prev.scenes || []).forEach((s, i) => { if (story.scenes[i] && s.background && story.scenes[i].background !== undefined) story.scenes[i].background = s.background; }); // keep backgrounds changed in the editor
   for (const sc of story.scenes) for (const b of sc.beats || []) delete b._cut;
+  // v1.45 ✂ cut a part out of the film: empty time shrinks, lines / actions fully (or mostly) inside go, whole scenes inside go; what is only partly inside stays
+  const cutDel = []; let cutKept = 0;
+  for (const op of prev._cutOps || []) { const a = +op.t0, b = +op.t1; if (!(b > a)) continue; const keepAct = new Set(['enter', 'exit', 'run_exit', 'drive_in', 'drive_away']);
+    const TT = (prev.scenes || []).map((S, si) => (S.end <= a || S.start >= b ? null : beatTimesFor(story, prev, si))); // beat times before anything changes
+    (prev.scenes || []).forEach((S, si) => { const sc = story.scenes[si]; if (!sc || S.end <= a || S.start >= b) return;
+      if (a <= S.start + 0.05 && b >= S.end - 0.05) { cutDel.push(si); return; }
+      const T = TT[si]; if (!T?.bt) return; const bt = T.bt, B = sc.beats; const rm = new Set();
+      bt.forEach(([bi, ts], k) => { const te = bt[k + 1]?.[1] ?? T.btEnd ?? ts; const ov = Math.min(te, b) - Math.max(ts, a); if (ov <= 0.01) return; const x = B[bi]; if (!x) return;
+        if (x.type === 'shot') { const left = te - ts - ov; if (left < 0.05) rm.add(bi); else { x.seconds = +left.toFixed(2); x.manual = true; x.raw = true; delete x.eat; } return; }
+        if (((ts >= a - 0.05 && te <= b + 0.05) || ov >= 0.6 * (te - ts)) && !(x.type === 'action' && keepAct.has(x.action))) { rm.add(bi); return; }
+        if (x.type === 'line' && x.pause) { const po = Math.min(ts + Number(x.pause), b) - Math.max(ts, a); if (po > 0) x.pause = +(Number(x.pause) - po).toFixed(2) || undefined; }
+        cutKept++; });
+      sc.beats = B.filter((_, i) => !rm.has(i)); }); }
+  if (cutDel.length >= story.scenes.length) cutDel.length = 0; for (const si of [...cutDel].sort((x, y) => y - x)) story.scenes.splice(si, 1);
   for (const op of prev._sceneOps || []) { const S = story.scenes; const i = Number(op.scene); if (!S[i]) continue; // editor: scenes on the timeline
     if (op.op === 'delete' && S.length > 1) S.splice(i, 1);
     else if (op.op === 'dup') { const c = JSON.parse(JSON.stringify(S[i])); for (const b of c.beats || []) { delete b.key; delete b._del; } S.splice(i + 1, 0, c); }
@@ -231,5 +248,6 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);
+  if (prev._cutOps) { tl._cutDeleted = cutDel; tl._cutKept = cutKept; }
   return tl;
 }

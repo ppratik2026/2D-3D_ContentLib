@@ -1,6 +1,7 @@
 // Timeline editor preview: the same stage engine + overlays as the renderer, drawn live into a canvas in the app window.
 import { createEngine } from '../../remotion/engine/index.js';
-import { makeComposer } from '../render/compose.js';
+import { makeComposer, SUBPREV } from '../render/compose.js';
+SUBPREV.on = true;
 import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.js';
 import { GRADES } from '../render/compose.js';
 import { POSE_PRESETS } from '../../remotion/engine/pose.js';

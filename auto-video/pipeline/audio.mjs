@@ -192,6 +192,10 @@ export function mixAll(tl, mood, outFile) {
   const loadLoop = (f) => { try { const w = readWav(f); const r = w.rate / SR; return { s: w.samples, r, len: Math.max(1, Math.floor(w.samples.length / r)) }; } catch { return null; } };
   for (const sc of tl.scenes) { const sm_ = MX.sceneMusic?.[sc.index]; if (!sm_) continue; const a = Math.max(0, Math.floor(sc.start * SR)), b = Math.min(n, Math.floor(sc.end * SR)); const L = sm_ === 'none' ? null : loadLoop(sm_);
     for (let i = a; i < b; i++) { const tt = (i - a) / SR, left = (b - i) / SR; const f = Math.min(1, tt / 1, left / 1); const own = L ? L.s[Math.floor(((i - a) % L.len) * L.r)] * 0.7 : 0; music[i] = music[i] * (1 - f) + own * f; } }
+  // v1.45 Music track clips: { t0, t1, kind: 'cut' (no music) | 'vol' (louder / softer) | 'track' (this music from 'from' s), file, vol, from }
+  for (const c of tl.edits?.music || []) { const a = Math.max(0, Math.floor(c.t0 * SR)), b = Math.min(n, Math.floor(c.t1 * SR)); if (b <= a) continue; const fd = Math.max(0.02, Math.min(0.6, (c.t1 - c.t0) / 4)); const v = Math.max(0, Math.min(2, Number(c.vol ?? (c.kind === 'vol' ? 0.4 : 1))));
+    const L = c.kind === 'track' && c.file ? loadLoop(c.file) : null; const off = Math.floor((Number(c.from) || 0) * SR);
+    for (let i = a; i < b; i++) { const f = Math.min(1, (i - a) / SR / fd, (b - i) / SR / fd); if (c.kind === 'cut') music[i] *= 1 - f; else if (c.kind === 'vol') music[i] *= 1 - f + f * v; else if (L) { const own = L.s[Math.floor(((i - a + off) % L.len) * L.r)] * 0.7 * v; music[i] = music[i] * (1 - f) + own * f; } } }
   for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv; }
   const fvol = vol('sfx'); const base = fvol !== 1 ? mix.slice() : null; /* everything added after this line is ambience / effects */
   // ambience per scene

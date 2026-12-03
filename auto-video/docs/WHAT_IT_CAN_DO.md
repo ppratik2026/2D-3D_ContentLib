@@ -469,6 +469,15 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.45
+- **Blur in close shots** is the film "depth of field" look. Turn it off: editor → ✨ Effects (or 🎥 Camera) → "🔍 Background blur on close shots: ON/OFF" (also in ✨ Life & motion).
+- **🔤 Subtitles row** in the timeline: each dialogue line's subtitle (click → change the words or hide it), your own subtitles anywhere (🔤 Subtitle button, double-click the row), move / stretch them, subtitles on/off for the video. They show in the preview and are burned into the export.
+- **✏️ Edit again** on a finished video in the Library: opens it in the timeline editor with all your edits, voices and music; exporting makes a new copy "(edit N)".
+- **✂ Cut part:** drag on the time ruler to select a part → "Remove this part" (or the ✂ Cut part button). Empty time, actions and lines inside the part go, later things move up; a whole scene inside it is removed.
+- **🎵 Music row:** 🔇 no music / 🔉 softer / 🎵 other music (from the music library or a file) on any part, with soft fades.
+- **✨ Effects row:** shake, flash, black & white, flashback, blur, dream, zoom in/out, punch, pulse, glitch, vignette, dark, fade, cinema bars, thunder — drag / stretch, strength slider.
+- **◆ Transitions:** click a ◆ between scenes on the Scenes row → fade, white flash, wipe, whip, zoom, glitch, cut… or use it for every scene.
+
 ## v1.44
 - Editor → Dialogue → "📋 Many lines with times": paste `1:03 Name: words` lines (optional `(emotion)`), check list, all voices made in one go, lip-sync per person, optional "keep the camera wide".
 - Lines dropped into empty time use up that time (later things keep their times); a line that runs over is given back by the next empty time.

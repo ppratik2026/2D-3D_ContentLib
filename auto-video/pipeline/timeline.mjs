@@ -37,7 +37,7 @@ export function buildTimeline(story, opts) {
     let lineInScene = 0; let bi_ = -1, mark_ = 0; const tag_ = () => { for (; mark_ < events.length; mark_++) if (events[mark_].bi == null) events[mark_].bi = bi_; }; // editor: which story beat each event comes from (to place new lines at the playhead)
     for (const b of sc.beats) { tag_(); bi_++;
       if (b.type === 'line') {
-        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}), ...(b.rec ? { rec: b.rec } : {}) };
+        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}), ...(b.rec ? { rec: b.rec } : {}), ...(b.sub != null ? { sub: b.sub } : {}), ...(b.subHide ? { subHide: true } : {}) };
         lines.push(l); l._beat = b;
         // camera: first line of a scene = two-shot, then mostly the speaker, a wide every 5th line
         const type = b.char === 'narrator' ? 'wide' : lineInScene === 0 ? 'two' : lineInScene % 5 === 4 ? 'wide' : 'speaker';
@@ -64,7 +64,7 @@ export function buildTimeline(story, opts) {
       } else if (b.type === 'card') {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
-        events.push({ kind: 'hold', d: b.eat ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
+        events.push({ kind: 'hold', d: b.eat || b.raw ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
       } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)) });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });

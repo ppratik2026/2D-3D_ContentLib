@@ -57,7 +57,9 @@ export function makeASS(lines, st, W = 1280, H = 720) {
 }
 export function linesFromTimeline(tl) {
   const names = Object.fromEntries((tl.story?.characters || []).map((c) => [c.id, c.name]));
-  return tl.lines.map((l) => ({ id: l.id, char: l.char, name: names[l.char] || l.char, start: +l.start.toFixed(2), end: +l.end.toFixed(2), hinglish: l.hinglish, hindi: l.hindi, english: l.english }));
+  const out = tl.lines.filter((l) => !l.subHide).map((l) => ({ id: l.id, char: l.char, name: names[l.char] || l.char, start: +l.start.toFixed(2), end: +l.end.toFixed(2), ...(l.sub != null ? { hinglish: l.sub, hindi: l.sub, english: '' } : { hinglish: l.hinglish, hindi: l.hindi, english: l.english }) })).filter((l) => String(l.hinglish || l.hindi || '').trim());
+  (tl.edits?.subs || []).forEach((x, i) => { if (String(x.text || '').trim() && x.t1 > x.t0) out.push({ id: 'm' + i, char: '_sub', name: '', start: +(+x.t0).toFixed(2), end: +Math.max(+x.t0 + 0.2, +x.t1 - 0.15).toFixed(2), hinglish: String(x.text), hindi: String(x.text), english: '' }); }); // v1.45 your own subtitles
+  return out.sort((a, b) => a.start - b.start);
 }
 export function writeSRT(lines, file, lang = 'hinglish') {
   const ts = (s) => { const ms = Math.round(s * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, x = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
