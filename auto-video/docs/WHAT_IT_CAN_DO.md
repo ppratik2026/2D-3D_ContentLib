@@ -469,5 +469,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.43.1
+- Editor: a new dialogue line starts at the playhead (it used to go before the next line, or to the end of the scene when no line came after). Inside empty time the hold is split around the line; on top of a spoken line it goes right after it.
+- Line panel: "📍 Move this line to the playhead".
+
 ## v1.43
 - AI Character Maker: ready lists of Indian and international people, "make a whole set" in one click, import many PNG / JPG pictures at once (background removed), Save all.

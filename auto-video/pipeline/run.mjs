@@ -184,12 +184,31 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   makeVideo(a, (e) => console.log(`[${fmt(e.elapsed)}] ${e.step}: ${e.msg}`)).catch((e) => { console.error('ERROR:', e.message); process.exit(1); });
 }
 
+// editor: put a new dialogue line exactly at the playhead — after whatever starts before it; if the playhead is inside an empty-time hold, the hold is split around the line
+function placeAtTime(sc, nl, at, S) {
+  const bt = S?.bt; if (at == null || !Array.isArray(bt) || !Number.isFinite(+at)) return false; at = +at; const B = sc.beats;
+  if (bt.some(([bi]) => !B[bi])) return false; // the story changed since this timeline was made
+  let k = -1; for (let i = 0; i < bt.length; i++) if (bt[i][1] < at - 0.05) k = i;
+  const first = bt[0]?.[1] ?? S.btEnd;
+  if (k < 0) { nl.pause = +Math.max(0, Math.min(5, at - (first ?? at))).toFixed(2) || undefined; B.splice(bt[0]?.[0] ?? B.length, 0, nl); return true; }
+  const [j, tj] = bt[k]; const tNext = bt[k + 1]?.[1] ?? S.btEnd ?? at; const b = B[j];
+  if (b.type === 'shot') { const d = Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)); const head = at - tj, rest = d - head;
+    if (head < 1.5) { nl.pause = +Math.min(5, head).toFixed(2) || undefined; B.splice(j, 0, nl); return true; } // just before the hold
+    if (rest > 0.05) { b.seconds = +head.toFixed(2); b.manual = true; B.splice(j + 1, 0, nl, ...(rest >= 1.5 ? [{ ...b, seconds: +rest.toFixed(2), manual: true }] : [])); return true; } }
+  nl.pause = +Math.max(0, Math.min(5, at - tNext)).toFixed(2) || undefined; // after the line / action that is playing at the playhead
+  B.splice(j + 1, 0, nl); return true;
+}
+// older projects have no beat times saved: lay the story out once with the line lengths we already know (no new voices)
+function beatTimesFor(story, prev, si) { const S = prev.scenes?.[si]; if (S?.bt) return S;
+  try { const o = prev.buildOpts || {}; const tl = buildTimeline(JSON.parse(JSON.stringify(story)), { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
+    tl.lines.forEach((l, i) => { const p = prev.lines?.[i]; l.duration = p?.duration ?? (p ? Math.max(0.3, p.end - p.start) : 2); delete l._pending; }); finalize(tl); return tl.scenes[si]; } catch { return null; } }
+
 // timeline editor: changed dialogue → new voices for the changed lines and new timing (positions, background and audio edits stay)
 export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8'));
   let k = 0; const ref = []; for (const sc of story.scenes) for (const b of sc.beats || []) if (b.type === 'line') { ref[k] = { sc, b }; const l = prev.lines[k++]; if (l) { for (const f of ['hindi', 'hinglish', 'english', 'emotion', 'tune', 'pause', 'char', 'key']) if (l[f] != null) b[f] = l[f]; if (l.rec) b.rec = l.rec; else delete b.rec; if (l._del) b._del = true; } }
-  for (const add of prev._addLines || []) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.text, hindi: add.text, english: add.text, ...(add.key ? { key: add.key } : {}) };
-    const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl);
+  for (const add of prev._addLines || []) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.hinglish || add.text, hindi: add.hindi || add.text, english: add.english || add.text, ...(add.key ? { key: add.key } : {}), ...(add.rec ? { rec: add.rec } : {}), ...(add.tune ? { tune: add.tune } : {}) };
+    if (add.at == null || !placeAtTime(sc, nl, add.at, beatTimesFor(story, prev, add.scene))) { const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl); }
     if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
   (prev.scenes || []).forEach((s, i) => { if (story.scenes[i] && s.background && story.scenes[i].background !== undefined) story.scenes[i].background = s.background; }); // keep backgrounds changed in the editor
   for (const op of prev._sceneOps || []) { const S = story.scenes; const i = Number(op.scene); if (!S[i]) continue; // editor: scenes on the timeline

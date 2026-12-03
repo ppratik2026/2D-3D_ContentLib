@@ -34,8 +34,8 @@ export function buildTimeline(story, opts) {
     cues.push({ t: start, kind: 'scene', location: sc.location });
     t += si === 0 ? 1.8 : 1.4; // establishing shot
     shots.push({ t0: start, t1: t, type: 'wide' });
-    let lineInScene = 0;
-    for (const b of sc.beats) {
+    let lineInScene = 0; let bi_ = -1, mark_ = 0; const tag_ = () => { for (; mark_ < events.length; mark_++) if (events[mark_].bi == null) events[mark_].bi = bi_; }; // editor: which story beat each event comes from (to place new lines at the playhead)
+    for (const b of sc.beats) { tag_(); bi_++;
       if (b.type === 'line') {
         const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}), ...(b.rec ? { rec: b.rec } : {}) };
         lines.push(l); l._beat = b;
@@ -91,6 +91,7 @@ export function buildTimeline(story, opts) {
         events.push({ kind: 'gesture', name: b.action, char: b.char, d: Math.max(1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
       }
     }
+    tag_();
     scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, summary: sc.summary, initial, cast: all, start, _events: events });
   });
   return { story, style, look, subs, scenes, lines, shots, cues, vehicles, animals, crowdMax, _tStart: t };
@@ -155,7 +156,7 @@ export function finalize(tl) {
     sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
     const est = sc.index === 0 ? 1.8 : 1.4; shots.push({ t0: t, t1: t + est, type: 'wide' }); t += est;
     sc.events = []; const busy = {}; let lineN = 0, prevSpeaker = null; // a character finishes one gesture before the next action / gesture
-    for (const e of sc._events) {
+    sc.bt = []; for (const e of sc._events) { if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
       if (e.kind === 'line') {
         const l = e.ref; t += Math.max(0, Math.min(5, Number(l.pause) || 0)); /* editor: a pause before the line */ l.start = t; l.end = t + l.duration; t = l.end + 0.32;
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
@@ -199,7 +200,7 @@ export function finalize(tl) {
         if (!['car_chase', 'foot_chase', 'handcuff', 'catch', 'baraat', 'explosion', 'game', 'birthday', 'rakhi', 'garba', 'pickpocket', 'beat', 'escort', 'hold_hands', 'let_go', 'thoughts', 'dream'].includes(e.kind)) shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       }
     }
-    t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
+    sc.btEnd = +t.toFixed(3); t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
     for (const c of cues) if (['holi', 'diwali', 'jingle', 'eidcheer', 'ride'].includes(c.kind) && c.scene === sc.index && c.t1 == null) c.t1 = sc.end;
     for (const c of cues) if (c.kind === 'fire' && c.scene === sc.index && c.t1 == null) { const out = cues.find((x) => x.kind === 'fire_out' && x.scene === sc.index && x.t > c.t); c.t1 = out ? out.t + 2 : sc.end; }
     for (const e of sc.events) if (e.kind === 'garba') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && !['gesture', 'animal', 'crowd', 'fire', 'fire_out', 'holi', 'diwali', 'cracker', 'fly_by', 'eid', 'christmas', 'moving_view'].includes(x.kind)); const until = Math.max(e.t1, nx ? nx.t0 : sc.end - 0.4); cues.push({ t: e.t0, t1: until, kind: 'garba' }); shots.push({ t0: e.t0, t1: until, type: 'wide' }); }
