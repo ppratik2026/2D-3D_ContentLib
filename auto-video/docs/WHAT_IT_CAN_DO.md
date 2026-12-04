@@ -518,3 +518,9 @@ The story is written out like a screenplay: every scene with its place and time,
 ## v1.50 — background music only when you want it
 - New videos have **no background music** unless you choose it (new-video form → 🎵 Background music: None / Made by the app / From my library).
 - Editor timeline: own **🎼 Background music** row. Click **➕ Add background music** (app-made, a library song or a file), click the block to change music / style / volume, **🗑 Remove background music** (or Delete key). The 🎵 Music row still adds music only for some parts, makes parts quiet or softer.
+
+## v1.51 — clean sound, many songs, straight-standing 3D people, quick moves
+- **Clean sound by default:** only your dialogue, the music you add and the sounds you put on the timeline. Rain / wind / street ambience, footsteps and automatic action sounds are off (Sound panel → tick "Automatic sounds" to bring them back).
+- **Many songs:** 🎼 Background music row → **＋ song** adds a song for the selected part / from the playhead; add as many as you like, drag / stretch / delete each.
+- **Imported 3D people (GLB / FBX) stand straight:** their standing, walking and running come from the built-in motion-capture moves.
+- **Click a person → 🎬 What they do now:** Stand straight, talk with hands, wave, handshake, sit down / sitting / stand up, phone, clap, point, laugh, cry, lean, dance… or search all 261 moves. Each choice is a block on their row at the playhead — add as many as you want in one scene.

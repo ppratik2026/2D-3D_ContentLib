@@ -57,10 +57,11 @@ export function prepMove(a, url, ref, fresh = false) {
 
 // own idle / walk / run / talk from the library (character setting)
 export async function setupBase(a, url, cfg) {
-  if (!cfg || cfg.off || !cfg.pack || a.flat) return; if (cfg.own) a.ownPack = cfg.pack;
+  if (a.flat || cfg?.off) return; const lib = !a.vrm; /* v1.51 imported GLB / FBX people stand, walk and run with the built-in motion-capture moves (straight, natural) */
+  if (!cfg?.pack) { if (!lib) return; cfg = { ...(cfg || {}), pack: 'basic' }; } if (cfg.own) a.ownPack = cfg.pack;
   const idx = await indexOf(url, cfg.pack).catch(() => null); if (!idx) return; const has = (id) => id && idx.clips.some((c) => c.id === id);
   const want = { idle: cfg.idle || 'idle', walk: cfg.walk || 'walk', run: cfg.run || 'run' };
-  for (const [k, id] of Object.entries(want)) { if (!has(id) || (k !== 'walk' && !cfg.own && !cfg[k])) continue; const m = await prepMove(a, url, cfg.pack + '/' + id, true); if (!m) continue;
+  for (const [k, id] of Object.entries(want)) { if (!has(id) || (k !== 'walk' && !cfg.own && !cfg[k] && !lib)) continue; const m = await prepMove(a, url, cfg.pack + '/' + id, true); if (!m) continue;
     const old = a.actions[k]; old.weight = 0; old.stop(); a.actions[k] = m.act; if (m.meta.stride) a.stride[k] = m.meta.stride * a.hipY; }
   const tid = cfg.talk === false || (cfg.talk == null && !cfg.own) ? null : has(cfg.talk) ? cfg.talk : has('talk-with-gestures') ? 'talk-with-gestures' : null;
   if (tid) { const m = await prepMove(a, url, cfg.pack + '/' + tid, true); if (m) a.talkAct = m.act; }
