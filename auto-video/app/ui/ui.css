@@ -312,3 +312,18 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .trpick{display:flex;flex-wrap:wrap;gap:5px}
 .edlib .fxgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px}.edlib .fxgrid button{padding:7px 6px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#eee;font-size:12px;cursor:pointer;text-align:left}.edlib .fxgrid button:hover{border-color:#a78bfa}
 .edtrk.subtrk{height:30px}
+/* v1.46 backup & transfer */
+.packcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;margin:10px 0}
+.pcat{border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.02)}.pcat.empty{opacity:.45}
+.pcat .ph{display:flex;align-items:center;gap:8px}.pcat .ph label{flex:1;font-weight:600;cursor:pointer}.pcat .ph button.sm{padding:3px 8px;font-size:11px}
+.pcat .pitems{display:none;max-height:220px;overflow:auto;margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}.pcat.open .pitems{display:block}
+.pcat .pi{display:block;font-size:12px;padding:2px 0;cursor:pointer}.pcat .pfind{width:100%;margin-bottom:4px;padding:4px 6px;font-size:12px}
+.pill{background:#3a4870;color:#cfe;border-radius:8px;padding:0 6px;font-size:10px;margin-left:4px}
+.modal .card.packimp{width:min(860px,94vw);max-height:90vh;overflow:auto}.pmode{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pmode .chip{cursor:pointer}
+.pkx{position:absolute;top:6px;right:6px;z-index:2;width:26px;height:26px;padding:0;border-radius:7px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;cursor:pointer;opacity:.65}.pkx:hover{opacity:1;border-color:#a78bfa}
+.castc,.ch,.bgc{position:relative}
+.pkgrp{display:inline-flex;gap:6px;margin-left:6px}
+.packtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#1b1e2b;border:1px solid #a78bfa;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px #0008;max-width:90vw}.packtoast[hidden]{display:none}
+.pcat label,.pmode label{display:flex!important;flex-direction:row!important;align-items:center;gap:7px;margin:0}.pcat input[type=checkbox],.pmode input[type=radio]{width:auto!important;margin:0;flex:none}
+.pcat .pi{display:flex!important}.pcat .pi[hidden]{display:none!important}.pcat .pi .muted{margin-left:auto;padding-left:8px}
+.pmode .chip{padding:6px 10px;border-radius:9px}

@@ -469,6 +469,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.46 — 📦 Backup & transfer
+- **Settings → 📦 Backup & transfer:** export everything, whole groups, or single items picked with **Choose…** to one `.vmpack` file (a normal ZIP). Groups: story characters (2D, AI-made, PNG puppets with their pictures), 3D characters, backgrounds, music & sounds, props, series (with their characters and backgrounds), my poses, scene templates, my genres, Prompt Studio projects, branding, settings.
+- **Single export:** the ⬇ button on every character, 3D character and background card; "⬇ Export all" on the Characters and Backgrounds pages.
+- **Import:** "⬆ Import a pack…" (or drop a `.vmpack` on the window) → see what is inside, tick what you want, choose what happens when you already have the same name: keep both / keep mine / use the pack's. Things that are exactly the same are never copied twice.
+- Never in a pack: API keys, licence, YouTube login, finished videos. Importing settings keeps your own keys.
+
 ## v1.45.1
 - 3D characters (.fbx / .glb): hair, eyebrows and eyelashes whose see-through part is in the colour picture no longer vanish.
 

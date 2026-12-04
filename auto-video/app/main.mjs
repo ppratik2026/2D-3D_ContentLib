@@ -487,6 +487,19 @@ const H = {
       restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } }); },
   'library:delete': (dir) => { fs.rmSync(path.join(OUTPUT, dir), { recursive: true, force: true }); return libraryList(); },
   'chars:list': () => lib.listCharacters().map((c) => ({ ...c, url: 'av://data/' + c.file.split('/').map(encodeURIComponent).join('/') })),
+  // v1.46 📦 Backup & transfer: one thing, some things or everything → a .vmpack file; import it here or on another PC (never API keys / licence / videos)
+  'pack:catalog': async () => { const P = await import('../pipeline/pack.mjs'); return { cats: P.CATS, items: P.catalog() }; },
+  'pack:export': async (o = {}, e) => { const P = await import('../pipeline/pack.mjs'); const name = String(o.name || `VM-Cartoon-Studio-backup-${new Date().toISOString().slice(0, 10)}`).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
+    let out = process.env.AV_PACK_OUT ? path.join(process.env.AV_PACK_OUT, name + '.vmpack') : null;
+    if (!out) { const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Save the pack', defaultPath: path.join(app.getPath('documents'), name + '.vmpack'), filters: [{ name: 'VM Cartoon Studio pack', extensions: ['vmpack'] }] }); if (r.canceled || !r.filePath) return null; out = r.filePath; }
+    sendAll('busy', { title: 'Exporting…', label: path.basename(out) }); await new Promise((ok) => setTimeout(ok, 50));
+    try { return P.exportPack(out, o.sel || {}, app.getVersion()); } finally { sendAll('busy', { done: true }); } },
+  'pack:show': (f) => { if (f && fs.existsSync(f)) shell.showItemInFolder(f); },
+  'pack:pick': async (o, e) => { const P = await import('../pipeline/pack.mjs'); let f = process.env.AV_PACK_IN || o?.file;
+    if (!f) { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Import a pack', properties: ['openFile'], filters: [{ name: 'VM Cartoon Studio pack', extensions: ['vmpack', 'zip'] }] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
+    return P.inspectPack(f); },
+  'pack:import': async (o = {}) => { const P = await import('../pipeline/pack.mjs'); sendAll('busy', { title: 'Importing…', label: path.basename(String(o.file || '')) }); await new Promise((ok) => setTimeout(ok, 50));
+    try { return P.importPack(String(o.file), { sel: o.sel || null, mode: ['skip', 'copy', 'replace'].includes(o.mode) ? o.mode : 'copy' }); } finally { sendAll('busy', { done: true }); } },
   'chars:import': async (meta, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: '3D characters', extensions: ['vrm', 'glb', 'gltf', 'fbx'] }] });
     return r.canceled ? [] : importChars(r.filePaths, meta || {}, e); },
   'chars:importPaths': (paths, e) => importChars(paths, {}, e),
