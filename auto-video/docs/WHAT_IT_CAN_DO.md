@@ -524,3 +524,8 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Many songs:** 🎼 Background music row → **＋ song** adds a song for the selected part / from the playhead; add as many as you like, drag / stretch / delete each.
 - **Imported 3D people (GLB / FBX) stand straight:** their standing, walking and running come from the built-in motion-capture moves.
 - **Click a person → 🎬 What they do now:** Stand straight, talk with hands, wave, handshake, sit down / sitting / stand up, phone, clap, point, laugh, cry, lean, dance… or search all 261 moves. Each choice is a block on their row at the playhead — add as many as you want in one scene.
+
+## v1.52 — face the camera, body language sliders
+- **Click a person → 📷 Face the camera:** they turn to the camera from the playhead to the end of the scene (a block on the Poses row — drag / stretch / delete it).
+- **Click a person → 🧍 Body language (sliders):** a pose block at the playhead with the **Body turn** slider (◀ left · 0 = camera · right ▶), quick buttons (Left, Half left, Camera, Half right, Right, Back), head turn / tilt / nod, lean, jump, crouch, both arms, face and eyes. **⏩ Hold till scene end** keeps it for the rest of the scene.
+- Move the playhead and add another one for the next change — as many as you like in one scene. Untick "Turn the body" to go back to the automatic turn (towards the person they talk to).
