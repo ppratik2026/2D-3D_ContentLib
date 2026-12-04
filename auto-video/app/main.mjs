@@ -330,9 +330,12 @@ const H = {
   'manual:create': async (o) => { const scenes = (o.scenes || []).filter((s) => s.chars?.length || s.background || s.location); if (!scenes.length) throw new Error('Add at least one scene');
     const ids = [...new Set(scenes.flatMap((s) => s.chars || []))]; const cast = castLib.getCast(ids).map(castLib.toStoryChar); const used = new Set(); const idOf = {};
     for (const [i, c] of cast.entries()) { let id = c.id || 'c' + i, k = 1; while (used.has(id)) id = `${c.id}${++k}`; used.add(id); idOf[ids[i]] = id; c.id = id; }
+    // v1.49 3D project with your own picture backgrounds: 3D characters act in front of the pictures (the 2D-stage engine with 3D people)
+    const pics = !['cartoon2d', 'flat2d', 'bean2d'].includes(o.style) && scenes.some((s) => String(s.location || '').startsWith('bg:'));
+    if (pics) { o = { ...o, style: 'cartoon2d' }; for (const s of scenes) if (String(s.location || '').startsWith('bg:')) { s.background = s.location.slice(3); } else s.background = ''; }
     const stage = ['cartoon2d', 'flat2d', 'bean2d'].includes(o.style);
     const story = { title: o.title || 'My film', logline: '', moral: '', characters: cast, manual: true,
-      scenes: scenes.map((s, i) => ({ ...(stage ? { background: s.background || '' } : { location: s.location || 'street' }), time_of_day: s.time || 'day', weather: s.weather || 'none', present: (s.chars || []).map((x) => idOf[x]).filter(Boolean), summary: s.title || `Scene ${i + 1}`, seconds: Number(s.seconds) || 10,
+      scenes: scenes.map((s, i) => ({ ...(stage ? { background: s.background || '', ...(pics && !s.background ? { location: s.location || 'street' } : {}) } : { location: s.location || 'street' }), time_of_day: s.time || 'day', weather: s.weather || 'none', present: (s.chars || []).map((x) => idOf[x]).filter(Boolean), summary: s.title || `Scene ${i + 1}`, seconds: Number(s.seconds) || 10,
         beats: [{ type: 'shot', camera: 'wide', seconds: Math.max(3, Math.min(600, Number(s.seconds) || 10)), manual: true, text: s.title || '' }] })) };
     return H['queue:add']({ manualStory: story, category: o.category || 'drama', minutes: Math.max(0.5, scenes.reduce((a, s) => a + (Number(s.seconds) || 10), 0) / 60), count: 1, style: o.style, look: o.look || 'auto', subs: 'auto', subsOn: o.subsOn !== false, language: o.language || 'hinglish', edit: true, review: false, start: true }); },
   'sounds:list': () => sounds.listSounds(),

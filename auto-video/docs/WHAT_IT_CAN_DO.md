@@ -510,3 +510,7 @@ The story is written out like a screenplay: every scene with its place and time,
 
 ## v1.43
 - AI Character Maker: ready lists of Indian and international people, "make a whole set" in one click, import many PNG / JPG pictures at once (background removed), Save all.
+
+
+## v1.49 — your own backgrounds in 3D projects
+- **Make it yourself → 3D project → 3D place / background:** besides the 3D sets (Street, Cafe…) the list now has **🖼 Your backgrounds** — every picture in the Backgrounds tab (uploaded, AI-painted). Pick one and the 3D characters act in front of that picture (with moves, lip-sync, camera). Scenes left on a 3D set get the closest matching picture.
