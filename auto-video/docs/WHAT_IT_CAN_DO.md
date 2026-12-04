@@ -514,3 +514,7 @@ The story is written out like a screenplay: every scene with its place and time,
 
 ## v1.49 — your own backgrounds in 3D projects
 - **Make it yourself → 3D project → 3D place / background:** besides the 3D sets (Street, Cafe…) the list now has **🖼 Your backgrounds** — every picture in the Backgrounds tab (uploaded, AI-painted). Pick one and the 3D characters act in front of that picture (with moves, lip-sync, camera). Scenes left on a 3D set get the closest matching picture.
+
+## v1.50 — background music only when you want it
+- New videos have **no background music** unless you choose it (new-video form → 🎵 Background music: None / Made by the app / From my library).
+- Editor timeline: own **🎼 Background music** row. Click **➕ Add background music** (app-made, a library song or a file), click the block to change music / style / volume, **🗑 Remove background music** (or Delete key). The 🎵 Music row still adds music only for some parts, makes parts quiet or softer.

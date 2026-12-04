@@ -187,6 +187,7 @@ export function mixAll(tl, mood, outFile) {
   }
   lowpass(duck, 0.0004);
   let music; if (MX.musicWav) { try { const w = readWav(MX.musicWav); const r = w.rate / SR; music = new Float32Array(n); const len = Math.floor(w.samples.length / r); for (let i = 0; i < n; i++) music[i] = w.samples[Math.floor((i % Math.max(1, len)) * r)] * 0.7; } catch { music = null; } } /* your own music file (loops) */
+  if (MX.bgOn === false) music = new Float32Array(n); /* v1.50 no background music (only the Music-track clips you add) */
   music ||= makeMusic(mood, dur); const mv = vol('music');
   // editor: another music for some scenes (library track, looped, soft fades) or no music in a scene
   const loadLoop = (f) => { try { const w = readWav(f); const r = w.rate / SR; return { s: w.samples, r, len: Math.max(1, Math.floor(w.samples.length / r)) }; } catch { return null; } };
