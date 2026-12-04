@@ -47,6 +47,7 @@ function lib() {
       <div class="small muted">Also: app menu → <b>Characters</b> → Designer or a PNG cut-out puppet.</div>`;
   } else if (S.cat === 'bgs') {
     const L = (E.backgrounds || []).filter((b) => !S.q || `${b.id} ${b.tag || ''}`.toLowerCase().includes(S.q));
+    if (X().is3D()) h = head('🏞 Scene & background', `This video is built on a <b>3D set</b> (${esc(sc.location || 'place')}), so pictures cannot be swapped in here. To use your own pictures: <b>Make it yourself → 3D project → 3D place / background → 🖼 Your backgrounds</b>, then the pictures can be changed here any time. Colour, transition and zoom of this scene are on the right.`); else
     h = head('🏞 Scene & background', `Click a picture to use it for scene ${sc.index + 1}. The scene settings (zoom, background life, colour, transition) are on the right.`)
       + `<input class="lsearch" id="libQ" placeholder="🔍 Search backgrounds" value="${esc(S.q)}"><div class="bgrid">${L.slice(0, 120).map((b) => `<div class="bgc${sc.background === b.id ? ' on' : ''}" data-bg="${esc(b.id)}" title="${esc(b.id)}">${b.url ? `<img loading="lazy" src="${esc(b.url)}" alt="">` : ''}<div>${esc(String(b.id).replace(/[_-]+/g, ' '))}</div></div>`).join('') || '<div class="small muted">No backgrounds found.</div>'}</div>`;
   } else if (S.cat === 'voice') {
