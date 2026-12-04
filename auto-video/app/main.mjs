@@ -253,6 +253,10 @@ const edSnap = (id, tl, force) => { const d = path.join(edWork(id), 'history'); 
   const n = Object.values(E).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0); fs.writeFileSync(path.join(d, Date.now() + '.json'), JSON.stringify({ ...body, when: new Date().toISOString(), n })); for (const f of list.slice(0, Math.max(0, list.length + 1 - 30))) fs.rmSync(path.join(d, f), { force: true }); };
 const edSave = (id, tl) => { const t = { ...tl }; delete t._forceWide; fs.writeFileSync(path.join(edWork(id), 'edit_timeline.json'), JSON.stringify(t)); };
 const mvChars = () => { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC, 'moves', 'chars.json'), 'utf8')); } catch { return {}; } }; // per-character moves settings (own walk / talk, opt-out)
+// v1.48 built-in moves (261 motion-capture moves + vehicles) ship inside the app: installed once into the data folder, no zip import needed
+async function ensureBuiltinMoves() { try { const z = path.join(APP_DIR, 'app', 'builtin', 'moves-basic.zip'); if (!fs.existsSync(z)) return; const root = path.join(PUBLIC, 'moves'), dst = path.join(root, 'basic'), stamp = path.join(dst, '.builtin');
+  const sig = String(fs.statSync(z).size); if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === sig) return; const { openZip } = await import('../pipeline/pack.mjs'); const Z = openZip(z);
+  try { fs.rmSync(dst, { recursive: true, force: true }); for (const n of Z.names) { if (n.endsWith('/') || !n.startsWith('basic/') || n.split('/').includes('..')) continue; const f = path.join(root, n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Z.get(n)); } fs.writeFileSync(stamp, sig); } finally { Z.close(); } } catch (e) { console.warn('built-in moves', e.message); } }
 const saveMvChars = (m) => { fs.mkdirSync(path.join(PUBLIC, 'moves'), { recursive: true }); fs.writeFileSync(path.join(PUBLIC, 'moves', 'chars.json'), JSON.stringify(m, null, 1)); };
 const H = {
   options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: STYLES, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
@@ -537,9 +541,9 @@ const H = {
     const MC = mvChars(); MC[c.id] = { pack, own: true, walk: 'walk', talk: true }; saveMvChars(MC);
     fs.rmSync(tmp, { recursive: true, force: true }); return { char: c, pack, moves: (o.index?.clips || []).length, props: (o.props || []).length }; },
   'moves:cancelZip': (o) => { fs.rmSync(path.join(PUBLIC, 'moves', '_import', path.basename(String(o?.tmp || ''))), { recursive: true, force: true }); return true; },
-  'moves:list': () => { const d = path.join(PUBLIC, 'moves'); const out = []; for (const p of fs.existsSync(d) ? fs.readdirSync(d) : []) { if (p.startsWith('_')) continue; try { const x = JSON.parse(fs.readFileSync(path.join(d, p, 'index.json'), 'utf8')); out.push({ pack: p, name: x.name || p, clips: (x.clips || []).map(({ id, name, g, dur, loop, prop }) => ({ id, name, g, dur, loop, prop })), props: (x.props || []).map((q) => q.id) }); } catch {} } return out; },
+  'moves:list': () => { const d = path.join(PUBLIC, 'moves'); const out = []; for (const p of fs.existsSync(d) ? fs.readdirSync(d) : []) { if (p.startsWith('_')) continue; try { const x = JSON.parse(fs.readFileSync(path.join(d, p, 'index.json'), 'utf8')); out.push({ pack: p, name: x.name || p, builtin: !!x.builtin, clips: (x.clips || []).map(({ id, name, g, dur, loop, prop }) => ({ id, name, g, dur, loop, prop })), props: (x.props || []).map((q) => q.id) }); } catch {} } return out; },
   'moves:setChar': ({ id, cfg }) => { const MC = mvChars(); if (cfg) MC[id] = cfg; else delete MC[id]; saveMvChars(MC); return MC[id] || null; },
-  'moves:deletePack': (pack) => { const p = String(pack || '').replace(/[^a-z0-9-]/g, ''); if (!p) return false; fs.rmSync(path.join(PUBLIC, 'moves', p), { recursive: true, force: true }); const MC = mvChars(); for (const [k, v] of Object.entries(MC)) if (v?.pack === p) delete MC[k]; saveMvChars(MC); return true; },
+  'moves:deletePack': (pack) => { const p = String(pack || '').replace(/[^a-z0-9-]/g, ''); if (!p || p === 'basic') return false; fs.rmSync(path.join(PUBLIC, 'moves', p), { recursive: true, force: true }); const MC = mvChars(); for (const [k, v] of Object.entries(MC)) if (v?.pack === p) delete MC[k]; saveMvChars(MC); return true; },
   'bg:list': () => ({ places: bgs.PLACES, list: bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') })) }),
   'bg:import': async (_o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }); return r.canceled ? [] : r.filePaths.map((f) => bgs.importBackground(f)); },
   'bg:importPaths': (paths) => paths.map((f) => bgs.importBackground(f)),
@@ -952,7 +956,7 @@ function createWindow() {
     app.quit(); });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => { await ensureBuiltinMoves();
   serve();
   // Windows portable build: make a Desktop shortcut once
   try { const s = readSettings(); if (process.platform === 'win32' && app.isPackaged && !s.shortcutDone) { shell.writeShortcutLink(path.join(app.getPath('desktop'), 'Auto Video Studio.lnk'), { target: process.execPath, description: 'Auto Video Studio' }); s.shortcutDone = true; writeSettings(s); } } catch {}

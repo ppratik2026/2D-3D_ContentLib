@@ -22,8 +22,7 @@ async function importZip(file) {
     $('#mvBusyB').hidden = false; await loadPacks(); await window.AVReloadChars?.(r.char.id); }
   catch (e) { ov.hidden = false; $('#mvBusyT').textContent = '✗ Import failed'; $('#mvBusyL').textContent = clean(e); $('#mvBusyB').hidden = false; if (job) api.call('moves:cancelZip', { tmp: job.tmp }).catch(() => {}); }
 }
-const imp = $('#chImport'); if (imp) { const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.id = 'mvImport'; b.textContent = '📦 Import zip (with moves)'; b.title = 'A character zip with animations (Ara 3D Gen / Mixamo FBX): the character + all its moves + vehicles'; b.onclick = () => importZip(); imp.after(b); }
-const tab = $('#tab-chars'); if (tab) tab.addEventListener('drop', (e) => { const f = [...(e.dataTransfer?.files || [])].map((x) => api.pathOf(x)).find((p) => /\.zip$/i.test(p || '')); if (f) { e.preventDefault(); importZip(f); } });
+// v1.48: the moves come built in (no zip import button); importZip stays available for extra packs: window.AVMoves.importZip()
 
 // ---------- library panel ----------
 const box = document.createElement('div'); box.className = 'card mvlib'; box.id = 'mvLib';
@@ -31,13 +30,13 @@ const panel = $('#chPanel'); if (panel) panel.appendChild(box);
 async function loadPacks() { try { M.packs = await api.call('moves:list'); } catch { M.packs = []; } if (!M.packs.some((p) => p.pack === M.pack)) M.pack = M.packs[0]?.pack || null; draw(); }
 const is3D = (c) => c && (c.styles || []).some((s) => ['toon', 'anime', 'realistic'].includes(s));
 function draw() { const c = M.char; const P = M.packs.find((p) => p.pack === M.pack);
-  if (!M.packs.length) { box.innerHTML = `<b>🎬 Moves library</b><div class="small muted">No moves yet. Press <b>📦 Import zip (with moves)</b> above and pick a character zip that has animations (for example from Ara 3D Gen: 261 moves — walk styles, talk, handshake, fight, vehicles, sports…). The moves then work for <b>all</b> your 3D characters.</div>`; return; }
+  if (!M.packs.length) { box.innerHTML = `<b>🎬 Moves library</b><div class="small muted">Moves are getting ready… (they come with the app: 261 moves — walk styles, talk, handshake, fight, vehicles, sports). If this stays empty, restart the app.</div>`; return; }
   const cfg = c?.mv || null; const own = cfg?.own; const walks = []; for (const p of M.packs) for (const x of p.clips) if (x.loop && /walk/i.test(x.name) && !/backward|strafe|pistol|rifle|carry|head-load|crouch/i.test(x.name)) walks.push([p.pack + '/' + x.id, x.name + (M.packs.length > 1 ? ' · ' + p.name : '')]);
   const wcur = cfg?.pack && cfg.walk ? cfg.pack + '/' + cfg.walk : '';
   const groups = {}; for (const x of P?.clips || []) { if (M.q && !x.name.toLowerCase().includes(M.q)) continue; (groups[x.g || 'Other'] ||= []).push(x); }
   const gs = GORDER.filter((g) => groups[g]); if (!gs.includes(M.g)) M.g = gs[0] || null;
   box.innerHTML = `<div class="qhead"><div><b>🎬 Moves library</b> <span class="small muted">${M.packs.reduce((n, p) => n + p.clips.length, 0)} moves · for every 3D character</span></div>
-      <div class="btns">${M.packs.length > 1 ? `<select id="mvPack">${M.packs.map((p) => `<option value="${esc(p.pack)}"${p.pack === M.pack ? ' selected' : ''}>${esc(p.name)} (${p.clips.length})</option>`).join('')}</select>` : ''}<button type="button" class="ghost" id="mvDelPack" title="Delete this moves pack">🗑</button></div></div>
+      <div class="btns">${M.packs.length > 1 ? `<select id="mvPack">${M.packs.map((p) => `<option value="${esc(p.pack)}"${p.pack === M.pack ? ' selected' : ''}>${esc(p.name)} (${p.clips.length})</option>`).join('')}</select>` : ''}${M.packs.find((p) => p.pack === M.pack)?.builtin ? '' : '<button type="button" class="ghost" id="mvDelPack" title="Delete this moves pack">🗑</button>'}</div></div>
     ${c ? `<div class="mvcfg">${is3D(c) ? `<b>${esc(c.name)}</b>
       <label class="check"><input type="checkbox" id="mvOn"${cfg?.off ? '' : ' checked'}> Can use library moves</label>
       <label>Walk style<select id="mvWalk"${cfg?.off ? ' disabled' : ''}><option value="">Normal (built-in)</option>${walks.map(([v, l]) => `<option value="${esc(v)}"${v === wcur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>

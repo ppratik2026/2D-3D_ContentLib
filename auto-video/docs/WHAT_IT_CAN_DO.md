@@ -470,7 +470,7 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
 ## v1.47 — 🎬 3D Moves library (handshake, fights, vehicles, own walk, lip-sync)
-- **Characters → 📦 Import zip (with moves):** a character zip with animations (e.g. Ara 3D Gen: FBX + 261 animations + vehicle props). The character becomes a light 3D file (loads in a second instead of ~20), every animation goes into the **Moves library**, cars / bikes / horse / boats / helicopter / jet / tank become props that play with their moves.
+- **Built-in Moves library (v1.48):** 261 motion-capture moves + vehicle props ship with the app and install themselves on first start. Every 3D character (built-in or added with + Import) can use them at once — no zip import. Cars / bikes / horse / boats / helicopter / jet / tank play together with their moves.
 - **Moves work for every 3D character** (VRM, Ready Player Me, Mixamo, your FBX/GLB) — they are retargeted to each body. The character the moves came with uses all its bones (fingers too). 2D characters are not affected.
 - **Moves library panel** (Characters page, under the 3D preview): moves grouped (Basics, Talk & feelings, Daily life, Fight, Weapons, Vehicles, Sports, Fitness, Swim & climb), search, ▶ try any move on the selected character.
 - **Per character:** walk style (normal / slouch / catwalk / any library walk), "moves hands while talking" (Talk with gestures plays automatically during its lines), or switch library moves off. The imported character uses its own idle / walk / run.
