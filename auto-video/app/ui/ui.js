@@ -212,7 +212,7 @@ $('#castList').addEventListener('click', async (e) => { const d = e.target.datas
 $('#castList').onclick = async (e) => { const id = e.target.dataset.castdel; if (id && confirm('Delete this saved character?')) { await api.call('cast:delete', id); loadCastList(); loadCastPick(); } };
 async function loadChars() { loadCastList(); chars = await api.call('chars:list');
   $('#chList').innerHTML = chars.map((c) => `<div class="ch${sel === c.id ? ' on' : ''}" data-id="${c.id}"><div class="t">${esc(c.name)}</div><div class="tags">${c.gender === 'female' ? 'Female' : 'Male'} · ${esc(c.age)} · ${esc((c.styles || []).join('/'))}</div>
-    <div class="tags">${esc((c.tags || []).join(', '))}${c.builtin ? ' · built-in' : ''}</div></div>`).join('');
+    <div class="tags">${esc((c.tags || []).join(', '))}${c.builtin ? ' · built-in' : ''}${c.mv?.pack && !c.mv.off ? ' · 🎬 ' + (c.mv.own ? 'own moves' : 'library walk') : ''}</div></div>`).join('');
   if (!sel && chars[0]) pick(chars[0].id); }
 let VOICES = null; const audio = new Audio();
 async function fillVoices(c) { VOICES ||= await api.call('voice:list'); const v = document.querySelector('#chForm [name=voice]');
@@ -225,10 +225,11 @@ async function pick(id) { sel = id; const c = chars.find((x) => x.id === id); $$
   await fillVoices(c);
   [...f.elements].forEach((el) => (el.disabled = !!c.builtin && el.name !== 'voice' && el.name !== 'size' && el.type !== 'submit')); $('#chDelete').hidden = !!c.builtin;
   $('#chInfo').textContent = 'Loading…';
-  const r = await window.AVPreview.show($('#chCanvas'), c);
+  const r = await window.AVPreview.show($('#chCanvas'), c); window.dispatchEvent(new CustomEvent('av:charpick', { detail: c }));
   $('#chInfo').innerHTML = r.ok ? `✓ Works · ${r.rig || ''} · lip-sync: ${r.lipSync ? 'yes' : 'no (head moves only)'}${c.builtin ? ' · built-in (read-only)' : ''}` : `<span class="warn">✗ ${esc(r.error)}</span>${/FBX version not supported|FileVersion: [0-6]\d{3}/i.test(r.error || '') && !c.builtin ? ' <button type="button" class="primary" id="chConvert">Convert to the new format</button><div class="small muted">This FBX is the old 6.x format. The app converts it to GLB (one time, downloads a free 4 MB converter).</div>' : ''}`;
   const cb = $('#chConvert'); if (cb) cb.onclick = async () => { cb.disabled = true; cb.textContent = 'Converting…'; try { await api.call('chars:convert', c.id); await loadChars(); pick(c.id); } catch (err) { $('#chInfo').innerHTML = `<span class="warn">✗ ${esc(String(err.message || err).replace(/^Error invoking remote method[^:]*: (Error: )?/, ''))}</span>`; } }; }
 $('#chList').onclick = (e) => { const d = e.target.closest('.ch'); if (d) pick(d.dataset.id); };
+window.AVReloadChars = async (id) => { if (id) sel = id; await loadChars(); if (sel) await pick(sel); }; window.AVCharSel = () => chars.find((x) => x.id === sel) || null; /* v1.47 moves panel */
 $('#chForm').onsubmit = async (e) => { e.preventDefault(); const f = e.target; const styles = ['toon', 'anime', 'realistic'].filter((s) => f['st_' + s].checked);
   const c = chars.find((x) => x.id === sel); await api.call('chars:update', { id: sel, patch: c.builtin ? { voice: f.voice.value, size: +f.size.value } : { size: +f.size.value, name: f.name.value, gender: f.gender.value, age: f.age.value, tags: f.tags.value.split(',').map((x) => x.trim()).filter(Boolean), styles, voice: f.voice.value } }); loadChars(); };
 $('#chDelete').onclick = async () => { if (confirm('Delete this character?')) { await api.call('chars:delete', sel); sel = null; loadChars(); } };

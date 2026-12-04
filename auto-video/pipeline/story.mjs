@@ -1,6 +1,7 @@
 // Step 1: Gemini writes the story (outline first, then every scene's beats) as strict JSON.
 // Uses Gemini's OpenAI-compatible endpoint with the key as a Bearer token.
 import { CATEGORIES, LOCATIONS, ACTIONS, TIMES_OF_DAY, VEHICLES, MARKS } from './config.mjs';
+import { movesHelp } from './moves.mjs';
 
 import { askJSON, parseJSON } from './ai.mjs';
 
@@ -161,7 +162,8 @@ export function normalizeBeats(beats, chars, sc) {
 
 // ---------- "Paste from Gemini app" mode: one prompt → whole story JSON (works with the Gemini app subscription, no API) ----------
 
-function actionHelp(stage) { return `Between dialogue lines add actions (only these words): ${ACTIONS.join(', ')}.
+function actionHelp(stage) { let mv = ''; try { mv = movesHelp(); } catch {} return `Between dialogue lines add actions (only these words): ${ACTIONS.join(', ')}${mv ? ', move' : ''}.
+${mv}
 - "enter"/"exit"/"run_exit" = comes in / leaves; "sit"/"stand"; "walk_to" needs "target" = another character id.
 - Gestures: wave, nod, laugh, point, think, shock, drink, phone, look_around, hands_up, salute, namaste, cry, angry, clap, examine (magnifying glass), test_tube (lab), torch (flashlight at night), read/file (reads a file), write (notes), gavel (judge).
 - Daily life (optional "seconds"): cook (pan at the stove), chop (vegetables), eat, serve (tray with tea), sweep (broom), aarti (temple thali), pray, dance, knock (door), shiver (cold / fear), type (laptop), sleep (lies down asleep; "stand" wakes up). Kitchen/shop/lab: use {"action":"go_to","place":"counter"} first.

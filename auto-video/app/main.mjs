@@ -252,6 +252,8 @@ const edSnap = (id, tl, force) => { const d = path.join(edWork(id), 'history'); 
   const list = fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort(); if (!force && list.length) { try { const last = JSON.parse(fs.readFileSync(path.join(d, list[list.length - 1]), 'utf8')); delete last.when; delete last.n; if (JSON.stringify(last) === txt) return; } catch {} }
   const n = Object.values(E).reduce((a, v) => a + (Array.isArray(v) ? v.length : 0), 0); fs.writeFileSync(path.join(d, Date.now() + '.json'), JSON.stringify({ ...body, when: new Date().toISOString(), n })); for (const f of list.slice(0, Math.max(0, list.length + 1 - 30))) fs.rmSync(path.join(d, f), { force: true }); };
 const edSave = (id, tl) => { const t = { ...tl }; delete t._forceWide; fs.writeFileSync(path.join(edWork(id), 'edit_timeline.json'), JSON.stringify(t)); };
+const mvChars = () => { try { return JSON.parse(fs.readFileSync(path.join(PUBLIC, 'moves', 'chars.json'), 'utf8')); } catch { return {}; } }; // per-character moves settings (own walk / talk, opt-out)
+const saveMvChars = (m) => { fs.mkdirSync(path.join(PUBLIC, 'moves'), { recursive: true }); fs.writeFileSync(path.join(PUBLIC, 'moves', 'chars.json'), JSON.stringify(m, null, 1)); };
 const H = {
   options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: STYLES, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
   'story:cast': async (o, e) => { const chain = await buildChain(o.storyAI); if (!chain.length) return { ok: false, msg: 'Add a story AI key in Settings → Story AI first.' };
@@ -486,7 +488,7 @@ const H = {
     return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, (tl.duration || 60) / 60), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
       restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } }); },
   'library:delete': (dir) => { fs.rmSync(path.join(OUTPUT, dir), { recursive: true, force: true }); return libraryList(); },
-  'chars:list': () => lib.listCharacters().map((c) => ({ ...c, url: 'av://data/' + c.file.split('/').map(encodeURIComponent).join('/') })),
+  'chars:list': () => { const MC = mvChars(); return lib.listCharacters().map((c) => ({ ...c, mv: MC[c.id] || null, url: 'av://data/' + c.file.split('/').map(encodeURIComponent).join('/') })); },
   // v1.46 📦 Backup & transfer: one thing, some things or everything → a .vmpack file; import it here or on another PC (never API keys / licence / videos)
   'pack:catalog': async () => { const P = await import('../pipeline/pack.mjs'); return { cats: P.CATS, items: P.catalog() }; },
   'pack:export': async (o = {}, e) => { const P = await import('../pipeline/pack.mjs'); const name = String(o.name || `VM-Cartoon-Studio-backup-${new Date().toISOString().slice(0, 10)}`).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
@@ -508,6 +510,36 @@ const H = {
   'chars:update': ({ id, patch }) => lib.updateCharacter(id, patch),
   'chars:delete': (id) => lib.deleteCharacter(id),
   'chars:openFolder': () => shell.openPath(CHARS),
+  // v1.47 Moves library: a character zip (FBX + animations + vehicle props) → character + shared moves
+  'moves:openZip': async (o, e) => { let f = process.env.AV_ZIP_IN || o?.file;
+    if (!f) { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Import a character zip (with animations)', properties: ['openFile'], filters: [{ name: 'Character zip', extensions: ['zip'] }] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
+    const { openZip } = await import('../pipeline/pack.mjs'); const z = openZip(f);
+    try { const fbxs = z.names.filter((n) => /\.fbx$/i.test(n) && !/(^|\/)props\//i.test(n)); if (!fbxs.length) throw new Error('No .fbx character in this zip.');
+      const main_ = fbxs.map((n) => [n, z.get(n)]).sort((a, b) => b[1].length - a[1].length)[0];
+      const stem = path.basename(main_[0], path.extname(main_[0])); const tmpRel = 'moves/_import/' + Date.now(); const tmp = path.join(PUBLIC, tmpRel); fs.mkdirSync(path.join(tmp, 'props'), { recursive: true });
+      const safe = (n) => path.basename(n).replace(/[^\w.\- ]+/g, '_');
+      fs.writeFileSync(path.join(tmp, safe(main_[0])), main_[1]); const props = [];
+      for (const n of z.names.filter((x) => /(^|\/)props\/[^/]+\.fbx$/i.test(x))) { fs.writeFileSync(path.join(tmp, 'props', safe(n)), z.get(n)); props.push(tmpRel + '/props/' + safe(n)); }
+      for (const n of z.names.filter((x) => /(^|\/)(readme|license|licence)[^/]*\.txt$|preview\.png$/i.test(x))) fs.writeFileSync(path.join(tmp, safe(n)), z.get(n));
+      let pack = stem.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'moves'; const base_ = pack; let k = 1; while (fs.existsSync(path.join(PUBLIC, 'moves', pack))) pack = base_ + '-' + ++k;
+      const name = stem.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      return { tmp: tmpRel, fbx: tmpRel + '/' + safe(main_[0]), props, pack, name, stem, size: main_[1].length, zip: path.basename(f) }; }
+    finally { z.close(); } },
+  'moves:saveZip': (o) => { const tmp = path.join(PUBLIC, 'moves', '_import', path.basename(String(o.tmp || ''))); const pack = String(o.pack || '').replace(/[^a-z0-9-]/g, ''); if (!pack) throw new Error('No pack name');
+    const dir = path.join(PUBLIC, 'moves', pack); fs.mkdirSync(path.join(dir, 'clips'), { recursive: true }); fs.mkdirSync(path.join(dir, 'props'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'rig.json'), JSON.stringify(o.rig)); fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify(o.index));
+    for (const [id, txt] of Object.entries(o.clips || {})) fs.writeFileSync(path.join(dir, 'clips', id.replace(/[^a-z0-9-]/g, '') + '.json'), txt);
+    for (const p of o.props || []) fs.writeFileSync(path.join(dir, 'props', path.basename(p.file)), Buffer.from(p.glb));
+    for (const f of fs.existsSync(tmp) ? fs.readdirSync(tmp) : []) if (/\.(txt|png)$/i.test(f)) fs.copyFileSync(path.join(tmp, f), path.join(dir, f));
+    const glb = path.join(tmp, (o.stem || pack) + '.glb'); fs.writeFileSync(glb, Buffer.from(o.glb));
+    const c = lib.importCharacter(glb, { name: o.name, gender: o.gender || 'male', age: o.age || 'adult', tags: [] });
+    if (fs.existsSync(path.join(tmp, 'preview.png'))) fs.copyFileSync(path.join(tmp, 'preview.png'), path.join(CHARS, c.id, 'preview.png'));
+    const MC = mvChars(); MC[c.id] = { pack, own: true, walk: 'walk', talk: true }; saveMvChars(MC);
+    fs.rmSync(tmp, { recursive: true, force: true }); return { char: c, pack, moves: (o.index?.clips || []).length, props: (o.props || []).length }; },
+  'moves:cancelZip': (o) => { fs.rmSync(path.join(PUBLIC, 'moves', '_import', path.basename(String(o?.tmp || ''))), { recursive: true, force: true }); return true; },
+  'moves:list': () => { const d = path.join(PUBLIC, 'moves'); const out = []; for (const p of fs.existsSync(d) ? fs.readdirSync(d) : []) { if (p.startsWith('_')) continue; try { const x = JSON.parse(fs.readFileSync(path.join(d, p, 'index.json'), 'utf8')); out.push({ pack: p, name: x.name || p, clips: (x.clips || []).map(({ id, name, g, dur, loop, prop }) => ({ id, name, g, dur, loop, prop })), props: (x.props || []).map((q) => q.id) }); } catch {} } return out; },
+  'moves:setChar': ({ id, cfg }) => { const MC = mvChars(); if (cfg) MC[id] = cfg; else delete MC[id]; saveMvChars(MC); return MC[id] || null; },
+  'moves:deletePack': (pack) => { const p = String(pack || '').replace(/[^a-z0-9-]/g, ''); if (!p) return false; fs.rmSync(path.join(PUBLIC, 'moves', p), { recursive: true, force: true }); const MC = mvChars(); for (const [k, v] of Object.entries(MC)) if (v?.pack === p) delete MC[k]; saveMvChars(MC); return true; },
   'bg:list': () => ({ places: bgs.PLACES, list: bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') })) }),
   'bg:import': async (_o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }); return r.canceled ? [] : r.filePaths.map((f) => bgs.importBackground(f)); },
   'bg:importPaths': (paths) => paths.map((f) => bgs.importBackground(f)),

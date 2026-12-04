@@ -41,7 +41,7 @@ class ZipW {
     const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(this.cd.length, 8); end.writeUInt16LE(this.cd.length, 10); end.writeUInt32LE(this.pos - start, 12); end.writeUInt32LE(start, 16);
     this.w(end); fs.closeSync(this.fd); }
 }
-function openZip(file) {
+export function openZip(file) {
   const fd = fs.openSync(file, 'r'); const n = fs.fstatSync(fd).size; const tail = Buffer.alloc(Math.min(n, 65557)); fs.readSync(fd, tail, 0, tail.length, n - tail.length);
   let i = tail.length - 22; while (i >= 0 && tail.readUInt32LE(i) !== 0x06054b50) i--; if (i < 0) { fs.closeSync(fd); throw new Error('This is not a .vmpack / ZIP file.'); }
   const cnt = tail.readUInt16LE(i + 10), cdSize = tail.readUInt32LE(i + 12), cdOff = tail.readUInt32LE(i + 16); const cd = Buffer.alloc(cdSize); fs.readSync(fd, cd, 0, cdSize, cdOff);
@@ -104,7 +104,9 @@ export function exportPack(out, sel = {}, appVersion = '') {
   const addFile = (zipName, abs) => { if (fs.existsSync(abs) && fs.statSync(abs).isFile()) { z.add(zipName, fs.readFileSync(abs)); return true; } return false; };
   try {
     if (castL.length) { I.cast = castL; for (const c of castL) for (const r of Object.values(c.puppet?.files || {})) addFile('data/' + safeRel(r), path.join(PUBLIC, r)); }
-    const m3 = chars3d().filter((c) => S.chars3d.has(c.id)); if (m3.length) { I.chars3d = m3.map((c) => c.id); for (const c of m3) for (const f of walk(path.join(CHARS, c.id))) addFile(`data/characters/${c.id}/${f}`, path.join(CHARS, c.id, f)); }
+    const m3 = chars3d().filter((c) => S.chars3d.has(c.id)); if (m3.length) { I.chars3d = m3.map((c) => c.id); for (const c of m3) for (const f of walk(path.join(CHARS, c.id))) addFile(`data/characters/${c.id}/${f}`, path.join(CHARS, c.id, f));
+      /* v1.47 their moves library comes along */ const MC = J(path.join(PUBLIC, 'moves', 'chars.json'), {}); const mv = {}; const packs = new Set(); for (const c of m3) if (MC[c.id]) { mv[c.id] = MC[c.id]; if (MC[c.id].pack) packs.add(MC[c.id].pack); }
+      if (Object.keys(mv).length) { I.moves = mv; for (const p of packs) for (const f of walk(path.join(PUBLIC, 'moves', p))) addFile(`data/moves/${p}/${f}`, path.join(PUBLIC, 'moves', p, f)); } }
     const bl = bgs().filter((b) => S.backgrounds.has(b.id)); if (bl.length) { I.backgrounds = bl.map((b) => b.id); for (const b of bl) for (const f of walk(path.join(BG_DIR, b.id))) addFile(`data/backgrounds/${b.id}/${f}`, path.join(BG_DIR, b.id, f)); }
     const sl = sounds().filter((s) => S.sounds.has(s.id)); if (sl.length) { I.sounds = sl.map((s) => ({ ...s, file: 'state/sounds/' + path.basename(s.file) })); for (const s of sl) addFile('state/sounds/' + path.basename(s.file), s.file); }
     const pl = props().filter((f) => S.props.has(f)); if (pl.length) { I.props = pl; for (const f of pl) addFile('data/props/' + f, path.join(PROPS, f)); }
@@ -163,6 +165,9 @@ export function importPack(file, { sel = null, mode = 'copy' } = {}) {
     for (const id of I.chars3d || []) { if (!want('chars3d', id)) continue; const ex = fs.existsSync(path.join(CHARS, id)); if (ex && sameTree(`data/characters/${id}/`, path.join(CHARS, id))) { bump(same, 'chars3d'); idMap.chars3d[id] = id; continue; } const d = decide('chars3d', ex); if (d === 'skip') { bump(skipped, 'chars3d'); continue; }
       const nid = d === 'copy' ? freeId((x) => fs.existsSync(path.join(CHARS, x)), id) : id; if (d === 'replace') fs.rmSync(path.join(CHARS, id), { recursive: true, force: true });
       putTree(`data/characters/${id}/`, path.join(CHARS, nid)); const f = path.join(CHARS, nid, 'character.json'); const c = J(f, {}); c.id = nid; if (c.file) c.file = String(c.file).replace(`characters/${id}/`, `characters/${nid}/`); if (nid !== id) c.name = (c.name || id) + ' (imported)'; W(f, c); idMap.chars3d[id] = nid; bump(done, 'chars3d'); }
+    if (I.moves) { const MF = path.join(PUBLIC, 'moves', 'chars.json'); const MC = J(MF, {}); const packs = new Set(Object.values(I.moves).map((v) => v?.pack).filter(Boolean));
+      for (const p of packs) if (!fs.existsSync(path.join(PUBLIC, 'moves', p, 'index.json'))) putTree(`data/moves/${p}/`, path.join(PUBLIC, 'moves', safeRel(p)));
+      for (const [id, v] of Object.entries(I.moves)) if (idMap.chars3d[id]) MC[idMap.chars3d[id]] = v; fs.mkdirSync(path.dirname(MF), { recursive: true }); W(MF, MC); }
     for (const id of I.backgrounds || []) { if (!want('backgrounds', id)) continue; const ex = fs.existsSync(path.join(BG_DIR, id)); if (ex && sameTree(`data/backgrounds/${id}/`, path.join(BG_DIR, id))) { bump(same, 'backgrounds'); idMap.backgrounds[id] = id; continue; } const d = decide('backgrounds', ex); if (d === 'skip') { bump(skipped, 'backgrounds'); idMap.backgrounds[id] = id; continue; }
       const nid = d === 'copy' ? freeId((x) => fs.existsSync(path.join(BG_DIR, x)), id) : id; if (d === 'replace') fs.rmSync(path.join(BG_DIR, id), { recursive: true, force: true });
       putTree(`data/backgrounds/${id}/`, path.join(BG_DIR, nid)); const f = path.join(BG_DIR, nid, 'background.json'); const t = fs.readFileSync(f, 'utf8').split(`backgrounds/${id}/`).join(`backgrounds/${nid}/`); const b = JSON.parse(t); b.id = nid; if (nid !== id) b.name = (b.name || id) + ' (imported)'; W(f, b); idMap.backgrounds[id] = nid; bump(done, 'backgrounds'); }

@@ -5,6 +5,7 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { makeKit, buildSet } from './sets.js';
 import { loadActorKit, createActor, poseActor, headPos, handPos, dirs } from './actors.js';
+import { setupMoves, isMove } from './moves.js';
 export { loadActorKit, createActor, poseActor, headPos } from './actors.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -49,6 +50,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     try { actors[ch.id] = await createActor(akit, scene, ch, cast, { simpleMat: perf.simpleMat ? kit.grad : null, toon: kit.toon ? kit.grad : null }); }
     catch (e) { console.warn('Actor failed, using fallback:', e.message); actors[ch.id] = await createActor(akit, scene, ch, ch.gender === 'female' ? { file: 'assets/AvatarSample_A.vrm', type: 'vrm' } : { file: 'assets/AvatarSample_C.vrm', type: 'vrm' }, { simpleMat: perf.simpleMat ? kit.grad : null }); }
   }
+  const MV = await setupMoves({ tl, actors, url, scene, castOf: (id) => tl.cast?.[id] }); /* v1.47 moves library */
   // props
   const cupMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.09, 16), cupMat); cup.castShadow = true; scene.add(cup);
@@ -58,8 +60,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const lineAt = (t) => tl.lines.find((l) => t >= l.start && t < l.end) || null;
   const sceneAt = (t) => { let s = tl.scenes[0]; for (const sc of tl.scenes) if (t >= sc.start - 0.001) s = sc; return s; };
   const MOVE = new Set(['sit', 'stand', 'exit', 'enter', 'run_exit']); const evCache = new Map();
-  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return base; const key = JSON.stringify(hid) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
-    const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null }))].sort((x, y) => x.t0 - y.t0); evCache.set(sc.index, { key, ev }); return ev; }
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0); const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= spanOf(tl, sc, x)[0] && t < spanOf(tl, sc, x)[1]) f = x; return f; };
   function slotOf(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
   function bodyState(sc, id, t) {
@@ -186,20 +188,27 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       st[id] = bodyState(sc, id, t);
     }
     const lastLine = (() => { let l = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) l = x; return l; })();
+    // v1.47 pair moves: handshake partners meet, the attacker steps in, the one who is hit faces the attacker
+    const mvNow = evOf(sc).filter((e) => e.kind === 'gesture' && isMove(e.name) && t >= e.t0 && t < e.t1);
+    for (const e of mvNow) { if (!e.target || !st[e.char]?.visible || !st[e.target]?.visible) continue; const f = Math.min(0.35, (e.t1 - e.t0) / 4); const k = sm(e.t0, e.t0 + f, t) * (1 - sm(e.t1 - f, e.t1, t));
+      if (!e._x) MV.placePair(e, st[e.char], st[e.target], actors[e.char], actors[e.target], k);
+      else if (e._x === 'react') { const A = st[e.char], B = st[e.target]; const y = Math.atan2(B.pos.x - A.pos.x, B.pos.z - A.pos.z); A.yaw += Math.atan2(Math.sin(y - A.yaw), Math.cos(y - A.yaw)) * k; } }
+    for (const id of Object.keys(actors)) if (!st[id]) MV.placeProps(id, actors[id], null);
     for (const [id, s] of Object.entries(st)) {
       const a = actors[id]; const speaking = line && line.char === id;
       const others = Object.keys(st).filter((x) => x !== id && st[x].visible);
       const lookId = line && line.char !== id && st[line.char]?.visible ? line.char : lastLine && lastLine.char !== id && st[lastLine.char]?.visible ? lastLine.char : others[0];
       s.look = lookId ? headPos(actors[lookId]).clone() : null;
-      if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
+      if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.vw = line.vw?.[f] || 0; s.vr = line.vr?.[f] || 0; s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) s.emotion = lastLine.emotion;
-      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop();
+      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop();
+      { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) s.moves = ml; }
       { const fe = faceAt(sc, id, t); if (fe?.emotion) s.emotion = fe.emotion; if (fe?.lookAt && st[fe.lookAt]?.visible) s.look = headPos(actors[fe.lookAt]).clone(); }
       { const pz = poseAt(tl, sc, id, t); if (pz) { s.pose = pz; if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
         { const deg = poseTurn(pz, sc, t); if (deg != null) { const cp = camera.position.clone().sub(s.pos); const toCam = Math.atan2(cp.x, cp.z); s.yaw = toCam + ((deg * Math.PI) / 180) * Math.min(1, pz.w * 1.5) + (1 - Math.min(1, pz.w * 1.5)) * 0; } }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) };
-      poseActor(a, t, s);
+      poseActor(a, t, s); MV.placeProps(id, a, s.visible === false ? null : s.moves, s.pos, s.yaw);
     }
     // props in hand
     cup.visible = phone.visible = false;
@@ -215,5 +224,5 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     const a2 = toN(shF), b2 = toN(elF), c2 = toN(hF); const armLen = a2 && b2 && c2 ? Math.hypot(a2.x - b2.x, (a2.y - b2.y) * 9 / 16) + Math.hypot(b2.x - c2.x, (b2.y - c2.y) * 9 / 16) : 0.05;
     return { flat: false, fwd: 1, shF: a2, hF: c2, shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen, aspect: 16 / 9 }; }
   function inspect(t) { const sc = sceneAt(t); const line = lineAt(t); return { scene: sc.index, t, shot: shotAt(t), speaker: line?.char || null, gapNear: 0.12, threeD: true, chars: [] }; }
-  return { poseHandles, renderAt, inspect, invalidate: () => evCache.clear(), editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  return { poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

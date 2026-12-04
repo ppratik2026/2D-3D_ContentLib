@@ -469,6 +469,18 @@ The story is written out like a screenplay: every scene with its place and time,
 - **2D / 3D projects:** choose 2D or 3D first; styles, characters and places follow.
 - **Hide / show menus:** small icon menu (« or Ctrl+B); the editor's library (◧) and settings panel (◨) can be hidden.
 
+## v1.47 — 🎬 3D Moves library (handshake, fights, vehicles, own walk, lip-sync)
+- **Characters → 📦 Import zip (with moves):** a character zip with animations (e.g. Ara 3D Gen: FBX + 261 animations + vehicle props). The character becomes a light 3D file (loads in a second instead of ~20), every animation goes into the **Moves library**, cars / bikes / horse / boats / helicopter / jet / tank become props that play with their moves.
+- **Moves work for every 3D character** (VRM, Ready Player Me, Mixamo, your FBX/GLB) — they are retargeted to each body. The character the moves came with uses all its bones (fingers too). 2D characters are not affected.
+- **Moves library panel** (Characters page, under the 3D preview): moves grouped (Basics, Talk & feelings, Daily life, Fight, Weapons, Vehicles, Sports, Fitness, Swim & climb), search, ▶ try any move on the selected character.
+- **Per character:** walk style (normal / slouch / catwalk / any library walk), "moves hands while talking" (Talk with gestures plays automatically during its lines), or switch library moves off. The imported character uses its own idle / walk / run.
+- **Editor → 🤸 Poses → 🎬 Moves:** drag a move onto a person's row (or click = at the playhead). Stretch the block: repeating moves repeat, others hold their last pose. Speed 0.5×–1.5×. Root motion (sit down, knockdown, boarding a car…) moves the body.
+- **Pair moves — "With" another person:** *Handshake* (also high five / hug): both turn to each other, step to the right distance so the right hands meet, and shake together. *Punch / kick / slap / sword*: the attacker turns and steps in, the other person gets hit (or knocked down / blocks / nothing) at the moment of contact. *Pistol / rifle fire*: the other person is shot and falls. Works in the 3D styles and (side-on) in the 2D Cartoon Stage with 3D actors.
+- **Vehicles:** "Board / Drive / Alight" moves show their own car, bike, horse, boat… at the person's spot, in sync.
+- **Lip-sync:** characters with ARKit / Oculus visemes (viseme_aa, E, I, O, U, PP, jawOpen…) now get the right mouth shape per sound (open, wide, round, closed) instead of one "open" shape; VRM mouths use the same sound analysis.
+- **AI story:** for 3D videos the story AI knows the library moves by name and can use them (with "target" for handshakes and fights).
+- **Backup:** exporting a 3D character in a .vmpack takes its moves pack along.
+
 ## v1.46 — 📦 Backup & transfer
 - **Settings → 📦 Backup & transfer:** export everything, whole groups, or single items picked with **Choose…** to one `.vmpack` file (a normal ZIP). Groups: story characters (2D, AI-made, PNG puppets with their pictures), 3D characters, backgrounds, music & sounds, props, series (with their characters and backgrounds), my poses, scene templates, my genres, Prompt Studio projects, branding, settings.
 - **Single export:** the ⬇ button on every character, 3D character and background card; "⬇ Export all" on the Characters and Backgrounds pages.

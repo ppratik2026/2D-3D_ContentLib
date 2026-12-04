@@ -66,14 +66,14 @@ export function rigProblems(map) {
   return bad;
 }
 
-function restFacing(root, map) { // direction the character faces at rest (from heel → toe, else eyes)
+export function restFacing(root, map) { // direction the character faces at rest (from heel → toe, else eyes)
   root.updateMatrixWorld(true);
   const f = map.LeftFoot, t = map.LeftToeBase;
   if (f && t) { const d = V3().setFromMatrixPosition(t.matrixWorld).sub(V3().setFromMatrixPosition(f.matrixWorld)); d.y = 0; if (d.lengthSq() > 1e-8) return d.normalize(); }
   const l = map.LeftArm, r = map.RightArm; if (l && r) { const s = V3().setFromMatrixPosition(r.matrixWorld).sub(V3().setFromMatrixPosition(l.matrixWorld)); return V3(-s.z, 0, s.x).normalize().negate(); }
   return V3(0, 0, 1);
 }
-function tPose(root, map) { // A-pose → T-pose (arms horizontal, legs straight), measured in world space
+export function tPose(root, map) { // A-pose → T-pose (arms horizontal, legs straight), measured in world space
   const align = (b, want) => { if (!b) return; const c = b.children.find((x) => x.isBone); if (!c) return; root.updateMatrixWorld(true);
     const d = V3().setFromMatrixPosition(c.matrixWorld).sub(V3().setFromMatrixPosition(b.matrixWorld)).normalize(); const rq = new THREE.Quaternion().setFromUnitVectors(d, want);
     const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.premultiply(pq.clone().invert().multiply(rq).multiply(pq)); };
@@ -82,23 +82,24 @@ function tPose(root, map) { // A-pose → T-pose (arms horizontal, legs straight
   for (const s of ['Left', 'Right']) { align(map[s + 'UpLeg'], V3(0, -1, 0)); align(map[s + 'Leg'], V3(0, -1, 0)); }
   root.updateMatrixWorld(true);
 }
-function retargetGeneric(kit, clip, tRest, tMap, nameOf) {
-  const tFacing = restFacing(tRest, tMap);
+export function retargetGeneric(kit, clip, tRest, tMap, nameOf, snap) { // snap: rest world rotations of the target (VRM normalized bones), instead of a rest copy
+  const tFacing = snap ? snap.facing : restFacing(tRest, tMap);
   const turn = new THREE.Quaternion().setFromUnitVectors(kit.srcFacing, tFacing);
   const tracks = [], q = new THREE.Quaternion(), A1 = new THREE.Quaternion(), B1 = new THREE.Quaternion();
   const srcByName = {}; for (const [k, b] of Object.entries(kit.srcMap)) srcByName[b.name] = k;
   for (const tr of clip.tracks) { const [node, prop] = tr.name.split('.'); if (prop !== 'quaternion') continue;
-    const key = srcByName[node]; const sb = kit.srcMap[key], tb = tMap[key]; if (!sb || !tb) continue;
-    const PsW = sb.parent.getWorldQuaternion(new THREE.Quaternion()), SsW = sb.getWorldQuaternion(new THREE.Quaternion()), PtW = tb.parent.getWorldQuaternion(new THREE.Quaternion()), StW = tb.getWorldQuaternion(new THREE.Quaternion());
+    const key = srcByName[node]; const sb = kit.srcMap[key], tb = snap ? snap.S[key] && key : tMap[key]; if (!sb || !tb) continue;
+    const PsW = sb.parent.getWorldQuaternion(new THREE.Quaternion()), SsW = sb.getWorldQuaternion(new THREE.Quaternion()), PtW = snap ? snap.P[key].clone() : tb.parent.getWorldQuaternion(new THREE.Quaternion()), StW = snap ? snap.S[key].clone() : tb.getWorldQuaternion(new THREE.Quaternion());
     A1.copy(PtW).invert().multiply(turn).multiply(PsW); B1.copy(SsW).invert().multiply(turn.clone().invert()).multiply(StW);
     const vals = tr.values.slice(); for (let k = 0; k < vals.length; k += 4) { q.fromArray(vals, k); q.premultiply(A1).multiply(B1); q.toArray(vals, k); }
     tracks.push(new THREE.QuaternionKeyframeTrack(nameOf(key) + '.quaternion', tr.times, vals)); }
   return new THREE.AnimationClip(clip.name, clip.duration, tracks);
 }
-function retargetVRM(kit, clip, vrm) {
+export function retargetVRM(kit, clip, vrm) {
   const tracks = [], q = new THREE.Quaternion(), restInv = new THREE.Quaternion(), parentRest = new THREE.Quaternion(); const v0 = vrm.meta && vrm.meta.metaVersion === '0';
-  for (const tr of clip.tracks) { const [node, prop] = tr.name.split('.'); if (prop !== 'quaternion') continue; const vb = VRM_MAP[node.replace('mixamorig', '')]; if (!vb) continue;
-    const vn = vrm.humanoid.getNormalizedBoneNode(vb), mn = kit.srcRest.getObjectByName(node); if (!vn || !mn) continue;
+  const srcByName = {}; for (const [k, b] of Object.entries(kit.srcMap || {})) srcByName[b.name] = k;
+  for (const tr of clip.tracks) { const [node, prop] = tr.name.split('.'); if (prop !== 'quaternion') continue; const key = srcByName[node] || node.replace('mixamorig', ''); const vb = VRM_MAP[key]; if (!vb) continue;
+    const vn = vrm.humanoid.getNormalizedBoneNode(vb), mn = kit.srcMap?.[key] || kit.srcRest.getObjectByName(node); if (!vn || !mn) continue;
     mn.getWorldQuaternion(restInv).invert(); mn.parent.getWorldQuaternion(parentRest); const vals = tr.values.slice();
     for (let k = 0; k < vals.length; k += 4) { q.fromArray(vals, k).premultiply(parentRest).multiply(restInv); q.toArray(vals, k); }
     if (!v0) for (let k = 0; k < vals.length; k++) if (k % 2 === 0) vals[k] *= -1;
@@ -118,6 +119,7 @@ export async function createActor(kit, scene, ch, cast, opts = {}) {
     a.o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; tintVRM(m, ch); if (opts.simpleMat) simplify(m, opts.simpleMat); } });
     for (const [k, v] of Object.entries(VRM_MAP)) { const n = vrm.humanoid.getNormalizedBoneNode(v); if (n) a.bones[k] = n; }
     a.hipRest = a.bones.Hips.position.clone(); vrm.update(0); a.o.updateMatrixWorld(true);
+    { const S = {}, P = {}; for (const [k, n] of Object.entries(a.bones)) { S[k] = n.getWorldQuaternion(new THREE.Quaternion()); P[k] = n.parent.getWorldQuaternion(new THREE.Quaternion()); } a._vsnap = { S, P, facing: restFacing(a.o, a.bones) }; } /* v1.47 library moves: rest of the normalized bones */
     const hy = vrm.humanoid.getRawBoneNode('head').getWorldPosition(V3()).y; a.o.scale.setScalar(height / (hy + 0.11));
     a.mix = new THREE.AnimationMixer(a.o);
     a.actions = Object.fromEntries(['Walk', 'Run', 'Idle'].map((n) => [n.toLowerCase(), a.mix.clipAction(retargetVRM(kit, kit.clip(n), vrm))]));
@@ -128,9 +130,9 @@ export async function createActor(kit, scene, ch, cast, opts = {}) {
     a.bones = map;
     a.o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
       m.material = Array.isArray(m.material) ? m.material.map((x) => cutAlpha(x.clone())) : cutAlpha(m.material.clone()); tintGLB(m, ch); if (opts.toon) toonify(m, opts.toon);
-      const d = m.morphTargetDictionary; if (d) { const mk = MOUTH_KEYS.find((k) => k in d), sk = SMILE_KEYS.find((k) => k in d), bk = BLINK_KEYS.find((k) => k in d); if (mk || sk || bk) a.face.push({ m, mouth: d[mk], smile: d[sk], blink: d[bk] }); } } });
+      const d = m.morphTargetDictionary; if (d) { const mk = MOUTH_KEYS.find((k) => k in d), sk = SMILE_KEYS.find((k) => k in d), bk = BLINK_KEYS.find((k) => k in d); if (mk || sk || bk) a.face.push({ m, mouth: d[mk], smile: d[sk], blink: d[bk], blink2: d.eyeBlinkRight ?? d.eyeBlink_R, smile2: d.mouthSmile_R ?? d.mouthSmileRight, vis: visemeKeys(d) }); } } });
     a.o.traverse((b) => { if (b.isBone && !a.jaw && /jaw/i.test(b.name)) a.jaw = b; }); if (a.jaw) a.jawRest = a.jaw.quaternion.clone();
-    const rest = SkeletonUtils.clone(g.scene); const rmap = mapRig(rest); tPose(rest, rmap);
+    const rest = SkeletonUtils.clone(g.scene); const rmap = mapRig(rest); tPose(rest, rmap); a._rest = rest; a._rmap = rmap; /* kept: moves from the library are retargeted later */
     a.hipRest = map.Hips.position.clone(); a.mix = new THREE.AnimationMixer(a.o);
     a.actions = Object.fromEntries(['Walk', 'Run', 'Idle'].map((n) => [n.toLowerCase(), a.mix.clipAction(retargetGeneric(kit, kit.clip(n), rest, rmap, (k) => map[k].name))]));
     a.o.updateMatrixWorld(true);
@@ -146,8 +148,16 @@ export async function createActor(kit, scene, ch, cast, opts = {}) {
   const f = faceDir(a); a.yawOffset = -Math.atan2(f.x, f.z); a.actions.idle.weight = 0;
   a.o.updateMatrixWorld(true); a.hipY = a.bones.Hips.getWorldPosition(V3()).y; a.height = height;
   a.hasLipSync = !!(a.vrm?.expressionManager || a.face.some((x) => x.mouth !== undefined) || a.jaw);
+  a.mv = {}; a.mvOn = []; a.stride = {}; a.file = cast.file;
   return a;
 }
+// ARKit / Oculus visemes (Ready Player Me, Ara, CC…): mouth shapes per sound instead of one "open" shape
+function visemeKeys(d) { const f = (...n) => n.map((k) => d[k]).find((x) => x !== undefined);
+  const v = { aa: f('viseme_aa', 'viseme_AA', 'v_aa'), E: f('viseme_E', 'viseme_e', 'v_e'), I: f('viseme_I', 'viseme_ih', 'v_ih'), O: f('viseme_O', 'viseme_oh', 'v_oh'), U: f('viseme_U', 'viseme_ou', 'v_ou'), PP: f('viseme_PP', 'v_pp'), SS: f('viseme_SS', 'v_ss'), jaw: f('jawOpen', 'JawOpen'), fun: f('mouthFunnel'), pk: f('mouthPucker') };
+  return v.aa !== undefined || v.O !== undefined ? v : null; }
+// root motion of a library move: hips offset (normalised by hip height, facing frame) at time t
+function hpAt(hp, time) { const T = hp.t, V = hp.v; if (!T || !V || !T.length) return null; let i = 0; if (time <= T[0]) i = 0; else if (time >= T[T.length - 1]) i = T.length - 1; else { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= time) lo = m; else hi = m; } const u = (time - T[lo]) / Math.max(1e-6, T[hi] - T[lo]); return [0, 1, 2].map((k) => V[lo * 3 + k] + (V[hi * 3 + k] - V[lo * 3 + k]) * u); }
+  return [V[i * 3], V[i * 3 + 1], V[i * 3 + 2]]; }
 function faceDir(a) {
   const up = (n) => n && n.updateWorldMatrix(true, false);
   if (a.vrm) { const h = a.vrm.humanoid, le = h.getRawBoneNode('leftEye'), re = h.getRawBoneNode('rightEye'), hd = h.getRawBoneNode('head'); up(le); up(re); up(hd); const hp = V3().setFromMatrixPosition(hd.matrixWorld);
@@ -212,24 +222,31 @@ const side0 = (st) => (st.rideType === 'cycle' && !st.pillion && st.moving ? 'pe
 export function poseActor(a, t, st) {
   // st: {visible,pos,yaw,walk,run,sit,drop,look,gesture:{name,k},mouth,emotion,talk,cuffed,struggle}
   a.o.visible = st.visible !== false; if (!a.o.visible) return;
+  // library moves (v1.47): st.moves = [{ act, time, k, hp }] — they take over the body by their weight k
+  const MV = (st.moves || []).filter((m) => m && m.act && m.k > 0.001); let mk = 0; for (const m of MV) mk += m.k; const norm = mk > 1 ? 1 / mk : 1; mk = Math.min(1, mk);
   const w = { walk: st.walk || 0, run: st.run || 0 }; w.idle = Math.max(0, 1 - w.walk - w.run);
-  for (const [k, act] of Object.entries(a.actions)) { act.weight = w[k] || 0; const dur = act.getClip().duration; act.time = st.walkDist != null && (k === 'walk' || k === 'run') ? ((st.walkDist / (k === 'run' ? 2.6 : 1.45)) * dur + a.id.length * 0.37) % dur : (t * (k === 'idle' ? 1 : 1.05) + a.id.length * 0.37) % dur; }
+  const tk = a.talkAct && st.talk ? Math.min(1, st.talk * 2) * w.idle : 0; w.idle -= tk; // own "talk with gestures" clip while speaking
+  for (const [k, act] of Object.entries(a.actions)) { act.weight = (w[k] || 0) * (1 - mk); const dur = act.getClip().duration; const sw = a.stride[k] || (k === 'run' ? 2.6 : 1.45); act.time = st.walkDist != null && (k === 'walk' || k === 'run') ? ((st.walkDist / sw) * dur + a.id.length * 0.37) % dur : (t * (k === 'idle' ? 1 : 1.05) + a.id.length * 0.37) % dur; }
+  if (a.talkAct) { a.talkAct.weight = tk * (1 - mk); const d = a.talkAct.getClip().duration; a.talkAct.time = (t + a.id.length * 0.9) % d; }
+  for (const x of a.mvOn) x.weight = 0; a.mvOn = [];
+  for (const m of MV) { m.act.weight = m.k * norm; m.act.time = m.time; a.mvOn.push(m.act); }
   if (!a._legRest) { a._legRest = {}; for (const b of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'Spine', 'Spine1', 'Hips']) if (a.bones[b]) a._legRest[b] = a.bones[b].quaternion.clone(); }
   a.mix.update(0); a.bones.Hips.position.copy(a.hipRest); if (a.jaw) a.jaw.quaternion.copy(a.jawRest);
-  if (st.lie) { for (const [b, q] of Object.entries(a._legRest)) a.bones[b].quaternion.copy(q); } // lying: straight legs and back
+  if (st.lie && mk < 0.5) { for (const [b, q] of Object.entries(a._legRest)) a.bones[b].quaternion.copy(q); } // lying: straight legs and back
   a.o.position.copy(st.pos); a.o.position.y += a.yLift || 0; a.o.rotation.set(0, st.yaw + a.yawOffset, 0);
   const { F, R } = dirs(st.yaw);
-  const s = st.sit || 0;
+  for (const m of MV) { const v = m.hp && hpAt(m.hp, m.time); if (!v) continue; const s_ = m.k * norm * a.hipY; a.o.position.addScaledVector(R, -v[0] * s_).addScaledVector(F, v[2] * s_); a.o.position.y += v[1] * s_; } // root motion (x = character's left)
+  const s = (st.sit || 0) * (1 - mk); // a library move takes over the whole body (sitting / riding fade out)
   if (s > 0) { a.o.position.y -= s * st.drop; a.o.position.addScaledVector(F, -0.1 * s);
     for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.5 * s); rotW(a, side + 'Leg', R, -1.45 * s); }
     rotW(a, 'Spine', R, -0.04 * s); }
   const arm = (side, up, fore, inward = 0) => { rotW(a, side + 'Arm', R, up); if (inward) rotW(a, side + 'Arm', UP, (side === 'Right' ? 1 : -1) * inward); rotW(a, side + 'ForeArm', R, fore); };
-  if (st.ride) { const r = st.ride; for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * r); rotW(a, side + 'Leg', R, -1.05 * r); }
+  if (st.ride && mk < 0.99) { const r = st.ride * (1 - mk); for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * r); rotW(a, side + 'Leg', R, -1.05 * r); }
     if (side0(st) === 'pedal') { rotW(a, 'LeftUpLeg', R, Math.sin(t * 7) * 0.35 * r); rotW(a, 'RightUpLeg', R, -Math.sin(t * 7) * 0.35 * r); }
     if (!st.gesture) { if (st.pillion) { arm('Right', 0.35 * r, 0.7 * r, 0.3 * r); arm('Left', 0.35 * r, 0.7 * r, 0.3 * r); } else if (st.rideType === 'horse') { arm('Right', 0.75 * r, 0.9 * r, 0.35 * r); arm('Left', 0.75 * r, 0.9 * r, 0.35 * r); } else { arm('Right', 1.15 * r, 0.35 * r, 0.25 * r); arm('Left', 1.15 * r, 0.35 * r, 0.25 * r); } } }
-  if (st.lie && !st.gesture) { arm('Right', 0.05, 0.25, -0.15); arm('Left', 0.05, 0.25, -0.15); }
+  if (st.lie && !st.gesture && mk < 0.5) { arm('Right', 0.05, 0.25, -0.15); arm('Left', 0.05, 0.25, -0.15); }
   if (s > 0.5 && !st.gesture) { arm('Right', 0.35 * s, 0.6 * s, 0.25 * s); arm('Left', 0.35 * s, 0.6 * s, 0.25 * s); }
-  if (st.talk) { const k = st.talk; arm('Right', (0.3 + 0.12 * Math.sin(t * 3.1)) * k, (0.8 + 0.3 * Math.sin(t * 5.3)) * k, 0.15 * k); }
+  if (st.talk && !a.talkAct && mk < 0.99) { const k = st.talk * (1 - mk); arm('Right', (0.3 + 0.12 * Math.sin(t * 3.1)) * k, (0.8 + 0.3 * Math.sin(t * 5.3)) * k, 0.15 * k); }
   const g = st.gesture; let face = st.emotion || 'neutral';
   if (g) { const k = g.k, n = g.name;
     if (n === 'wave') { rotW(a, 'RightArm', F, -2.2 * k); rotW(a, 'RightForeArm', F, (-0.3 + 0.4 * Math.sin(t * 12)) * k); face = 'happy'; }
@@ -303,7 +320,7 @@ export function poseActor(a, t, st) {
     if (g && g.name === 'look_around') tgt = hp.clone().add(V3(Math.sin(t * 2.2) * 3 * F.z + F.x * 2, 0, -Math.sin(t * 2.2) * 3 * F.x + F.z * 2));
     const hf = faceDir(a); const d = tgt.sub(hp); d.y = 0; d.normalize();
     let ang = Math.atan2(hf.x * d.z - hf.z * d.x, hf.x * d.x + hf.z * d.z); ang = -Math.max(-1.2, Math.min(1.2, ang));
-    rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55); }
+    ang *= 1 - 0.75 * mk; rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55); }
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1) * 0.04 * st.talk);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
@@ -316,12 +333,21 @@ export function poseActor(a, t, st) {
   // face
   const mouth = st.mouth || 0; const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : face === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0; if (PZ && PZ.w > 0.5) { if (PZ.eyes === 'closed' || PZ.eyes === 'wink') blink = PZ.eyes === 'closed' ? 1 : 0.6; if (PZ.eyes === 'wide') blink = 0; }
   if (a.vrm) { const em = a.vrm.expressionManager;
-    if (em) { for (const v of VOW) em.setValue(v, 0); if (mouth > 0.02) em.setValue(VOW[Math.floor(t * 7.3 + a.id.length) % 5], Math.min(1, mouth * 1.1));
+    if (em) { for (const v of VOW) em.setValue(v, 0);
+      if (mouth > 0.02 && st.vw != null) { const wd = st.vw || 0, rd = st.vr || 0, o = Math.min(1, mouth * 1.1); em.setValue('aa', o * (1 - 0.6 * Math.max(wd, rd))); em.setValue('ee', o * wd * 0.8); em.setValue('ih', o * wd * 0.4); em.setValue('ou', o * rd * 0.8); em.setValue('oh', o * rd * 0.5); }
+      else if (mouth > 0.02) em.setValue(VOW[Math.floor(t * 7.3 + a.id.length) % 5], Math.min(1, mouth * 1.1));
       em.setValue('blink', blink);
       for (const e of ['happy', 'sad', 'angry', 'surprised']) em.setValue(e, 0);
       const emo = { happy: 'happy', sad: 'sad', angry: 'angry', surprised: 'surprised', scared: 'surprised' }[face]; if (emo) em.setValue(emo, mouth > 0.05 ? 0.45 : 0.8); }
     a.vrm.update(0); }
-  for (const f of a.face) { const inf = f.m.morphTargetInfluences; if (f.mouth !== undefined) inf[f.mouth] = Math.min(1, mouth * 0.9); if (f.smile !== undefined) inf[f.smile] = face === 'happy' ? 0.7 : 0.15; if (f.blink !== undefined) inf[f.blink] = blink; }
+  for (const f of a.face) { const inf = f.m.morphTargetInfluences; const V = f.vis;
+    if (V) { const o = Math.min(1, mouth), wd = st.vw || 0, rd = st.vr || 0; const set = (i, x) => { if (i !== undefined) inf[i] = Math.max(0, Math.min(1, x)); };
+      for (const k of ['aa', 'E', 'I', 'O', 'U', 'PP', 'SS', 'fun', 'pk']) set(V[k], 0);
+      if (o > 0.02) { set(V.aa, o * (1 - 0.55 * Math.max(wd, rd))); set(V.E, o * wd * 0.75); set(V.I, o * wd * 0.45); set(V.SS, o * wd * wd * 0.4); set(V.O, o * rd * 0.8); set(V.U, o * rd * 0.5); set(V.fun, o * rd * 0.35); }
+      else if (st.mouth != null && st.vw != null) set(V.PP, 0.25); // lips together between words
+      set(V.jaw, o * 0.45); }
+    else if (f.mouth !== undefined) inf[f.mouth] = Math.min(1, mouth * 0.9);
+    if (f.smile !== undefined) inf[f.smile] = face === 'happy' ? 0.7 : 0.15; if (f.smile2 !== undefined) inf[f.smile2] = face === 'happy' ? 0.7 : 0.15; if (f.blink !== undefined) inf[f.blink] = blink; if (f.blink2 !== undefined) inf[f.blink2] = blink; }
   if (a.jaw && !a.face.some((f) => f.mouth !== undefined) && mouth > 0.02) { a.jaw.updateWorldMatrix(true, false); rotW({ bones: { J: a.jaw } }, 'J', R, 0.22 * mouth); }
   a.o.updateMatrixWorld(true);
 }

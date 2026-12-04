@@ -8,6 +8,7 @@ import { loadActorKit, createActor, poseActor, headPos, handPos, footPos } from 
 import { makeVehicle } from './vehicles.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
+import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot } from './camfx.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
@@ -183,6 +184,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     if (a.shadow) { const au = makeAura('#ff3a26'); au.scale.set(a.height * 1.25, a.height * 1.5, 1); au.position.set(0, a.height * 0.52, -0.3); au.renderOrder = -1; h.add(au); a.aura = au; } /* inner voice: black figure in a red glow */
     actors[ch.id] = a; holders[ch.id] = { h, pivot, sh, clip }; h.visible = false;
   }
+  const MV = await setupMoves({ tl, actors, url, scene, castOf: (id) => tl.cast?.[id] }); /* v1.47 moves library (3D actors only) */
   // v1.27 costume change per scene: a second drawing of the same person with other clothes (2D styles)
   const baseActor = { ...actors }; const variants = {};
   for (const [si, m] of Object.entries(tl.edits?.looks || {})) for (const [id, look] of Object.entries(m || {})) { const ch = tl.story.characters.find((c) => c.id === id); if (!ch || !holders[id] || !(tl.flat || tl.bean) || !look || !Object.keys(look).length) continue;
@@ -304,9 +306,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   // editor actions (palette): gestures / sit / stand / lie … placed on the Actions track, relative to the scene start
   const MOVE_ACTS = new Set(['sit', 'stand', 'lie', 'sleep', 'faint', 'exit', 'enter', 'run_exit']);
   const evCache = new Map();
-  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return base; const key = JSON.stringify(hid) + sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
-    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null }))].sort((x, y) => x.t0 - y.t0);
-    evCache.set(sc.index, { key, ev }); return ev; }
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0);
+    const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {
     if (plan.has(sc)) return plan.get(sc);
@@ -666,6 +668,15 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     // talk / look / gestures
     flatState = { vis, st, cups: [], tableCups: [], leash: null, served: p.ev.some((e) => e.kind === 'give' && CUP.test(e.item || '')) }; st_ = (id) => st[id] || {};
     const LIFE = tl.edits?.life || {}; let lastLine = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) lastLine = x;
+    // v1.47 pair moves on the stage: both turn side-on to each other; handshake partners / the attacker step to the right distance
+    const mvNow = evOf(sc).filter((e) => e.kind === 'gesture' && isMove(e.name) && t >= e.t0 && t < e.t1); const pairK = {};
+    for (const e of mvNow) { if (!e.target || !vis.includes(e.char) || !vis.includes(e.target) || actors[e.char].flat || actors[e.target].flat) continue; const f = Math.min(0.35, (e.t1 - e.t0) / 4); const k = sm(e.t0, e.t0 + f, t) * (1 - sm(e.t1 - f, e.t1, t));
+      const A = st[e.char], B = st[e.target]; pairK[e.char] = { k: Math.max(k, pairK[e.char]?.k || 0), face: B.x > A.x ? 1 : -1 }; pairK[e.target] = { k: Math.max(k, pairK[e.target]?.k || 0), face: A.x > B.x ? 1 : -1 };
+      if (e._x) continue; const meta = MV.metaOf(e.name.slice(3)); const kind = meta && MV.pairKind(meta.name); if (kind !== 'meet' && kind !== 'strike') continue;
+      const hA = holders[e.char].h, hB = holders[e.target].h, a_ = actors[e.char], b_ = actors[e.target]; const dir = hB.position.x > hA.position.x ? 1 : -1;
+      if (kind === 'meet') { const need = (meta.rh?.f ?? 0.45) * a_.hipY * hA.scale.y + (meta.rh?.f ?? 0.45) * b_.hipY * hB.scale.y; const M = (hA.position.x + hB.position.x) / 2; hA.position.x += (M - dir * need / 2 - hA.position.x) * k; hB.position.x += (M + dir * need / 2 - hB.position.x) * k; }
+      else { const need = (meta.hit?.f ?? 0.6) * a_.hipY * hA.scale.y + 0.12 * b_.hipY * hB.scale.y; hA.position.x += (hB.position.x - dir * need - hA.position.x) * k; } }
+    for (const id of Object.keys(actors)) if (!vis.includes(id)) MV.placeProps(id, actors[id], null);
     for (const id of vis) {
       const c = st[id]; const a = actors[id]; const speaking = line && line.char === id;
       const others = vis.filter((x) => x !== id);
@@ -673,7 +684,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       let seatLock = false; if (c.sit > 0.5 && c.anchor && c.anchor.type === 'seat' && c.anchor.face) { c.face = c.anchor.face; seatLock = true; } else if (c.sit > 0.5 && c.anchor && c.anchor.type === 'seat') { const mate = vis.filter((o) => o !== id && st[o].sit > 0.5 && st[o].anchor && st[o].anchor.type === 'seat').sort((p_, q) => Math.abs(st[p_].x - c.x) - Math.abs(st[q].x - c.x))[0]; if (mate && Math.abs(st[mate].x - c.x) < 0.4) { c.face = st[mate].x > c.x ? 1 : -1; seatLock = true; } } // people at a table face each other
       if (!seatLock && !c.walk && !c.run && !c.inV && lookId && !c.lie && !c.swim && !c.frontal && !c.keepFace) c.face = st[lookId].x > c.x ? 1 : -1;
       const frontal = c.frontal ? 0.15 : c.anchor && (c.anchor.type === 'judge' || c.anchor.type === 'desk' || c.anchor.type === 'board') ? 0.4 : 1;
-      const yaw = c.swim ? c.face * Math.PI / 2 : c.lie ? Math.PI / 2 : (c.walk || c.run) && !c.inV ? c.face * 1.4 : c.inV ? (c.ride ? Math.PI / 2 - 0.35 : 1.3) : c.face * FACE * frontal;
+      if (pairK[id]?.k > 0.5) c.face = pairK[id].face;
+      let yaw = c.swim ? c.face * Math.PI / 2 : c.lie ? Math.PI / 2 : (c.walk || c.run) && !c.inV ? c.face * 1.4 : c.inV ? (c.ride ? Math.PI / 2 - 0.35 : 1.3) : c.face * FACE * frontal;
+      if (pairK[id] && !a.flat) yaw += (pairK[id].face * Math.PI / 2 - yaw) * pairK[id].k;
       const odo_ = a.flat ? odometer(id, t, S) : null; const odoD = odo_ ? odo_.d : null;
       if (odo_ && odo_.ok && !c.inV && !c.lie && !c.swim && !(c.sit > 0.5) && !c.climbed) { const v = odo_.v; // legs follow the real speed: no marching on the spot, no sliding
         if (v < 0.22) { c.walk = 0; c.run = 0; } else if (c.run || v > 2.6) { c.run = 1; c.walk = 0; } else { c.walk = 1; c.run = 0; } }
@@ -684,7 +697,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         for (let i = 0; i < 20; i++) { const ti = line.start + 0.7 + sd * 0.6 + i * (1.6 + sd); if (ti > line.end - 0.2) break; const q = (t - ti) / 0.45; if (q > 0 && q < 1) nod = Math.max(nod, Math.sin(Math.PI * q)); } pp.nod = nod * L_;
         const RE = { happy: 'happy', laugh: 'happy', sad: 'sad', angry: 'worried', scared: 'scared', surprised: 'surprised', worried: 'worried' }[line.emotion]; if (RE && L_ >= 0.5 && t > line.start + 0.5) pp.emotion = RE; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) pp.emotion = lastLine.emotion;
-      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1).pop(); if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
+      const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop(); { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) pp.moves = ml; } if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
       if (c.worry) pp.emotion = 'worried';
       for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const [a0, a1] = spanOf(tl, sc, fe); if (t < a0 || t >= a1) continue; if (fe.emotion) pp.emotion = fe.emotion; if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
@@ -695,7 +708,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       for (const h_ of holdsNow(sc, t)) { if (h_.who === id) { if (h_.hand === 'B') pp.carryB = h_.reach || 1; else pp.carryF = h_.reach || 1; } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }
-      poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp;
+      poseAny(a, t, pp); yawOf[id] = pp.yaw; ppOf[id] = pp; if (!a.flat) MV.placeProps(id, a, pp.moves, pp.pos, pp.yaw, a.o.parent);
     }
     drawHolds(sc, t, vis);
     safa.visible = false; if (S.baraat && vis.includes(S.baraat.groom)) { const hp = headPos(actors[S.baraat.groom]); const hs = holders[S.baraat.groom].h.scale.x; safa.visible = true; safa.position.set(hp.x, hp.y + 0.15 * hs, hp.z + 0.01); safa.scale.setScalar(hs * 1.05); }
@@ -912,5 +925,5 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

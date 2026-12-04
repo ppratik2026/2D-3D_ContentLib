@@ -2,6 +2,7 @@ import { POSE_PRESETS } from '../remotion/engine/pose.js';
 // Step 3: turn the story + voice durations into an exact timeline (seconds):
 // scenes, who enters/sits/gestures when, every spoken line, camera shots and sound cues.
 import { FPS } from './config.mjs';
+import { movesCatalog, resolveMove } from './moves.mjs';
 
 const DUR = { enter: 3.0, exit: 2.6, run_exit: 1.6, walk_to: 2.2, sit: 1.1, stand: 1.0,
   go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4 };
@@ -16,7 +17,8 @@ const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 
 const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
 const TITLE = 3.2, END = 3.0;
 
-export function buildTimeline(story, opts) {
+let MVC = null;
+export function buildTimeline(story, opts) { MVC = null;
   const { style, look, subs } = opts; const stage = !!opts.stage;
   const animals = []; let crowdMax = 0;
   const vehicles = []; const vkey = (type, color) => { type = VEH.includes(type) ? type : 'car'; const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : type === 'horse' ? '#f3f1ec' : ''; let v = vehicles.find((x) => x.type === type && (!c || x.color === c)); if (!v) { v = { key: type + (vehicles.filter((x) => x.type === type).length || ''), type, color: c || ({ car: '#c0392b', van: '#4a6fa5' })[type] || '' }; vehicles.push(v); } return v.key; };
@@ -87,6 +89,8 @@ export function buildTimeline(story, opts) {
           if (act === 'car_chase' || act === 'foot_chase') e.chasers = Array.isArray(b.chasers) ? b.chasers : b.target ? [b.target] : [];
         }
         events.push(e);
+      } else if (b.type === 'action' && (b.action === 'move' || (b.move && !GESTURE.includes(b.action)))) { // v1.47 library move (3D bodies)
+        const m = resolveMove(b.move || b.name, MVC ||= movesCatalog()); if (m && b.char) events.push({ kind: 'gesture', name: `mv:${m.pack}/${m.id}`, char: b.char, target: b.target || null, d: Math.max(0.8, Math.min(20, Number(b.seconds) || (m.loop ? 3 : m.dur + 0.3))), overlap: true });
       } else if (GESTURE.includes(b.action)) {
         events.push({ kind: 'gesture', name: b.action, char: b.char, d: Math.max(1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
       }
@@ -190,7 +194,7 @@ export function finalize(tl) {
       } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen });
       } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'gesture') {
-        const g0 = Math.max(t, busy[e.char] || 0); sc.events.push({ kind: 'gesture', name: e.name, char: e.char, t0: g0, t1: g0 + e.d }); busy[e.char] = g0 + e.d; t = Math.max(t + 0.25, g0 + 0.25);
+        const g0 = Math.max(t, busy[e.char] || 0); sc.events.push({ kind: 'gesture', name: e.name, char: e.char, t0: g0, t1: g0 + e.d, ...(e.target ? { target: e.target } : {}) }); busy[e.char] = g0 + e.d; t = Math.max(t + 0.25, g0 + 0.25);
       } else {
         t = Math.max(t, busy[e.char] || 0, e.target ? busy[e.target] || 0 : 0);
         const { rel, d, ...rest } = e; sc.events.push({ ...rest, target: e.target || null, t0: t, t1: t + e.d });

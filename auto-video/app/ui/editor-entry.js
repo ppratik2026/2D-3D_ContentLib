@@ -18,7 +18,7 @@ window.AVEditor = {
   pick: (nx, ny) => E?.eng.pick?.(nx, ny) || null,
   toStage: (nx, ny, t) => E?.eng.toStage?.(nx, ny, t) || null,
   info: (t) => E?.eng.editorInfo?.(t) || null,
-  invalidate: () => E?.eng.invalidate?.(),
+  invalidate: () => { const p = E?.eng.invalidate?.(); if (p && p.then) p.then((n) => { if (n) window.dispatchEvent(new Event('av:movesready')); }).catch(() => {}); },
   inspect: (t) => E?.eng.inspect?.(t) || null,
   poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
   ambientAuto: (i) => E?.eng.ambientAuto?.(i) || [],
