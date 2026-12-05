@@ -531,3 +531,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - Move the playhead and add another one for the next change — as many as you like in one scene. Untick "Turn the body" to go back to the automatic turn (towards the person they talk to).
 - **v1.52.1 fix:** the dialogue box on the right ("Add a dialogue line here") no longer loses what you typed when the playhead moves (clicking the timeline, arrow keys, clicking a person). Who / Emotion stay too. Same for any text field you are typing in.
 - **v1.52.2 fix:** My videos → **✏️ Edit again** works again (it showed "blocked: library:reedit"). The build now checks that every button's app call is allowed, so this kind of error cannot ship again.
+
+## v1.53 — the video looks the way you set it (Auto camera on / off)
+- Editor toolbar: **🎥 Auto camera**. Ticked = the app zooms / cuts to whoever speaks (the blocks on the Camera row). **Unticked = no automatic zooms** — the exported video keeps only the camera blocks you add yourself.
+- **Make it yourself** projects start with Auto camera **off**.
+- Why the export looked different: the preview's **Wide view** (for dragging people) hides camera zooms. Untick Wide view to see the video exactly as it will export. The yellow note on the preview says this now.
+- Fix: camera shots you deleted from the Camera row no longer come back in 2D-stage / picture-background videos.

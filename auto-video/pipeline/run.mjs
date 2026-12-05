@@ -129,6 +129,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   finalize(tl); check();
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
+  if (opts.autoCamOff) tl.edits = { ...(tl.edits || {}), autoCam: false }; /* v1.53 Make it yourself: no automatic zooms — only the camera you add */
   tl.mix = { ...(tl.mix || {}), bgOn: opts.bgMusic === 'auto' || opts.bgMusic === 'lib' || !!opts.musicLib }; /* v1.50 no background music unless you chose it */
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
   if (opts.edit) { // timeline editor before the render (every style: 2D and 3D)

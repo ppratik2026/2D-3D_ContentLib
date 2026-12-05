@@ -100,7 +100,7 @@ export function makeComposer(W, H) {
   function wind(ctx, frame) { ctx.save(); for (let i = 0; i < 40; i++) { const sp = 0.5 + hash(i, 4); const x = ((hash(i, 5) * W + frame * 14 * sp) % (W + 40)) - 20, y = hash(i, 6) * H * 0.9 + Math.sin(frame * 0.1 + i) * 12;
       ctx.fillStyle = i % 3 ? 'rgba(120,90,50,0.7)' : 'rgba(80,110,40,0.7)'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2, frame * 0.2 + i, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
 
-  function rollAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0;
+  function rollAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of (tl.edits?.autoCam === false ? [] : (tl.shots || []).filter((x) => !(tl.edits?.hideShots || []).includes((+x.t0).toFixed(2))))) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0;
     const K = s.t1 > s.t0 ? Math.min(1, Math.max(0, (t - s.t0) / (s.t1 - s.t0))) : 0; const hh = Math.sin(t * 1.3) * 0.012 + Math.sin(t * 3.1) * 0.004;
     const r = s.type === 'dutch' ? 0.13 * (s.dir === 'left' ? -1 : 1) : s.type === 'handheld' ? hh : s.type === 'selfie' ? hh * 1.6 + 0.04 : s.type === 'pov' ? hh * 0.8 : s.type === 'fpv' ? Math.sin(t * 1.9) * 0.06 : s.type === 'spiral' ? 0.28 * K * (s.dir === 'left' ? -1 : 1) + 0.0001
       : ['orbit', 'arc', 'aerial_orbit', 'bullet_time'].includes(s.type) ? Math.sin(K * Math.PI * 2) * 0.03 + 0.0001 : s.type === 's_curve' ? Math.sin(K * Math.PI * 2) * 0.025 + 0.0001 : 0; if (!r) return 0;
@@ -120,7 +120,7 @@ export function makeComposer(W, H) {
       ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(180,200,230,0.07)'; ctx.fillRect(m * 1.4, m * 0.8, W - m * 2.8, H - m * 1.6); ctx.restore(); }
     if (s.speed === 'freeze') { const d = t - s.t0, fz = Math.min(0.6, (s.t1 - s.t0) * 0.3); if (d >= fz && d < fz + 0.25) { ctx.save(); ctx.globalAlpha = 1 - (d - fz) / 0.25; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } if (d >= fz) grain(ctx, frame, 0.12); }
     if (s.speed === 'slow' || s.speed === 'superslow') vignette(ctx, 0.18); }
-  function blurAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of tl.shots || []) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0; const d = t - s.t0;
+  function blurAt(tl, t) { if (tl._forceWide) return 0; let s = null; for (const x of (tl.edits?.autoCam === false ? [] : (tl.shots || []).filter((x) => !(tl.edits?.hideShots || []).includes((+x.t0).toFixed(2))))) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; if (!s) return 0; const d = t - s.t0;
     if (s.type === 'whip_pan') return d < 0.35 ? 14 * (1 - d / 0.35) : 0; if (s.type === 'crash_zoom') return d < 0.3 ? 5 * (1 - d / 0.3) : 0; if (s.type === 'rack_focus') return d < 1.4 ? 7 * (1 - Math.min(1, Math.max(0, (d - 0.2) / 1.0))) : 0; if (s.type === 'fpv') return 0.8; return 0; }
   // v1.45 effect clips on the timeline (Effects track): edits.vfx = [{ t0, t1, kind, amt }] — eased in / out
   function vfxAt(tl, t, frame) { const L = tl.edits?.vfx; const V = { f: '', z: 1, dx: 0, dy: 0, flash: 0, glitch: 0, vig: 0, black: 0, white: 0, bars: 0 }; if (!L?.length || tl._noVfx) return V;

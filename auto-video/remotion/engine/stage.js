@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
 import { setupMoves, isMove } from './moves.js';
-import { shotAt as sharedShot } from './camfx.js';
+import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
@@ -622,7 +622,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     if (tex) { const f = fit[sc.background]; tex.offset.x = f.ox + S.scroll * f.rx; }
     drawFore(sc);
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
-    let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
+    let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
     { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
     const tint = TINT[sc.time_of_day] || TINT.day; hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2];
     const line = lineAt(t);
@@ -818,7 +818,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       else { zoom = 2.3 * push; cx = hp.x; cy = hp.y - 0.07; } }
     let roll = 0; { const ex = !tl._forceWide && !S.chasing ? extraCam(shot, vis, st, t, sc) : null; if (ex) ({ zoom, cx, cy, roll } = ex); }
     if (!S.chasing && !tl._forceWide && shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9 && (tl.flat || shot.move === 'smooth' || EXTRA.has(shot.type)) && !['crash_zoom', 'whip_pan', 'static', 'snap_zoom_out'].includes(shot.type) && shot.move !== 'cut') { // smooth camera move from the previous shot (zoom / pan) instead of a hard cut
-      let prev = null; const tp = shot.t0 - 0.02; for (const x of tl.shots) if (tp >= x.t0 && tp < x.t1) prev = x; for (const x of tl.edits?.cams || []) if (tp >= x.t0 && tp < x.t1) prev = x;
+      let prev = null; const tp = shot.t0 - 0.02; for (const x of autoShots(tl)) if (tp >= x.t0 && tp < x.t1) prev = x; for (const x of tl.edits?.cams || []) if (tp >= x.t0 && tp < x.t1) prev = x;
       const pc = prev && sceneAt(tp) === sc ? camOf(prev, vis, st, t, sc) : null;
       if (pc && (shot.move === 'smooth' || Math.abs(pc.zoom - zoom) > 0.3)) { const k = sm(shot.t0, shot.t0 + 0.9, t); zoom = lerp(pc.zoom, zoom, k); cx = lerp(pc.cx, cx, k); cy = lerp(pc.cy, cy, k); roll = lerp(pc.roll || 0, roll, k); } }
     if (S.shake) { cx += Math.sin(t * 23) * 0.003; cy += Math.sin(t * 31) * 0.003; }
@@ -915,7 +915,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     return { x: Math.min(1.05, Math.max(-0.05, wx / AR)), row: Math.min(1, Math.max(0, (fy - b.groundNear) / Math.min(-0.001, b.groundFar - b.groundNear))), feetY: fy }; }
   function invalidate() { plan.clear(); bCache.clear(); for (const k of Object.keys(odo)) delete odo[k]; }
   // Video Doctor: who is where at time t, which shot, who speaks
-  function inspect(t) { const sc = sceneAt(t); const S = stateAt(sc, t); const b = B(sc); let shot = { type: 'wide' }; for (const x of tl.shots) if (t >= x.t0 && t < x.t1) shot = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) shot = x;
+  function inspect(t) { const sc = sceneAt(t); const S = stateAt(sc, t); const b = B(sc); let shot = { type: 'wide' }; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) shot = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) shot = x;
     const line = lineAt(t); return { scene: sc.index, t, shot: { type: shot.type, char: shot.char, t0: shot.t0, t1: shot.t1 }, speaker: line?.char || null, gapNear: (0.42 * b.heightNear) / AR,
       chars: Object.entries(S.C).filter(([, c]) => c.visible && !c.inV).map(([id, c]) => ({ id, x: c.x, row: c.row, feetY: c.feetY ?? rowY(b, c.row), sit: c.sit > 0.5, lie: c.lie > 0.5, face: c.face, back: !!c.back, leaving: !!c.leaving, touch: !!(c.link || c.linkLead || c._touch || c.grab) })) }; }
   // editor: where shoulders, hands and the head are on screen (0–1), so they can be grabbed and dragged
