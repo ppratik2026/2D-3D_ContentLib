@@ -8,7 +8,7 @@ const SEL = { gender: [['male', 'Male'], ['female', 'Female']], age: [['child', 
   hat: [['none', 'None'], ['cap', 'Cap'], ['beanie', 'Woollen cap'], ['turban', 'Turban / pagdi'], ['topi', 'Gandhi topi'], ['fedora', 'Hat (fedora)']],
   glasses: [['none', 'None'], ['round', 'Round glasses'], ['square', 'Square glasses'], ['sunglasses', 'Sunglasses']],
   beard: [['auto', 'Auto'], ['none', 'None'], ['mustache', 'Moustache'], ['stubble', 'Stubble'], ['beard', 'Full beard']],
-  bag: [['none', 'None'], ['backpack', 'Backpack'], ['sling', 'Sling bag'], ['purse', 'Purse (in hand)']], tie: [['none', 'None'], ['tie', 'Tie'], ['bow', 'Bow tie']], bean_clothes: [['none', 'Plain bean (no clothes)'], ['clothes', 'Shirt + pants (Top / Pants / Shoes colours)']] };
+  bag: [['none', 'None'], ['backpack', 'Backpack'], ['sling', 'Sling bag'], ['purse', 'Purse (in hand)']], tie: [['none', 'None'], ['tie', 'Tie'], ['bow', 'Bow tie']], look_style: [['', 'Normal (follows the video style)'], ['bean', '🫘 Always a Bean (in every video style)']], bean_clothes: [['none', 'Plain bean (no clothes)'], ['clothes', 'Shirt + pants (Top / Pants / Shoes colours)']] };
 const SKIN = ['#f6d2b0', '#f1c79a', '#eab98c', '#e5b07e', '#d79d6c', '#c98d5e', '#b97a4a', '#8d5a36'];
 const COLORS = [['skin_color', 'Skin'], ['hair_color', 'Hair'], ['top_color', 'Top / shirt'], ['coat_color', 'Jacket / coat / vest'], ['bottom_color', 'Pants / skirt'], ['shoes_color', 'Shoes'], ['hat_color', 'Hat'], ['bag_color', 'Bag'], ['tie_color', 'Tie']];
 const DEF = { skin_color: '#e5b07e', hair_color: '#1c1612', top_color: '#3a6ea5', coat_color: '#1c1c22', bottom_color: '#2f3a4f', shoes_color: '#16161c', hat_color: '#c0283a', bag_color: '#6b3e22', tie_color: '#c0283a' };
@@ -18,7 +18,7 @@ function form() { const c = D.c; const sel = (k, lab) => `<label>${lab}<select d
   return `<div class="row"><label>Name<input data-k="name" value="${esc(c.name || '')}"></label><label>Role / tags<input data-k="role" value="${esc(c.role || '')}" placeholder="e.g. police, student, shopkeeper"></label></div>
     <div class="row">${sel('gender', 'Gender')}${sel('age', 'Age')}<label>Height<input type="range" data-k="size" min="0.7" max="1.3" step="0.02" value="${c.size || 1}"></label><label>Width<input type="range" data-k="width" min="0.75" max="1.3" step="0.02" value="${c.width || 1}"></label></div>
     <div class="row">${sel('hair_style', 'Hair style')}${sel('outfit', 'Outfit')}${sel('hat', 'Hat')}</div>
-    <div class="row">${sel('bean_clothes', '🫘 Bean Night clothes')}</div>
+    <div class="row">${sel('look_style', '🫘 Draw this character as')}${sel('bean_clothes', '🫘 Bean Night clothes')}</div>
     <div class="row">${sel('glasses', 'Glasses')}${sel('beard', 'Beard / moustache')}${sel('bag', 'Bag')}${sel('tie', 'Tie')}</div>
     <div class="dzcolors">${COLORS.map(([k, l]) => `<label>${l}<input type="color" data-k="${k}" value="${esc(c[k] || DEF[k])}"></label>`).join('')}</div>
     <div class="chips dzskin">${SKIN.map((s) => `<span class="chip" data-skin="${s}" style="background:${s};color:#222">skin</span>`).join('')}</div>
@@ -58,12 +58,12 @@ $('#dzDelete').onclick = async () => { if (!D.id) { D.dirty = false; return clos
 
 // v1.54 🫘 ready Bean Night looks (start points — change name, colours, hair, cap, clothes, then Save)
 const BEAN_LOOKS = [
-  ['🎀 Hair bun', { name: 'Riya', gender: 'female', age: 'young', hair_style: 'bun', hair_color: '#9a6f4d', skin_color: '#efe9dc', hat: 'none', outfit: 'auto' }],
-  ['😪 Plain tired', { name: 'Aman', gender: 'male', age: 'young', hair_style: 'bald', skin_color: '#ecebdf', hat: 'none', outfit: 'auto' }],
-  ['👕 Shirt + pants', { name: 'Kabir', gender: 'male', age: 'young', hair_style: 'bald', skin_color: '#f1ede2', hat: 'none', outfit: 'plain', bean_clothes: 'clothes', top_color: '#3fc7b0', bottom_color: '#4b5aa8', shoes_color: '#ecebdf' }],
-  ['🧢 Red cap', { name: 'Chintu', gender: 'male', age: 'young', hair_style: 'short', skin_color: '#efece3', hat: 'cap', hat_color: '#e2452f', outfit: 'auto' }],
-  ['👩 Long hair', { name: 'Meera', gender: 'female', age: 'young', hair_style: 'long', hair_color: '#5a3a28', skin_color: '#efece3', hat: 'none', outfit: 'auto' }],
-  ['👤 Inner voice', { name: 'Andar ki Awaaz', gender: 'male', age: 'adult', role: 'inner voice', hair_style: 'bald', hat: 'none', outfit: 'auto' }],
-  ['🧶 Woollen cap kid', { name: 'Golu', gender: 'male', age: 'child', hair_style: 'bald', skin_color: '#ecebdf', hat: 'beanie', hat_color: '#e2452f', outfit: 'auto' }]];
+  ['🎀 Hair bun', { look_style: 'bean', name: 'Riya', gender: 'female', age: 'young', hair_style: 'bun', hair_color: '#9a6f4d', skin_color: '#efe9dc', hat: 'none', outfit: 'auto' }],
+  ['😪 Plain tired', { look_style: 'bean', name: 'Aman', gender: 'male', age: 'young', hair_style: 'bald', skin_color: '#ecebdf', hat: 'none', outfit: 'auto' }],
+  ['👕 Shirt + pants', { look_style: 'bean', name: 'Kabir', gender: 'male', age: 'young', hair_style: 'bald', skin_color: '#f1ede2', hat: 'none', outfit: 'plain', bean_clothes: 'clothes', top_color: '#3fc7b0', bottom_color: '#4b5aa8', shoes_color: '#ecebdf' }],
+  ['🧢 Red cap', { look_style: 'bean', name: 'Chintu', gender: 'male', age: 'young', hair_style: 'short', skin_color: '#efece3', hat: 'cap', hat_color: '#e2452f', outfit: 'auto' }],
+  ['👩 Long hair', { look_style: 'bean', name: 'Meera', gender: 'female', age: 'young', hair_style: 'long', hair_color: '#5a3a28', skin_color: '#efece3', hat: 'none', outfit: 'auto' }],
+  ['👤 Inner voice', { look_style: 'bean', name: 'Andar ki Awaaz', gender: 'male', age: 'adult', role: 'inner voice', hair_style: 'bald', hat: 'none', outfit: 'auto' }],
+  ['🧶 Woollen cap kid', { look_style: 'bean', name: 'Golu', gender: 'male', age: 'child', hair_style: 'bald', skin_color: '#ecebdf', hat: 'beanie', hat_color: '#e2452f', outfit: 'auto' }]];
 window.AVBeanPick = () => { document.getElementById('beanPick')?.remove(); const d = document.createElement('div'); d.id = 'beanPick'; d.className = 'modal'; d.innerHTML = `<div class="card" style="max-width:560px;margin:10vh auto"><h3>🫘 New Bean character — pick a look</h3><div class="small muted">Each one opens in the designer with the 🫘 Bean Night look. Change the name, colours, hair (Bun / Long / Short / Bald), cap, 🫘 Bean Night clothes (shirt + pants), then Save. Role "inner voice" = the black figure with the red glow.</div><div class="chips" style="margin:10px 0">${BEAN_LOOKS.map(([l], i) => `<span class="chip" data-bl="${i}">${l}</span>`).join('')}</div><div class="btns"><button class="ghost" data-bx="1" type="button">Close</button></div></div>`;
   document.body.appendChild(d); d.onclick = (e) => { if (e.target === d || e.target.closest('[data-bx]')) { d.remove(); return; } const c = e.target.closest('[data-bl]'); if (!c) return; d.remove(); try { localStorage.setItem('vm.dzBean', '1'); } catch {} window.AVDesign(null, { ...BEAN_LOOKS[+c.dataset.bl][1] }); }; };

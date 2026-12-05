@@ -270,6 +270,7 @@ const H = {
   // ---- timeline editor (job paused after the voices) ----
   'editor:get': (id) => { const j = queue.find((x) => x.id === id); if (!j || j.status !== 'edit') throw new Error('This video is not waiting for the editor');
     const work = edWork(id); const tl = JSON.parse(fs.readFileSync(path.join(work, 'edit_timeline.json'), 'utf8')); const style = j.opts.style; const tag = style === 'bean2d' ? 'bean' : style === 'flat2d' ? 'flat' : null;
+    { const lib = new Map(castLib.listCast().map((c) => [c.id, c])); for (const c of tl.story.characters) { const sv = c.castId && lib.get(c.castId); if (!sv) continue; if (sv.look_style) c.look_style = sv.look_style; else delete c.look_style; } } /* v1.54.3 "Always a Bean" set in the library shows in videos made before */
     const all = bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/'), tag: (b.tags || []).includes('bean') ? 'bean' : (b.tags || []).includes('flat') ? 'flat' : null }));
     return { tl, audio: `av://data/jobs/${encodeURIComponent(id)}/mix.wav?${Date.now()}`, backgrounds: all.filter((b) => b.tag === tag).concat(all.filter((b) => b.tag !== tag)), moods: MUSIC_MOODS, mood: CATEGORIES[j.opts.category]?.mood || 'drama' }; },
   'editor:save': (o) => { edSave(o.id, o.tl); if (o.snap) edSnap(o.id, o.tl, o.force); return true; },
