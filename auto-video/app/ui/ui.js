@@ -205,7 +205,7 @@ async function loadCastList() { let list = await api.call('cast:list'); VOICES |
     <div class="btns"><button class="danger" data-castdel="${esc(c.id)}">Delete</button></div></div>`).join('') : '<div class="small muted">None yet — make a video and its characters appear here.</div>'; }
 $('#castList').onchange = async (e) => { const id = e.target.dataset.voice; if (id) await api.call('cast:update', { id, patch: { voice: e.target.value } }); const sz = e.target.dataset.size; if (sz) await api.call('cast:update', { id: sz, patch: { size: +e.target.value } }); };
 window.AVReloadCast = () => { loadCastList(); loadCastPick(); };
-$('#castNew').onclick = () => window.AVDesign(null); $('#castFind').oninput = () => loadCastList();
+$('#castNew').onclick = () => window.AVDesign(null); $('#castBean').onclick = () => window.AVBeanPick(); $('#castFind').oninput = () => loadCastList();
 $('#castGen').onclick = async () => { const b = $('#castGen'); b.disabled = true; try { const l = await api.call('cast:generate', { count: +$('#genN').value || 20, gender: $('#genG').value, age: $('#genA').value }); window.AVReloadCast(); alert(`${l.length} new characters made — they are at the top of the list. Click ✏️ Design on any of them to change it.`); } finally { b.disabled = false; } };
 $('#castList').addEventListener('click', async (e) => { const d = e.target.dataset; if (d.design) window.AVDesign(d.design); if (d.dup) { const n = await api.call('cast:duplicate', d.dup); window.AVReloadCast(); window.AVDesign(n.id); }
   if (d.use) { castSel.add(d.use); await loadCastPick(); document.querySelector('[data-tab=new]').click(); document.querySelector('#castPick')?.scrollIntoView({ block: 'center' }); } });

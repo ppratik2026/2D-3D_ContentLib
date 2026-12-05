@@ -537,3 +537,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Make it yourself** projects start with Auto camera **off**.
 - Why the export looked different: the preview's **Wide view** (for dragging people) hides camera zooms. Untick Wide view to see the video exactly as it will export. The yellow note on the preview says this now.
 - Fix: camera shots you deleted from the Camera row no longer come back in 2D-stage / picture-background videos.
+
+## v1.54 — make Bean Night characters
+- **Characters → 🫘 New Bean character:** pick a ready look — Hair bun, Plain tired, Shirt + pants, Red cap, Long hair, Inner voice, Woollen cap kid — it opens in the designer with the **🫘 Bean Night look** preview. Change name, colours, hair, cap, then Save.
+- Designer preview has **🧍 2D Flat look / 🫘 Bean Night look** — see how the character looks in each style.
+- Bean characters now follow the designer: **Hair style** (Bun / Long / Short / Bald), **🫘 Bean Night clothes** (shirt + pants in the Top / Pants / Shoes colours), skin colour = the whole bean, cap / woollen cap and its colour. Role "inner voice" = the black figure with the red glow.
+- Use them: Make with AI → My full story (or Make it yourself) → Style **Bean Night** → tick the characters (same names as in your script).

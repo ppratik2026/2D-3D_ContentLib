@@ -20,8 +20,11 @@ function look(ch) { // skin, hat and hair from the character
   else if (/cap\b|sport|player|coach/.test(r) || ch.hat === 'cap') hat = { type: 'cap', c: hc || '#3e5fa8' };
   else if (/helmet|worker|builder/.test(r) || ch.hat === 'helmet') hat = { type: 'beanie', c: hc || '#f2c230' };
   const hair = /bald|ganja/.test(r) ? null : !hat && (ch.gender === 'female' || /hair|teacher|mom|maa|girl/.test(r) || h > 0.72) ? { c: ch.hair_color || (h > 0.85 ? '#7a6a5a' : '#3b2f2a'), long: ch.gender === 'female' } : null;
+  const hs = ch.hair_style && ch.hair_style !== 'auto' ? ch.hair_style : null; let hair2 = hair; /* v1.54 hair style picked in the designer */
+  if (hs === 'bald') hair2 = null; else if (hs && !hat) hair2 = { c: ch.hair_color || '#3b2f2a', long: hs === 'long' || hs === 'ponytail', bun: hs === 'bun' };
+  const cl = ch.bean_clothes === 'clothes' ? { top: ch.top_color || '#3fc7b0', bottom: ch.bottom_color || '#4b5aa8', shoes: ch.shoes_color || '#ecebdf' } : null; /* v1.54 clothes on the bean (designer: Bean Night clothes) */
   if (/inner|shadow|anxiety|andar ki|aatma|voice|parchhai|demon/.test(r)) return { skin: '#09090b', hat: null, hair: null, shadow: true };
-  return { skin, hat, hair };
+  return { skin, hat, hair: hair2, cl };
 }
 
 export function createBeanActor(scene, ch) {
@@ -31,19 +34,22 @@ export function createBeanActor(scene, ch) {
   const legLen = (kid ? 0.38 : 0.47) * k, thigh = legLen * 0.5, shin = legLen * 0.5; const W = (kid ? 0.66 : 0.64) * k; const capH = H - legLen; // the bean
   const hipY = legLen, chestY = hipY + capH * 0.55, headR = W / 2, headY = H - headR; const armU = capH * 0.27, armL = capH * 0.25; const lw = 0.165 * k, aw = 0.135 * k;
   const a = { shadow: !!L.shadow, flat: true, bean: true, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen };
-  const mkLeg = (c, z, x) => { const top = new THREE.Group(); top.position.set(x, hipY + lw * 0.2, z); const up = seg(lw, thigh, c, 0); top.add(up); const knee = new THREE.Group(); knee.position.y = -thigh; top.add(knee);
-    const lo = seg(lw, shin, c, 0.001); knee.add(lo); const end = new THREE.Group(); end.position.y = -shin; knee.add(end); const foot = caps(lw * 1.45, lw * 0.95, c, 0.002); foot.rotation.z = Math.PI / 2; foot.position.set(lw * 0.3, -lw * 0.15, 0); end.add(foot); return { top, knee, end }; };
-  const legB = mkLeg(darker, -0.04, -0.06 * k), legF = mkLeg(dark, 0.04, 0.06 * k); body.add(legB.top, legF.top);
+  const mkLeg = (c, z, x, fc = c) => { const top = new THREE.Group(); top.position.set(x, hipY + lw * 0.2, z); const up = seg(lw, thigh, c, 0); top.add(up); const knee = new THREE.Group(); knee.position.y = -thigh; top.add(knee);
+    const lo = seg(lw, shin, c, 0.001); knee.add(lo); const end = new THREE.Group(); end.position.y = -shin; knee.add(end); const foot = caps(lw * 1.45, lw * 0.95, fc, 0.002); foot.rotation.z = Math.PI / 2; foot.position.set(lw * 0.3, -lw * 0.15, 0); end.add(foot); return { top, knee, end }; };
+  const CL = L.cl; const legB = CL ? mkLeg(shade(CL.bottom, 0.78), -0.04, -0.06 * k, shade(CL.shoes, 0.85)) : mkLeg(darker, -0.04, -0.06 * k), legF = CL ? mkLeg(shade(CL.bottom, 0.92), 0.04, 0.06 * k, CL.shoes) : mkLeg(dark, 0.04, 0.06 * k); body.add(legB.top, legF.top);
   // the capsule (head + body): slightly wider at the top
   const torso = new THREE.Group(); torso.position.set(0, hipY + capH / 2, 0); body.add(torso);
   const shape = new THREE.Shape(); const hw = W / 2, bw = W * 0.47, top = capH / 2, bot = -capH / 2;
   shape.moveTo(-bw, bot + bw); shape.absarc(0, bot + bw, bw, Math.PI, 0, false); shape.lineTo(hw, top - hw); shape.absarc(0, top - hw, hw, 0, Math.PI, false); shape.lineTo(-bw, bot + bw);
   const bean = fill(new THREE.ShapeGeometry(shape, 24), skin, 0); torso.add(bean);
+  if (CL) { const poly = shape.getPoints(24); const band = (y0, y1, c, z) => { let pts = poly.filter((p) => p.y >= y0 && p.y <= y1); const cut = (y) => { for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; if ((p.y - y) * (q.y - y) < 0) pts.push(new THREE.Vector2(p.x + ((y - p.y) / (q.y - p.y)) * (q.x - p.x), y)); } }; cut(y0); cut(y1);
+      const cx = pts.reduce((a_, p) => a_ + p.x, 0) / pts.length, cy = pts.reduce((a_, p) => a_ + p.y, 0) / pts.length; pts.sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx)); torso.add(fill(new THREE.ShapeGeometry(new THREE.Shape(pts)), c, z)); };
+    band(bot - 1, bot + capH * 0.2, CL.bottom, 0.002); band(bot + capH * 0.2, bot + capH * 0.6, CL.top, 0.003); } /* v1.54 shirt + pants on the bean */
   const deco = new THREE.Group(); torso.add(deco);
   // arms: the back arm is hidden behind the bean (darker), the front arm has a thin dark outline
   const mkArm = (c, z, line) => { const top = new THREE.Group(); top.position.z = z; top.add(seg(aw, armU, c, 0, line)); const knee = new THREE.Group(); knee.position.y = -armU; top.add(knee);
     knee.add(seg(aw, armL, c, 0.001, line)); const end = new THREE.Group(); end.position.y = -armL; knee.add(end); return { top, knee, end }; };
-  const armB = mkArm(dark, -0.05, false), armF = mkArm(skin, 0.06, true); const shY = hipY + capH * 0.44;
+  const armB = mkArm(CL ? shade(CL.top, 0.8) : dark, -0.05, false), armF = mkArm(CL ? CL.top : skin, 0.06, true); const shY = hipY + capH * 0.44;
   armB.top.position.set(-W * 0.12, shY, -0.05); armF.top.position.set(W * 0.12, shY, 0.06); body.add(armB.top, armF.top);
   // face (on the upper part of the bean)
   const head = new THREE.Group(); head.position.set(0, headY, 0.08); body.add(head);
@@ -60,6 +66,7 @@ export function createBeanActor(scene, ch) {
   // hair / hats (front parts in hairTop so the back view can hide the face only)
   const hairTop = new THREE.Group(), hairLine = new THREE.Group(); head.add(hairTop, hairLine);
   if (L.hair) { const hr = new THREE.Mesh(new THREE.CircleGeometry(headR * 1.04, 32, 0, Math.PI), mat(L.hair.c)); hr.position.set(0, headR * 0.3, 0.012); hr.scale.y = 0.9; hairTop.add(hr); const fr = fill(new THREE.ShapeGeometry(rrect(W * 1.0, headR * 0.22, headR * 0.1)), L.hair.c, 0.0125); fr.position.set(0, headR * 0.33, 0); hairTop.add(fr);
+    if (L.hair.bun) { const bn = fill(new THREE.CircleGeometry(headR * 0.36, 24), L.hair.c, -0.1); bn.position.set(-headR * 0.85, headR * 0.75, 0); hairTop.add(bn); } /* v1.54 bun */
     if (L.hair.long) { const lb = fill(new THREE.ShapeGeometry(rrect(W * 1.08, headR * 2.7, headR * 0.9)), L.hair.c, 0); lb.position.set(-W * 0.03, headY - headR * 0.4, -0.12); body.add(lb); } } /* long hair hangs behind the bean */
   if (L.hat?.type === 'beanie') { const b = fill(new THREE.CircleGeometry(headR * 1.05, 32, 0, Math.PI), L.hat.c, 0.014); b.position.set(0, headR * 0.3, 0); b.scale.y = 0.95; hairTop.add(b);
     const band = fill(new THREE.ShapeGeometry(rrect(W * 1.06, headR * 0.34, headR * 0.15)), shade(L.hat.c, 0.85), 0.015); band.position.set(0, headR * 0.32, 0); hairTop.add(band);

@@ -1,6 +1,7 @@
 // Character designer preview (v1.24): draws a 2D (Flat) character live in a canvas, and small thumbnails for the lists.
 import * as THREE from 'three';
 import { createFlatActor, poseFlat, WALK_STYLES } from '../../remotion/engine/flat.js';
+import { createBeanActor } from '../../remotion/engine/bean.js';
 
 const TEX = new Map(); const loader = new THREE.TextureLoader(); // v1.28 PNG character pictures
 const purl = (f) => (/^(av|https?|data|file):/.test(f) ? f : 'av://data/' + String(f).split('/').map(encodeURIComponent).join('/'));
@@ -12,7 +13,7 @@ function viewOf(canvas) { let v = views.get(canvas); if (v) return v;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(1); renderer.setSize(canvas.width, canvas.height, false); renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(); const asp = canvas.width / canvas.height, hh = 1.05; const cam = new THREE.OrthographicCamera(-hh * asp, hh * asp, hh, -hh, 0.1, 100); cam.position.set(0, 0.92, 20);
   v = { renderer, scene, cam, actor: null, key: '' }; views.set(canvas, v); return v; }
-function draw(v, ch, o = {}) { const tx = texOf(ch); const { _all, ...tex } = tx || {}; const key = JSON.stringify(ch) + '|' + Object.keys(tex).length; if (key !== v.key || !v.actor) { if (v.actor) v.scene.remove(v.actor.o); v.actor = createFlatActor(v.scene, { id: ch.id || ch.name || 'designer', ...ch }, tx ? tex : undefined); v.key = key; }
+function draw(v, ch, o = {}) { const tx = texOf(ch); const { _all, ...tex } = tx || {}; const key = JSON.stringify(ch) + '|' + Object.keys(tex).length + (o.bean ? '|bean' : ''); if (key !== v.key || !v.actor) { if (v.actor) v.scene.remove(v.actor.o); v.actor = o.bean ? createBeanActor(v.scene, { id: ch.id || ch.name || 'designer', ...ch }) : createFlatActor(v.scene, { id: ch.id || ch.name || 'designer', ...ch }, tx ? tex : undefined); v.key = key; }
   const yaw = typeof o.view === 'number' ? o.view : o.view === 'side' ? 1.05 : o.view === 'side_l' ? -1.05 : 0; poseFlat(v.actor, o.t || 0, { visible: true, pos: new THREE.Vector3(0, 0, 0), yaw, back: o.view === 'back', emotion: o.emotion || 'happy', mouth: o.talk ? Math.abs(Math.sin((o.t || 0) * 9)) * 0.6 : 0, talk: o.talk ? 0.5 : 0, gesture: o.wave ? { name: 'wave', k: 1, ph: ((o.t || 0) * 0.5) % 1 } : null, ...(o.walk ? { walk: 1, walkDist: (o.t || 0) * 0.9, walkStyle: ch.walk_style || 'normal' } : {}) });
   v.renderer.render(v.scene, v.cam); }
 let thumbCanvas = null; const THUMBS = new Map();
