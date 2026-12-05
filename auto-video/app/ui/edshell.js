@@ -30,7 +30,10 @@ function openCat(cat, { step = true } = {}) { S.cat = cat; S.open = true; if (st
 
 // ---------- the library on the left ----------
 const blurBtn = (E) => { const on = (E.tl.edits?.life?.dof ?? 1) > 0; return `<button class="bigbtn" data-act="blur"><span>🔍</span><div><b>Background blur on close shots: ${on ? 'ON' : 'OFF'}</b><small>${on ? 'click to keep the background sharp in close-ups' : 'click to blur the background again in close-ups (film look)'}</small></div></button>`; };
-function lib() {
+// v1.54.2 re-drawing the library keeps the cursor in the box you are typing in (and never pulls it back from another box)
+function lib() { const box_ = $('#edLib'); const a = document.activeElement; const keep = box_ && a && box_.contains(a) && a.id && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+  lib0(); if (keep) { const n = document.getElementById(keep.id); if (n && n !== document.activeElement) { n.focus(); try { n.setSelectionRange(keep.s, keep.e); } catch {} } } }
+function lib0() {
   const x = X(); if (!x?.ED) return; const E = x.ED; const sc = x.sceneAt(E.t); const box = $('#edLib'); let h = '';
   const head = (t, sub) => `<h3>${t}</h3><div class="lsub">${sub}</div>`;
   if (S.cat === 'chars') {
@@ -83,7 +86,7 @@ function lib() {
   box.innerHTML = h;
   const pal = box.querySelector('#libPal');
   if (pal) { pal.innerHTML = x.palette(); const keys = (pal.dataset.keys || 'my').split(','); pal.querySelectorAll('.palg').forEach((g) => { if (!keys.includes(g.dataset.k)) g.remove(); }); const first = pal.firstElementChild; if (first && !first.classList.contains('palg')) first.remove(); if (!['acting', 'objects', 'camera', 'ready'].includes(S.cat)) pal.querySelector('.palfor')?.remove(); x.bindPalette(pal); }
-  const q = box.querySelector('#libQ'); if (q) q.oninput = () => { S.q = q.value.trim().toLowerCase(); clearTimeout(S.qt); S.qt = setTimeout(() => { lib(); const n = $('#libQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+  const q = box.querySelector('#libQ'); if (q) q.oninput = () => { S.q = q.value.trim().toLowerCase(); clearTimeout(S.qt); S.qt = setTimeout(lib, 250); };
 }
 $('#edLib').addEventListener('click', async (e) => {
   const x = X(); if (!x?.ED) return; const E = x.ED; const sc = x.sceneAt(E.t);

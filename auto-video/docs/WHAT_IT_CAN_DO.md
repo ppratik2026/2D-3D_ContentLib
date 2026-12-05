@@ -548,3 +548,7 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Characters search** filters instantly while you type (no reload per key), searches name, role, male / female, age, look, personality, style (e.g. `bean2d`), series, hat, hair, outfit; several words = all must match. Shows "N of M found" or "No character matches …". It keeps working even if the voice list fails to load.
 - **Make it yourself → scene characters search** now really hides the cards that don't match (a style rule kept them visible before).
 - Checked: New Video character dropdown, Moves search, editor library search — all filter correctly.
+
+## v1.54.2 — typing never gets pulled out of a box
+- **Characters → Moves search** and the **editor library search** no longer lose the cursor while the list refreshes, and never pull the cursor back after you click another box.
+- Every text / search box on every page, popup (designer, AI character maker) and editor step was tested with real clicks and typing.

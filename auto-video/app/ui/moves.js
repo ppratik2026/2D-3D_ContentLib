@@ -29,7 +29,10 @@ const box = document.createElement('div'); box.className = 'card mvlib'; box.id 
 const panel = $('#chPanel'); if (panel) panel.appendChild(box);
 async function loadPacks() { try { M.packs = await api.call('moves:list'); } catch { M.packs = []; } if (!M.packs.some((p) => p.pack === M.pack)) M.pack = M.packs[0]?.pack || null; draw(); }
 const is3D = (c) => c && (c.styles || []).some((s) => ['toon', 'anime', 'realistic'].includes(s));
-function draw() { const c = M.char; const P = M.packs.find((p) => p.pack === M.pack);
+// v1.54.2 re-drawing the panel must never take the cursor out of a box you are typing in
+function draw() { const a = document.activeElement; const keep = a && box.contains(a) && a.id && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd, v: a.value } : null;
+  draw0(); if (keep) { const n = box.querySelector('#' + keep.id); if (n) { if (n.value !== keep.v) n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.s, keep.e); } catch {} } } }
+function draw0() { const c = M.char; const P = M.packs.find((p) => p.pack === M.pack);
   if (!M.packs.length) { box.innerHTML = `<b>🎬 Moves library</b><div class="small muted">Moves are getting ready… (they come with the app: 261 moves — walk styles, talk, handshake, fight, vehicles, sports). If this stays empty, restart the app.</div>`; return; }
   const cfg = c?.mv || null; const own = cfg?.own; const walks = []; for (const p of M.packs) for (const x of p.clips) if (x.loop && /walk/i.test(x.name) && !/backward|strafe|pistol|rifle|carry|head-load|crouch/i.test(x.name)) walks.push([p.pack + '/' + x.id, x.name + (M.packs.length > 1 ? ' · ' + p.name : '')]);
   const wcur = cfg?.pack && cfg.walk ? cfg.pack + '/' + cfg.walk : '';
@@ -50,7 +53,7 @@ box.addEventListener('click', async (e) => { const g = e.target.closest('[data-m
   const b = e.target.closest('[data-mv]'); if (b) { if (!M.char || !is3D(M.char)) { alert('Pick a 3D character in the list first.'); return; } M.playing = b.dataset.mv; draw(); const ok = await window.AVPreview.play(M.playing); if (!ok) { M.playing = null; draw(); $('#chInfo').textContent = 'This move could not be played on this character.'; } return; }
   if (e.target.id === 'mvStop') { M.playing = null; await window.AVPreview.play(null); draw(); }
   if (e.target.id === 'mvDelPack') { const P = M.packs.find((p) => p.pack === M.pack); if (P && confirm(`Delete the moves pack "${P.name}" (${P.clips.length} moves)? Videos that use these moves will show the normal pose instead. The character itself stays.`)) { await api.call('moves:deletePack', P.pack); await loadPacks(); window.AVReloadChars?.(); } } });
-box.addEventListener('input', (e) => { if (e.target.id === 'mvQ') { M.q = e.target.value.trim().toLowerCase(); clearTimeout(M.t); M.t = setTimeout(() => { draw(); const q = $('#mvQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 200); } });
+box.addEventListener('input', (e) => { if (e.target.id === 'mvQ') { M.q = e.target.value.trim().toLowerCase(); clearTimeout(M.t); M.t = setTimeout(draw, 200); } });
 box.addEventListener('change', async (e) => { const c = M.char; const id = e.target.id; if (id === 'mvPack') { M.pack = e.target.value; draw(); return; } if (!c) return;
   const cur = { ...(c.mv || {}) }; let cfg = cur;
   if (id === 'mvOn') cfg = { ...cur, off: !e.target.checked };
