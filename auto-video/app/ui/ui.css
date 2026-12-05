@@ -340,3 +340,5 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .bodyturn { border: 1px solid #7c5cff55; border-radius: 10px; padding: 8px; margin: 6px 0; background: #7c5cff12; }
 .bodyturn .bt { display: block; font-weight: 600; }
 .bodyturn .bt input { width: 100%; }
+/* v1.54.1 hidden search results stay hidden even where display is forced */
+.msp[hidden],.pcat label[hidden],.pmode label[hidden]{display:none!important}

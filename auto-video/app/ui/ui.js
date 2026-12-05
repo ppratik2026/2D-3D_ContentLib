@@ -195,17 +195,21 @@ $('#libOpen').onclick = () => api.call('library:open'); $('#libRefresh').onclick
 
 // ---------- characters ----------
 let chars = [], sel = null;
-async function loadCastList() { let list = await api.call('cast:list'); VOICES ||= await api.call('voice:list');
-  const q = ($('#castFind')?.value || '').toLowerCase().trim(); if (q) list = list.filter((c) => `${c.name} ${c.role || ''}`.toLowerCase().includes(q));
-  $('#castList').innerHTML = list.length ? list.map((c) => `<div class="castc" data-id="${esc(c.id)}"><div class="castthumb"><img alt="" src="${esc(window.AVDesigner?.thumb(c) || '')}"></div><b>${esc(c.name)}</b><div class="small muted">${esc([c.role, c.gender, c.age].filter(Boolean).join(' · '))}${(c.series || []).length ? ' · series' : ''} · used ${c.used || 0}×${c.designed ? ' · designed by you' : ''}${(c.styles || []).length ? ' · ' + esc(c.styles.join(', ')) : ''}</div>
+// v1.54.1 the list is drawn once; typing in Search only shows / hides cards (instant, also with hundreds of characters)
+const castQ = (c) => [c.name, c.role, c.gender, c.age, c.look, c.personality, ...(c.styles || []), ...(c.series || []).map((x) => x.title || x), c.hat, c.hair_style, c.outfit, c.kind].filter((x) => x && typeof x === 'string').join(' ').toLowerCase();
+function filterCast() { const q = ($('#castFind')?.value || '').toLowerCase().trim(); const words = q.split(/\s+/).filter(Boolean); let n = 0, all = 0;
+  $('#castList').querySelectorAll('.castc').forEach((el) => { all++; const ok = !words.length || words.every((w) => el.dataset.q.includes(w)); el.hidden = !ok; if (ok) n++; });
+  const m = $('#castFindN'); if (m) m.textContent = !all ? '' : words.length ? (n ? `${n} of ${all} found` : `No character matches "${q}"`) : `${all} characters`; }
+async function loadCastList() { let list = []; try { list = await api.call('cast:list'); } catch (e) { $('#castList').innerHTML = `<div class="small muted">⚠ Could not load the characters: ${esc(String(e.message || e))}</div>`; return; } if (!VOICES) VOICES = await api.call('voice:list').catch(() => []);
+  $('#castList').innerHTML = list.length ? list.map((c) => `<div class="castc" data-id="${esc(c.id)}" data-q="${esc(castQ(c))}"><div class="castthumb"><img alt="" src="${esc(window.AVDesigner?.thumb(c) || '')}"></div><b>${esc(c.name)}</b><div class="small muted">${esc([c.role, c.gender, c.age].filter(Boolean).join(' · '))}${(c.series || []).length ? ' · series' : ''} · used ${c.used || 0}×${c.designed ? ' · designed by you' : ''}${(c.styles || []).length ? ' · ' + esc(c.styles.join(', ')) : ''}</div>
     <div class="btns"><button class="primary small-btn" data-design="${esc(c.id)}">✏️ Design</button><button class="ghost small-btn" data-dup="${esc(c.id)}">⧉ Duplicate</button><button class="ghost small-btn" data-use="${esc(c.id)}">➕ Use in New Video</button></div>
     <div class="sw">${['skin_color', 'top_color', 'bottom_color', 'hair_color', 'hat_color'].filter((k) => c[k]).map((k) => `<i title="${k}" style="background:${esc(c[k])}"></i>`).join('')}${c.hat && c.hat !== 'none' ? `<small>${esc(c.hat)}</small>` : ''}</div>
     <label class="small">Height <input type="range" data-size="${esc(c.id)}" min="0.7" max="1.3" step="0.02" value="${c.size || 1}"></label>
     <select data-voice="${esc(c.id)}"><option value="">Voice: auto</option>${VOICES.map((v) => `<option value="${v.id}"${v.id === c.voice ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
-    <div class="btns"><button class="danger" data-castdel="${esc(c.id)}">Delete</button></div></div>`).join('') : '<div class="small muted">None yet — make a video and its characters appear here.</div>'; }
+    <div class="btns"><button class="danger" data-castdel="${esc(c.id)}">Delete</button></div></div>`).join('') : '<div class="small muted">None yet — make a video and its characters appear here.</div>'; filterCast(); }
 $('#castList').onchange = async (e) => { const id = e.target.dataset.voice; if (id) await api.call('cast:update', { id, patch: { voice: e.target.value } }); const sz = e.target.dataset.size; if (sz) await api.call('cast:update', { id: sz, patch: { size: +e.target.value } }); };
 window.AVReloadCast = () => { loadCastList(); loadCastPick(); };
-$('#castNew').onclick = () => window.AVDesign(null); $('#castBean').onclick = () => window.AVBeanPick(); $('#castFind').oninput = () => loadCastList();
+$('#castNew').onclick = () => window.AVDesign(null); $('#castBean').onclick = () => window.AVBeanPick(); $('#castFind').oninput = () => filterCast();
 $('#castGen').onclick = async () => { const b = $('#castGen'); b.disabled = true; try { const l = await api.call('cast:generate', { count: +$('#genN').value || 20, gender: $('#genG').value, age: $('#genA').value }); window.AVReloadCast(); alert(`${l.length} new characters made — they are at the top of the list. Click ✏️ Design on any of them to change it.`); } finally { b.disabled = false; } };
 $('#castList').addEventListener('click', async (e) => { const d = e.target.dataset; if (d.design) window.AVDesign(d.design); if (d.dup) { const n = await api.call('cast:duplicate', d.dup); window.AVReloadCast(); window.AVDesign(n.id); }
   if (d.use) { castSel.add(d.use); await loadCastPick(); document.querySelector('[data-tab=new]').click(); document.querySelector('#castPick')?.scrollIntoView({ block: 'center' }); } });

@@ -543,3 +543,8 @@ The story is written out like a screenplay: every scene with its place and time,
 - Designer preview has **🧍 2D Flat look / 🫘 Bean Night look** — see how the character looks in each style.
 - Bean characters now follow the designer: **Hair style** (Bun / Long / Short / Bald), **🫘 Bean Night clothes** (shirt + pants in the Top / Pants / Shoes colours), skin colour = the whole bean, cap / woollen cap and its colour. Role "inner voice" = the black figure with the red glow.
 - Use them: Make with AI → My full story (or Make it yourself) → Style **Bean Night** → tick the characters (same names as in your script).
+
+## v1.54.1 — search boxes fixed
+- **Characters search** filters instantly while you type (no reload per key), searches name, role, male / female, age, look, personality, style (e.g. `bean2d`), series, hat, hair, outfit; several words = all must match. Shows "N of M found" or "No character matches …". It keeps working even if the voice list fails to load.
+- **Make it yourself → scene characters search** now really hides the cards that don't match (a style rule kept them visible before).
+- Checked: New Video character dropdown, Moves search, editor library search — all filter correctly.
