@@ -561,3 +561,7 @@ The story is written out like a screenplay: every scene with its place and time,
 ## v1.54.4 — Cancel in the Queue works at once
 - **Cancel** on a video that is being made now stops it at once, even while the AI is writing the story or the voices are being made (before, it waited for that step to end, which could take minutes — or forever if the AI did not answer).
 - The queue goes on with the next video within a few seconds. Whatever the cancelled step still finishes in the background is thrown away. Retry starts it fresh.
+
+## v1.54.5 — add a scene between two scenes, everything after it moves
+- Editor bottom bar: **➕ Add scene** puts a new empty scene right after the scene at the playhead (same background and people to start with; change them in the Scene panel). Also: right-click a scene on the timeline → Add a new scene after this one, or Scene panel → Add scene.
+- Everything after it moves later together: dialogue and voices, sound effects, music clips and per-scene music, camera shots, subtitles, effects / transitions, texts, poses, moves, actions, markers.
