@@ -143,7 +143,7 @@ async function pump() {
   if (!ready) { if (awake != null) { powerSaveBlocker.stop(awake); awake = null; } const waiting = queue.filter((j) => j.status === 'queued'); if (!waiting.length) { autoRun = false; broadcast(true); return; }
     clearTimeout(wakeTimer); wakeTimer = setTimeout(pump, Math.max(1000, Math.min(...waiting.map((j) => j.retryAt || now)) - now)); broadcast(true); return; }
   if (!NO_LICENSE && !(await licCheck())) return;
-  syncEleven(); const job = ready; running = job; job.status = 'running'; if (awake == null) awake = powerSaveBlocker.start('prevent-app-suspension'); /* no sleep while rendering */ job.started = Date.now(); job.error = null; job.retryAt = null; job.progress = 0; job.eta = null;
+  syncEleven(); const job = ready; running = job; job.status = 'running'; job.cancelled = false; const myRun = job.run = (job.run || 0) + 1; if (awake == null) awake = powerSaveBlocker.start('prevent-app-suspension'); /* no sleep while rendering */ job.started = Date.now(); job.error = null; job.retryAt = null; job.progress = 0; job.eta = null;
   job.stages = Object.fromEntries(STAGES.map((k) => [k, { state: 'todo', done: 0, total: 0, label: '' }])); abort = new AbortController(); broadcast(true);
   const s = readSettings();
   try {
@@ -154,20 +154,23 @@ async function pump() {
           Object.assign(job.stages[e.stage.name], { state: e.stage.total && e.stage.done >= e.stage.total ? 'done' : 'active', done: e.stage.done, total: e.stage.total, label: e.stage.label }); }
         broadcast(); },
       { signal: abort.signal });
+    if (job.run !== myRun) return; /* a cancelled run that finished late (the job may run again already) */
+    if (job.cancelled) throw new Error('Cancelled');
     if (r.edit) { Object.assign(job, { status: 'edit', title: r.story.title, msg: 'Ready to edit — open the editor', progress: 0 }); job.stages.story.state = job.stages.voice.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     if (r.review) { Object.assign(job, { status: 'review', plan: r.plan, story: r.story, title: r.story.title, msg: 'Plan ready — check characters, backgrounds and props', progress: 0 }); job.stages.story.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     STAGES.forEach((k) => (job.stages[k].state = 'done'));
     Object.assign(job, { status: 'done', folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
   } catch (e) {
+    if (job.run !== myRun) return;
     const msg = String(e.message || e);
-    if (abort.signal.aborted) Object.assign(job, { status: 'cancelled', error: 'Cancelled' });
+    if (job.cancelled || abort?.signal.aborted) Object.assign(job, { status: 'cancelled', error: 'Cancelled' });
     else if (e.retryable && (job.autoRetries || 0) < 3) { job.autoRetries = (job.autoRetries || 0) + 1; const wait = 3 * 60e3 * job.autoRetries;
       Object.assign(job, { status: 'queued', retryAt: Date.now() + wait, error: msg, msg: `Gemini busy — automatic retry ${job.autoRetries}/3 at ${new Date(Date.now() + wait).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` }); }
     else Object.assign(job, { status: 'error', error: msg });
     if (job.stages) for (const k of STAGES) if (job.stages[k].state === 'active') job.stages[k].state = job.status === 'queued' ? 'todo' : 'failed';
     console.error(e);
   }
-  running = null; abort = null; broadcast(true); pump();
+  if (running === job) { running = null; abort = null; } broadcast(true); pump();
 }
 
 // ---------- Chrome renderer: hidden window → WebCodecs chunks → file → ffmpeg adds audio ----------
@@ -447,7 +450,7 @@ const H = {
     if (o.start) autoRun = true; broadcast(true); pump(); return queueView(); },
   'queue:start': () => { autoRun = true; pump(); broadcast(true); return queueView(); },
   'queue:pause': () => { autoRun = false; broadcast(true); return queueView(); },
-  'queue:cancel': (id) => { const j = queue.find((x) => x.id === id); if (j === running) abort?.abort(); else if (j) j.status = 'cancelled'; broadcast(true); return queueView(); },
+  'queue:cancel': (id) => { const j = queue.find((x) => x.id === id); if (j && j === running) { abort?.abort(); j.cancelled = true; Object.assign(j, { status: 'cancelled', error: 'Cancelled', msg: 'Cancelled' }); if (j.stages) for (const k of STAGES) if (j.stages[k].state === 'active' || j.stages[k].state === 'todo') j.stages[k].state = j.stages[k].state === 'active' ? 'failed' : 'todo'; const a0 = abort; setTimeout(() => { if (running === j && abort === a0) { running = null; abort = null; broadcast(true); pump(); } }, 5000); /* v1.54.4 a step that cannot stop at once (AI story, voices) is left to finish in the background; its result is thrown away */ } else if (j) j.status = 'cancelled'; broadcast(true); return queueView(); },
   'queue:retry': (id) => { const j = queue.find((x) => x.id === id); if (j) Object.assign(j, { status: 'queued', progress: 0, error: null, msg: 'Queued', retryAt: null, autoRetries: 0, session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
   'queue:remove': (id) => { queue = queue.filter((x) => x.id !== id || x === running); broadcast(true); return queueView(); },
   'queue:move': ({ id, dir }) => { const i = queue.findIndex((x) => x.id === id), k = i + dir; if (i >= 0 && k >= 0 && k < queue.length) [queue[i], queue[k]] = [queue[k], queue[i]]; broadcast(true); return queueView(); },

@@ -557,3 +557,7 @@ The story is written out like a screenplay: every scene with its place and time,
 - Designer → **🫘 Draw this character as → Always a Bean (in every video style)**. Such a character is a bean in Bean Night, 2D Flat, 2D Stage and 3D videos, in the editor preview, the export, the Characters card picture and the editor's people list.
 - Characters made with **🫘 New Bean character** are "Always a Bean" from the start. For an older one (e.g. "Bean 1"): Design → set it once → Save.
 - Videos made before pick the setting up the next time you open them in the editor (only this setting is copied from the library; the rest of the look in that video stays as it was).
+
+## v1.54.4 — Cancel in the Queue works at once
+- **Cancel** on a video that is being made now stops it at once, even while the AI is writing the story or the voices are being made (before, it waited for that step to end, which could take minutes — or forever if the AI did not answer).
+- The queue goes on with the next video within a few seconds. Whatever the cancelled step still finishes in the background is thrown away. Retry starts it fresh.
