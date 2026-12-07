@@ -205,7 +205,7 @@ function placeAtTime(sc, nl, at, S) {
 }
 // older projects have no beat times saved: lay the story out once with the line lengths we already know (no new voices)
 function beatTimesFor(story, prev, si) { const S = prev.scenes?.[si]; if (S?.bt) return S;
-  try { const o = prev.buildOpts || {}; const tl = buildTimeline(JSON.parse(JSON.stringify(story)), { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
+  try { const o = prev.buildOpts || {}; const tl = buildTimeline(JSON.parse(JSON.stringify(story)), { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage', titleSec: o.titleSec, endSec: o.endSec });
     tl.lines.forEach((l, i) => { const p = prev.lines?.[i]; l.duration = p?.duration ?? (p ? Math.max(0.3, p.end - p.start) : 2); delete l._pending; }); finalize(tl); return tl.scenes[si]; } catch { return null; } }
 
 // timeline editor: changed dialogue → new voices for the changed lines and new timing (positions, background and audio edits stay)
@@ -246,7 +246,7 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const newCast = []; for (const ad of prev._addChars || []) { const sc = story.scenes[ad.scene]; const c0 = getCast([ad.castId])[0]; if (!sc || !c0) continue; const sc_ = toStoryChar(c0); let ch = story.characters.find((c) => c.castId && c.castId === sc_.castId); /* the same saved character (not just the same name) */
     if (!ch) { let id = sc_.id, k = 1; while (story.characters.some((c) => c.id === id)) id = `${sc_.id}${++k}`; ch = { ...sc_, id }; story.characters.push(ch); newCast.push(ch); } (sc.present ||= []).includes(ch.id) || sc.present.push(ch.id); }
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
-  const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage' });
+  const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage', titleSec: o.titleSec, endSec: o.endSec });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);

@@ -1,5 +1,5 @@
 import { transIn, rawShot } from '../../remotion/engine/camfx.js';
-import { drawTexts, textsOf, loadTextFonts } from './textfx.js';
+import { drawTexts, textsOf, loadTextFonts, FONTS } from './textfx.js';
 // Canvas-2D compositor for the Chrome renderer: 3D frame + look (filters, grain, vignette, bars) + subtitles + title/end cards.
 // Same looks and subtitle styles as the Remotion version (remotion/Story.jsx).
 const FONT = '"Poppins","Noto Sans","Noto Sans Devanagari","Nirmala UI","Mangal","Segoe UI","DejaVu Sans",Arial,sans-serif';
@@ -72,19 +72,25 @@ export function makeComposer(W, H) {
       if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
       else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       ctx.restore(); return; } }
-  function titleCard(ctx, tl, t) {
-    const o = 1 - lerpk(t, 2.7, 3.2); if (o <= 0) return; const s = tl.story; const sc = 1 + 0.06 * clamp(t / 3.2);
-    ctx.save(); ctx.globalAlpha = o; ctx.fillStyle = 'rgba(5,6,10,0.78)'; ctx.fillRect(0, 0, W, H);
-    ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd166'; ctx.font = `26px ${FONT}`; ctx.fillText((String(tl.categoryLabel || '') + (tl.episodeLabel ? ' · ' + tl.episodeLabel : '')).toUpperCase().split('').join(' '), 0, -70);
-    ctx.fillStyle = '#fff'; ctx.font = `900 76px ${FONT}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 20; ctx.fillText(s.title, 0, 10, W * 0.9);
-    if (s.title_hindi && s.title_hindi.trim().toLowerCase() !== String(s.title).trim().toLowerCase()) { ctx.shadowBlur = 0; ctx.font = `40px ${FONT}`; ctx.globalAlpha = o * 0.9; ctx.fillText(s.title_hindi, 0, 70, W * 0.9); }
+  // v1.54.7 start / end screens: text, font, colours, size and background from the editor (tl.edits.cards); length / removal from buildOpts
+  const cardFont = (C) => (C.font && FONTS[C.font] ? `"${FONTS[C.font]}",${FONT}` : FONT);
+  const spaced = (x) => String(x || '').toUpperCase().split('').join(' ');
+  function titleCard(ctx, tl, t) { const C = tl.edits?.cards?.title || {}; if (tl.buildOpts?.titleSec === 0 || C.off) return;
+    const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - lerpk(t, T0 - 0.5, T0); if (o <= 0) return; const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1); const F = cardFont(C);
+    const top = C.top ?? (String(tl.categoryLabel || '') + (tl.episodeLabel ? ' · ' + tl.episodeLabel : '')); const title = C.title ?? s.title;
+    const sub = C.sub ?? (s.title_hindi && s.title_hindi.trim().toLowerCase() !== String(s.title).trim().toLowerCase() ? s.title_hindi : '');
+    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o;
+    ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center';
+    if (top) { ctx.fillStyle = C.topColor || '#ffd166'; ctx.font = `26px ${F}`; ctx.fillText(spaced(top), 0, -70, W * 0.9); }
+    if (title) { ctx.fillStyle = C.color || '#fff'; ctx.font = `900 76px ${F}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 20; ctx.fillText(title, 0, 10, W * 0.9); }
+    if (sub) { ctx.shadowBlur = 0; ctx.fillStyle = C.subColor || C.color || '#fff'; ctx.font = `40px ${F}`; ctx.globalAlpha = o * 0.9; ctx.fillText(sub, 0, 70, W * 0.9); }
     ctx.restore();
   }
-  function endCard(ctx, tl, t) {
-    const o = lerpk(t, tl.duration - 3.0, tl.duration - 2.4); if (o <= 0) return;
-    ctx.save(); ctx.globalAlpha = o; ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    let y = H / 2; if (tl.story.moral) { ctx.font = `700 40px ${FONT}`; const lines = wrap(ctx, tl.story.moral, W * 0.8); y = H / 2 - (lines.length - 1) * 28; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56)); y += lines.length * 56; }
-    ctx.fillStyle = '#ffd166'; ctx.font = `30px ${FONT}`; ctx.fillText('T H E   E N D', W / 2, y + 30); ctx.restore();
+  function endCard(ctx, tl, t) { const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(15, +ES));
+    const o = lerpk(t, tl.duration - es, tl.duration - es + 0.6); if (o <= 0) return; const F = cardFont(C); const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END';
+    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff';
+    let y = H / 2; if (msg) { ctx.font = `700 ${Math.round(40 * k)}px ${F}`; const lines = wrap(ctx, msg, W * 0.8); y = H / 2 - (lines.length - 1) * 28 * k; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56 * k)); y += lines.length * 56 * k; }
+    if (fin) { ctx.fillStyle = C.endColor || '#ffd166'; ctx.font = `${Math.round(30 * k)}px ${F}`; ctx.fillText(spaced(fin).replace(/ {3}/g, '   '), W / 2, y + 30 * k); } ctx.restore();
   }
 
   // ---------- weather & horror effects ----------

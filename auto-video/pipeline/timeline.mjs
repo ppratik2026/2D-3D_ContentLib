@@ -16,13 +16,16 @@ const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 
 // the 3D sets have no vehicles / markers: map the new actions to the nearest simple one
 const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
 const TITLE = 3.2, END = 3.0;
+// v1.54.7 start / end screen length from the editor (buildOpts.titleSec / endSec, 0 = removed)
+const secOf = (v, def, off) => (v == null || v === '' || !isFinite(+v) ? def : +v <= 0 ? off : Math.max(1, Math.min(15, +v)));
+export const titleSecOf = (o) => secOf(o?.titleSec, TITLE, 0.2); export const endSecOf = (o) => secOf(o?.endSec, END, 0.4);
 
 let MVC = null;
 export function buildTimeline(story, opts) { MVC = null;
   const { style, look, subs } = opts; const stage = !!opts.stage;
   const animals = []; let crowdMax = 0;
   const vehicles = []; const vkey = (type, color) => { type = VEH.includes(type) ? type : 'car'; const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : type === 'horse' ? '#f3f1ec' : ''; let v = vehicles.find((x) => x.type === type && (!c || x.color === c)); if (!v) { v = { key: type + (vehicles.filter((x) => x.type === type).length || ''), type, color: c || ({ car: '#c0392b', van: '#4a6fa5' })[type] || '' }; vehicles.push(v); } return v.key; };
-  let t = TITLE; // title card first
+  let t = titleSecOf(opts); // title card first
   const scenes = [], lines = [], shots = [], cues = [];
   let lineId = 0;
   story.scenes.forEach((sc, si) => {
@@ -155,7 +158,7 @@ function director(sc, l, n, prev, story) {
 // Second pass once every line has a duration: lay out the real times.
 export function finalize(tl) {
   tl.cards = []; tl.blacks = []; tl.texts = []; tl.poses = [];
-  let t = TITLE; const shots = []; const cues = [];
+  let t = titleSecOf(tl.buildOpts); const shots = []; const cues = [];
   for (const sc of tl.scenes) {
     sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
     const est = sc.index === 0 ? 1.8 : 1.4; shots.push({ t0: t, t1: t + est, type: 'wide' }); t += est;
@@ -226,7 +229,7 @@ export function finalize(tl) {
       if (until > e.t1) chaseShots(e, e.t1, until, shots, true); }
     delete sc._events;
   }
-  tl.end = t + END; tl.duration = tl.end;
+  tl.end = t + endSecOf(tl.buildOpts); tl.duration = tl.end;
   tl.durationInFrames = Math.ceil(tl.duration * FPS);
   // weather cues: thunder every 7–14 s in storm scenes (deterministic)
   for (const sc of tl.scenes) if (sc.weather === 'storm') { let k = sc.index * 7 + 3; for (let x = sc.start + 2.5; x < sc.end - 1; x += 7 + ((k = (k * 13 + 5) % 17) % 8)) cues.push({ t: x, kind: 'thunder' }); }

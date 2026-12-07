@@ -569,3 +569,10 @@ The story is written out like a screenplay: every scene with its place and time,
 ## v1.54.6 — add a scene anywhere
 - **➕ Add scene** = after the scene at the playhead; **Shift+click** = before it (so a new first scene works too). Right-click a scene on the timeline has both: *Add a new scene after this one* / *before this one*.
 - A music track or clip that runs across the place where the new scene goes (for example background music for the whole video) now gets longer, so it still plays to the end. Everything after the new scene moves later.
+
+## v1.54.7 — start and end screens: edit everything, or remove them
+- Editor bottom bar: **🎬 Start screen** and **🏁 End screen** open their settings on the right; the preview jumps to that screen and shows every change live.
+- **Start screen:** top line (category · episode), title, second line — empty a box to hide that line; font, size, title / top line / second line colours, background colour and strength.
+- **End screen:** message (moral) and last line ("THE END") — empty to hide; font, size, colours, background colour and strength.
+- **Show the start / end screen** off removes it completely: the video starts right with scene 1 / ends right after the last scene. **Seconds** + Set length makes it 1–15 s long. Dialogue, sound effects, music, camera, subtitles and effects move with it; music for the whole video still plays to the end.
+- **↺ Back to the story's text and style** undoes the text / style changes. The export (both renderers) shows exactly what the preview shows.

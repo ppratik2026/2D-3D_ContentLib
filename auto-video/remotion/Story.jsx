@@ -60,21 +60,29 @@ function Subtitle({ tl, t, frame }) {
   return <div style={base}><span style={{ display: 'inline-block', background: 'rgba(0,0,0,0.6)', padding: '8px 18px', borderRadius: 8, fontSize: 36, fontWeight: 700, color: '#fff' }}><span style={{ color: '#ffd166' }}>{name}: </span>{text}</span></div>;
 }
 
+// v1.54.7 start / end screens follow the editor (tl.edits.cards, buildOpts.titleSec / endSec; 0 = removed)
+const FONTMAP = { poppins: 'AVPoppins', bebas: 'AVBebas', bangers: 'AVBangers', orbitron: 'AVOrbitron', pacifico: 'AVPacifico', playfair: 'AVPlayfair', rozha: 'AVRozha', mono: 'AVMono', teko: 'AVTeko', yatra: 'AVYatra', kalam: 'AVKalam', mukta: 'AVMukta', hind: 'AVHind' };
+const cardFont = (C) => (C.font && FONTMAP[C.font] ? `"${FONTMAP[C.font]}",${FONT}` : FONT);
+const hexA = (c, a) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return null; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 function TitleCard({ tl, t }) {
-  const o = interpolate(t, [0, 0.4, 2.7, 3.2], [1, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }); if (o <= 0) return null;
-  const s = tl.story; const sc = interpolate(t, [0, 3.2], [1.0, 1.06]);
-  return <AbsoluteFill style={{ background: `rgba(5,6,10,${0.78 * o})`, justifyContent: 'center', alignItems: 'center', opacity: o, fontFamily: FONT }}>
-    <div style={{ transform: `scale(${sc})`, textAlign: 'center', color: '#fff' }}>
-      <div style={{ fontSize: 26, letterSpacing: 6, color: '#ffd166', textTransform: 'uppercase' }}>{tl.categoryLabel}</div>
-      <div style={{ fontSize: 76, fontWeight: 900, margin: '10px 0', textShadow: '0 4px 20px rgba(0,0,0,0.8)' }}>{s.title}</div>
-      {s.title_hindi && <div style={{ fontSize: 40, opacity: 0.9 }}>{s.title_hindi}</div>}
+  const C = tl.edits?.cards?.title || {}; if (tl.buildOpts?.titleSec === 0 || C.off) return null; const T0 = tl.scenes?.[0]?.start ?? 3.2;
+  const o = interpolate(t, [T0 - 0.5, T0], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }); if (o <= 0) return null;
+  const s = tl.story; const sc = interpolate(t, [0, T0], [1.0, 1.06], { extrapolateRight: 'clamp' }) * (Number(C.size) || 1);
+  const top = C.top ?? tl.categoryLabel; const title = C.title ?? s.title; const sub = C.sub ?? s.title_hindi; const ba = C.bgA ?? 0.78;
+  return <AbsoluteFill style={{ background: hexA(C.bg, ba * o) || `rgba(5,6,10,${ba * o})`, justifyContent: 'center', alignItems: 'center', opacity: o, fontFamily: cardFont(C) }}>
+    <div style={{ transform: `scale(${sc})`, textAlign: 'center', color: C.color || '#fff' }}>
+      {top ? <div style={{ fontSize: 26, letterSpacing: 6, color: C.topColor || '#ffd166', textTransform: 'uppercase' }}>{top}</div> : null}
+      {title ? <div style={{ fontSize: 76, fontWeight: 900, margin: '10px 0', textShadow: '0 4px 20px rgba(0,0,0,0.8)' }}>{title}</div> : null}
+      {sub ? <div style={{ fontSize: 40, opacity: 0.9, color: C.subColor || C.color || '#fff' }}>{sub}</div> : null}
     </div></AbsoluteFill>;
 }
 function EndCard({ tl, t }) {
-  const o = interpolate(t, [tl.duration - 3.0, tl.duration - 2.4], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }); if (o <= 0) return null;
-  return <AbsoluteFill style={{ background: `rgba(0,0,0,${0.85 * o})`, justifyContent: 'center', alignItems: 'center', opacity: o, fontFamily: FONT, color: '#fff', textAlign: 'center', padding: 80 }}>
-    {tl.story.moral ? <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.4 }}>{tl.story.moral}</div> : null}
-    <div style={{ fontSize: 30, marginTop: 24, color: '#ffd166', letterSpacing: 4 }}>THE END</div></AbsoluteFill>;
+  const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return null; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(15, +ES));
+  const o = interpolate(t, [tl.duration - es, tl.duration - es + 0.6], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }); if (o <= 0) return null;
+  const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END'; const ba = C.bgA ?? 0.85;
+  return <AbsoluteFill style={{ background: hexA(C.bg, ba * o) || `rgba(0,0,0,${ba * o})`, justifyContent: 'center', alignItems: 'center', opacity: o, fontFamily: cardFont(C), color: C.color || '#fff', textAlign: 'center', padding: 80 }}>
+    {msg ? <div style={{ fontSize: 40 * k, fontWeight: 700, lineHeight: 1.4 }}>{msg}</div> : null}
+    {fin ? <div style={{ fontSize: 30 * k, marginTop: 24, color: C.endColor || '#ffd166', letterSpacing: 4, textTransform: 'uppercase' }}>{fin}</div> : null}</AbsoluteFill>;
 }
 
 export const Story = ({ tl, mix }) => {
