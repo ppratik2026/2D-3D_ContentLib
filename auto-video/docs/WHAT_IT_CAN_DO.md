@@ -565,3 +565,7 @@ The story is written out like a screenplay: every scene with its place and time,
 ## v1.54.5 — add a scene between two scenes, everything after it moves
 - Editor bottom bar: **➕ Add scene** puts a new empty scene right after the scene at the playhead (same background and people to start with; change them in the Scene panel). Also: right-click a scene on the timeline → Add a new scene after this one, or Scene panel → Add scene.
 - Everything after it moves later together: dialogue and voices, sound effects, music clips and per-scene music, camera shots, subtitles, effects / transitions, texts, poses, moves, actions, markers.
+
+## v1.54.6 — add a scene anywhere
+- **➕ Add scene** = after the scene at the playhead; **Shift+click** = before it (so a new first scene works too). Right-click a scene on the timeline has both: *Add a new scene after this one* / *before this one*.
+- A music track or clip that runs across the place where the new scene goes (for example background music for the whole video) now gets longer, so it still plays to the end. Everything after the new scene moves later.
