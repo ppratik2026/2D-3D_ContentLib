@@ -576,3 +576,6 @@ The story is written out like a screenplay: every scene with its place and time,
 - **End screen:** message (moral) and last line ("THE END") — empty to hide; font, size, colours, background colour and strength.
 - **Show the start / end screen** off removes it completely: the video starts right with scene 1 / ends right after the last scene. **Seconds** + Set length makes it 1–15 s long. Dialogue, sound effects, music, camera, subtitles and effects move with it; music for the whole video still plays to the end.
 - **↺ Back to the story's text and style** undoes the text / style changes. The export (both renderers) shows exactly what the preview shows.
+
+## v1.54.8 — app opens even when Kokoro voices cannot start
+- On some PCs the Kokoro voice engine cannot load (usually "Microsoft Visual C++ Redistributable (x64)" is missing). The app used to stop at start with "The specified module could not be found … onnxruntime_binding.node". Now it opens normally; those lines are spoken with a Piper voice and the log says how to fix it (install the Visual C++ Redistributable x64 from microsoft.com, then restart).

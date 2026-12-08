@@ -4,11 +4,19 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { spawn } from 'child_process';
-import ort from 'onnxruntime-node';
+// v1.54.8 loaded only when a Kokoro voice is used: on some PCs (no "Microsoft Visual C++ Redistributable x64",
+// old Windows, or an antivirus) the native file cannot load, and a top-level import crashed the whole app at start.
+let ort = null, ortErr = null;
+export async function kokoroReady() {
+  if (ort) return true; if (ortErr) throw ortErr;
+  try { ort = (await import('onnxruntime-node')).default; return true; }
+  catch (e) { ortErr = new Error('Kokoro voices cannot start on this PC (' + String(e.message || e).split('\n')[0].slice(0, 160) + '). Install "Microsoft Visual C++ Redistributable (x64)" from microsoft.com and restart the app.'); throw ortErr; }
+}
 
 export const KOKORO_FILES = ['model_quantized.onnx', 'tokenizer.json', 'hf_alpha.bin', 'hf_beta.bin', 'hm_omega.bin', 'hm_psi.bin'];
 let K = null;
 export async function loadKokoro(dir) {
+  await kokoroReady();
   if (K && K.dir === dir && K.n === fs.readdirSync(dir).filter((x) => x.endsWith('.bin')).length) return K;
   const session = await ort.InferenceSession.create(path.join(dir, 'model_quantized.onnx'), { intraOpNumThreads: Math.max(1, Math.min(4, os.cpus().length - 1)) });
   const vocab = JSON.parse(fs.readFileSync(path.join(dir, 'tokenizer.json'), 'utf8')).model.vocab;

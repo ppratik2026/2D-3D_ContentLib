@@ -6,7 +6,7 @@ import { spawn } from 'child_process';
 import { FPS } from './config.mjs';
 import { readWav, writeWav, envelope, visemes } from './wav.mjs';
 import { BIN, VOICES_DIR } from './paths.mjs';
-import { loadKokoro, phonemesViaPiper, synthKokoro } from './kokoro.mjs';
+import { kokoroReady, loadKokoro, phonemesViaPiper, synthKokoro } from './kokoro.mjs';
 
 export function piperBin() {
   if (process.env.PIPER_BIN && fs.existsSync(process.env.PIPER_BIN)) return process.env.PIPER_BIN;
@@ -105,6 +105,9 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
   fs.mkdirSync(outDir, { recursive: true });
   const lib = Object.fromEntries([...VOICE_LIB, ...VOICE_LIB_EN].map((v) => [v.id, v]));
   for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; if (l.rec && fs.existsSync(l.rec)) { l.voice = { id: 'rec', engine: 'rec', pitch: 1, speed: 1 }; fs.copyFileSync(l.rec, l.file); } } /* v1.27: a line with your own recorded voice uses that file */
+  // v1.54.8 Kokoro cannot start on this PC → those lines use a Piper voice instead of failing
+  if (lines.some((l) => l.voice.engine === 'kokoro')) { try { await kokoroReady(); } catch (e) { onLog('⚠ ' + e.message + ' Using Piper voices for now.');
+    for (const l of lines) if (l.voice.engine === 'kokoro') l.voice = { ...l.voice, engine: 'piper', base: l.voice.lang === 'en' ? EN_PHON : 'hi_IN-pratham-medium' }; } }
   let done = 0; const tick = () => onProgress(done, lines.length);
   // Piper groups
   const piperGroups = {}; for (const l of lines) if (l.voice.engine === 'piper') (piperGroups[l.voice.base] ||= []).push(l);
