@@ -311,7 +311,13 @@ async function loadSettings() { S = await api.call('settings:get'); ensureMine()
   $$('input[name=renderer]').forEach((r) => (r.checked = r.value === S.renderer)); $('#keyWarn').hidden = S.hasKey || src() !== 'api'; }
 $('#conc').onchange = () => api.call('settings:set', { concurrency: Math.max(1, Math.min(8, +$('#conc').value || 2)) });
 $$('input[name=renderer]').forEach((r) => (r.onchange = async () => { await api.call('settings:set', { renderer: r.value }); est(); }));
-$('#openData').onclick = () => api.call('open:data'); $('#reSetup').onclick = () => checkSetup(true);
+$('#openData').onclick = () => api.call('open:data');
+// v1.54.11 📁 Save location
+async function loadLoc() { const L = await api.call('loc:get').catch(() => null); if (!L) return; $('#dataDir').textContent = L.dir; $('#locWarn').hidden = !L.oneDrive; $('#locReset').hidden = L.isDef; }
+async function moveLoc(o) { if (!confirm(o.reset ? 'Move everything back to Documents\\AutoVideo? The app restarts when it is done.' : 'Pick a new folder. Everything (videos, characters, voices, settings, queue) is moved there and the app restarts. Continue?')) return;
+  try { const r = await api.call('loc:change', o); if (r?.same) alert('That is already the save location.'); else if (r?.ok) alert((r.usedExisting ? 'That folder already has VM Cartoon Studio files — the app will use them.' : 'Everything was moved to:') + '\n' + r.dir + '\n\nThe app restarts now.'); }
+  catch (err) { alert(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); } }
+$('#locChange').onclick = () => moveLoc({}); $('#locReset').onclick = () => moveLoc({ reset: true }); loadLoc(); $('#reSetup').onclick = () => checkSetup(true);
 
 // ---------- first run ----------
 async function checkSetup(force) {

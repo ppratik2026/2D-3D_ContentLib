@@ -592,3 +592,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - A video that was cancelled does not start again (Retry) until its old run has really stopped.
 - A line Piper cannot speak (only "…" or symbols) becomes a short silence with a note in the log, instead of an error later.
 - Edit again shows a rounded length (1.9 min, not 1.9675504535 min).
+
+## v1.54.11 — choose where everything is saved
+- **Settings → 📁 Save location → Change location…**: pick any folder or drive (for example `D:\`). An `AutoVideo` folder is made there, everything (videos, characters, voices, models, settings, queue) is moved into it, and the app restarts using it.
+- If the picked folder already has VM Cartoon Studio files, the app just uses them (nothing is copied).
+- A warning shows when the folder is inside OneDrive (OneDrive can lock files while a video is made). **Back to Documents** moves it back.
+- Not allowed while a video is being made. If a file cannot be copied, nothing changes and the old folder stays in use.

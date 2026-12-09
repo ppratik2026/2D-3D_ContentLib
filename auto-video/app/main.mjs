@@ -8,7 +8,9 @@ import { Readable } from 'stream';
 import { pathToFileURL, fileURLToPath } from 'url';
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-process.env.AUTOVIDEO_DATA ||= path.join(app.getPath('documents'), 'AutoVideo');
+// v1.54.11 the save location (Settings → Save location) is kept outside the data folder, so the app finds it at start
+const DEF_DATA = path.join(app.getPath('documents'), 'AutoVideo'); const LOC_FILE = path.join(app.getPath('userData'), 'save-location.json');
+if (!process.env.AUTOVIDEO_DATA) { let d = null; try { d = JSON.parse(fs.readFileSync(LOC_FILE, 'utf8')).dataDir; } catch {} process.env.AUTOVIDEO_DATA = d && fs.existsSync(d) ? d : DEF_DATA; }
 protocol.registerSchemesAsPrivileged([{ scheme: 'av', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
@@ -576,6 +578,25 @@ const H = {
   'voice:list': () => [...tts.allVoices(), ...((readSettings().eleven?.voices || []).map((v) => ({ id: 'el:' + v.id, label: `⭐ ${v.name} (ElevenLabs, paid)`, gender: v.gender || 'male', age: 'adult', engine: 'eleven' })))],
   'voice:sample': async (id) => { const dir = path.join(PUBLIC, 'tmp'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `voice_${id}.wav`); if (!fs.existsSync(f)) await tts.sampleVoice(id, null, f); return `av://data/tmp/voice_${id}.wav?${Date.now()}`; },
   'open:data': () => shell.openPath(process.env.AUTOVIDEO_DATA),
+  // v1.54.11 📁 Save location: move everything (videos, characters, models, settings, queue) to another folder / drive, then restart
+  'loc:get': () => { const d = process.env.AUTOVIDEO_DATA; return { dir: d, def: DEF_DATA, isDef: path.resolve(d) === path.resolve(DEF_DATA), oneDrive: /onedrive/i.test(d) }; },
+  'loc:change': async (o = {}, e) => { if (running || queue.some((j) => j.status === 'running')) throw new Error('A video is being made — wait until it is done (or cancel it), then change the save location.');
+    const cur = path.resolve(process.env.AUTOVIDEO_DATA); let pick = o.reset ? path.dirname(DEF_DATA) : process.env.AV_LOC_IN || null;
+    if (!pick) { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Pick where VM Cartoon Studio saves everything (an "AutoVideo" folder is made inside it)', properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return null; pick = r.filePaths[0]; }
+    const target = path.resolve(/^autovideo$/i.test(path.basename(pick)) ? pick : path.join(pick, 'AutoVideo'));
+    if (target.toLowerCase() === cur.toLowerCase()) return { same: true, dir: cur };
+    if ((target.toLowerCase() + path.sep).startsWith(cur.toLowerCase() + path.sep)) throw new Error('Pick a folder outside the current save folder.');
+    const used = fs.existsSync(path.join(target, 'settings.json')) || fs.existsSync(path.join(target, 'Videos'));
+    if (!used) { sendAll('busy', { title: 'Moving your files…', label: `${cur} → ${target} (videos, characters, voices — this can take a few minutes)` });
+      try { fs.mkdirSync(target, { recursive: true }); const list = (d, r = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? list(path.join(d, x.name), path.join(r, x.name)) : x.isFile() ? [path.join(r, x.name)] : []));
+        const before = list(cur); await fs.promises.cp(cur, target, { recursive: true, force: true });
+        for (const f of list(cur)) { const a_ = path.join(cur, f), b_ = path.join(target, f); let sa = -1, sb = -2; try { sa = fs.statSync(a_).size; sb = fs.statSync(b_).size; } catch {} if (sa !== sb) { fs.mkdirSync(path.dirname(b_), { recursive: true }); fs.copyFileSync(a_, b_); } } /* files that changed while copying (e.g. a voice still downloading) */
+        const miss = before.filter((f) => !fs.existsSync(path.join(target, f)));
+        if (miss.length) throw new Error(`${miss.length} file(s) could not be copied (is the drive full?), e.g. ${miss[0]}. The old folder is still used.`);
+      } catch (err) { sendAll('busy', { done: true }); throw err; } }
+    fs.mkdirSync(path.dirname(LOC_FILE), { recursive: true }); fs.writeFileSync(LOC_FILE, JSON.stringify({ dataDir: target, from: cur, at: new Date().toISOString() }));
+    if (!used && o.deleteOld !== false) { try { fs.rmSync(cur, { recursive: true, force: true }); } catch {} } /* a file in use stays; the copy is complete */
+    sendAll('busy', { done: true }); if (!process.env.AV_LOC_IN) setTimeout(() => { app.relaunch(); app.exit(0); }, 400); return { ok: true, dir: target, usedExisting: used }; },
   // Prompt Studio (story bible → scenes → shots with image / video prompts)
   'studio:options': async () => (await studio()).options(),
   'studio:list': async () => (await studio()).list(),
