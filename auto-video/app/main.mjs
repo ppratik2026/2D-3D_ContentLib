@@ -137,9 +137,10 @@ function queueView() {
 }
 const STAGES = ['story', 'voice', 'sound', 'render', 'save'];
 let wakeTimer = null;
+const liveJobs = new Set(); const trackLive = (id, p) => { liveJobs.add(id); return p.finally(() => { liveJobs.delete(id); setTimeout(pump, 200); }); };
 async function pump() {
   if (running || !autoRun) return; if (!LIC.ok) { autoRun = false; broadcast(true); return; }
-  const now = Date.now(); const ready = queue.find((j) => j.status === 'queued' && !(j.retryAt > now));
+  const now = Date.now(); const ready = queue.find((j) => j.status === 'queued' && !(j.retryAt > now) && !liveJobs.has(j.id)); /* v1.54.10 a cancelled run still stopping keeps its folder */
   if (!ready) { if (awake != null) { powerSaveBlocker.stop(awake); awake = null; } const waiting = queue.filter((j) => j.status === 'queued'); if (!waiting.length) { autoRun = false; broadcast(true); return; }
     clearTimeout(wakeTimer); wakeTimer = setTimeout(pump, Math.max(1000, Math.min(...waiting.map((j) => j.retryAt || now)) - now)); broadcast(true); return; }
   if (!NO_LICENSE && !(await licCheck())) return;
@@ -148,12 +149,12 @@ async function pump() {
   const s = readSettings();
   try {
     const chain = job.opts.storyJson || job.opts.demo ? [] : job.opts.testChain || await buildChain(job.opts.storyAI); /* testChain: dev tests only */
-    const r = await makeVideo({ ...job.opts, id: job.id, chain, ffmpegPath, renderer: s.renderer, concurrency: s.concurrency, renderFn: s.renderer === 'remotion' ? null : segmentedRender },
+    const r = await trackLive(job.id, makeVideo({ ...job.opts, id: job.id, chain, ffmpegPath, renderer: s.renderer, concurrency: s.concurrency, renderFn: s.renderer === 'remotion' ? null : segmentedRender },
       (e) => { Object.assign(job, { step: e.step, msg: e.msg, elapsed: e.elapsed }); if (e.progress != null) job.progress = e.progress; if (e.eta != null) job.eta = e.eta; if (e.estimate) job.estimate = e.estimate; if (e.title) job.title = e.title; if (e.duration) job.duration = e.duration;
         if (e.stage && job.stages[e.stage.name]) { const i = STAGES.indexOf(e.stage.name); STAGES.forEach((k, j) => { if (j < i) job.stages[k].state = 'done'; });
           Object.assign(job.stages[e.stage.name], { state: e.stage.total && e.stage.done >= e.stage.total ? 'done' : 'active', done: e.stage.done, total: e.stage.total, label: e.stage.label }); }
         broadcast(); },
-      { signal: abort.signal });
+      { signal: abort.signal }));
     if (job.run !== myRun) return; /* a cancelled run that finished late (the job may run again already) */
     if (job.cancelled) throw new Error('Cancelled');
     if (r.edit) { Object.assign(job, { status: 'edit', title: r.story.title, msg: 'Ready to edit — open the editor', progress: 0 }); job.stages.story.state = job.stages.voice.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
@@ -268,7 +269,7 @@ async function reeditFrom(src, story, tl, subsJ) { story = JSON.parse(JSON.strin
     const mix = tl.mix ? JSON.parse(JSON.stringify(tl.mix)) : null; if (mix?.musicWav) { mix.musicWav = fix(mix.musicWav); if (!fs.existsSync(mix.musicWav)) { delete mix.musicWav; delete mix.musicName; } }
     const bo = tl.buildOpts || {}; const category = bo.category || story.category || (path.basename(src).match(/^\d{4}(?:-\d\d){5}_([a-z]+)/) || [])[1] || 'drama';
     story.title = String(story.title || 'My film').replace(/( \(edit \d+\))?$/, (m) => ` (edit ${(+(m.match(/\d+/) || [1])[0]) + 1})`);
-    return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, (tl.duration || 60) / 60), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
+    return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, Math.round((tl.duration || 60) / 6) / 10), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
       restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } });}
 const H = {
   options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: STYLES, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
@@ -978,7 +979,10 @@ function createWindow() {
     app.quit(); });
 }
 
-app.whenReady().then(async () => { await ensureBuiltinMoves();
+// v1.54.10 one copy of the app at a time: two windows ran the same queue in the same folders and deleted each other's voice files
+const GOT_LOCK = app.requestSingleInstanceLock(); if (!GOT_LOCK) app.quit();
+app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
+app.whenReady().then(async () => { if (!GOT_LOCK) return; await ensureBuiltinMoves();
   serve();
   // Windows portable build: make a Desktop shortcut once
   try { const s = readSettings(); if (process.platform === 'win32' && app.isPackaged && !s.shortcutDone) { shell.writeShortcutLink(path.join(app.getPath('desktop'), 'Auto Video Studio.lnk'), { target: process.execPath, description: 'Auto Video Studio' }); s.shortcutDone = true; writeSettings(s); } } catch {}

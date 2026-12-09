@@ -138,6 +138,9 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
       const r = await phonemesViaPiper(piperBin(), voicePath(en ? EN_PHON : 'hi_IN-pratham-medium'), part.map(([l]) => l.say)); part.forEach(([, i], k) => (ipa[i] = r[k])); }
     for (const [i, l] of kl.entries()) { const w = await synthKokoro(k, ipa[i] || '', l.voice.base, 1); const pad = new Float32Array(w.length + 3600); pad.set(w, 0); writeWav(l.file, [pad], 24000); done++; if (i % 3 === 0) tick(); }
   }
+  // v1.54.10 a line with no sound file (Piper skips text it cannot read, e.g. only "…" or symbols) → a short silence + a note, never a crash later
+  for (const l of lines) { let ok = false; try { ok = fs.statSync(l.file).size > 100; } catch {}
+    if (!ok) { writeWav(l.file, [new Float32Array(Math.round(24000 * 0.8))], 24000); onLog(`⚠ No voice came out for line ${l.id + 1} (${l.char}): "${String(l.say || '').slice(0, 60)}" — kept silent; change its words in the editor`); } }
   // pitch / speed shaping per voice
   // emotion → a little faster / slower and higher / lower (like a real actor), plus the editor's own per-line tune
   const EMO = { angry: [1.07, 1.03], surprised: [1.05, 1.06], scared: [1.08, 1.05], happy: [1.04, 1.03], laugh: [1.04, 1.04], sad: [0.9, 0.97], tired: [0.9, 0.96], worried: [0.97, 1.0] };

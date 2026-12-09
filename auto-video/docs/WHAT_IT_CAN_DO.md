@@ -586,3 +586,9 @@ The story is written out like a screenplay: every scene with its place and time,
   - `project.vmedit.json` — saved next to every new video from now on (story + timeline + subtitles in one file; copy the whole folder to use it on another PC);
   - `timeline.json` or `story.json` — from older videos' folders;
   - a `story.json` alone (no timeline next to it) is made again as a new editable video.
+
+## v1.54.10 — no more random "no such file … voice\line_xxxx.wav" errors
+- Only one copy of the app runs at a time. Opening it again brings the open window to the front. Before, two windows could run the same queue in the same folders and delete each other's voice files (errors like `ENOENT … voice\line_0005.wav` at Music & sound).
+- A video that was cancelled does not start again (Retry) until its old run has really stopped.
+- A line Piper cannot speak (only "…" or symbols) becomes a short silence with a note in the log, instead of an error later.
+- Edit again shows a rounded length (1.9 min, not 1.9675504535 min).

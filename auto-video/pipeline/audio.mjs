@@ -1,4 +1,5 @@
 import fs from 'fs';
+import path from 'path';
 // Step 4: background music (by category mood), ambience (by location), sound effects and dialogue,
 // all generated/mixed in code into one track. Free: no samples needed. Music ducks under dialogue.
 import { readWav, writeWav } from './wav.mjs';
@@ -178,7 +179,8 @@ export function mixAll(tl, mood, outFile) {
   // dialogue + duck curve
   const duck = new Float32Array(n).fill(1);
   for (const l of tl.lines) {
-    const w = readWav(l.file); const ratio = w.rate / SR; const s = new Float32Array(Math.floor(w.samples.length / ratio));
+    let w; try { w = readWav(l.file); } catch (e) { if (e.code === 'ENOENT') throw new Error(`The voice of line ${l.id + 1} (${l.char}) is missing (${path.basename(String(l.file))}). Close any other VM Cartoon Studio window, then press Retry.`); throw e; }
+    const ratio = w.rate / SR; const s = new Float32Array(Math.floor(w.samples.length / ratio));
     for (let i = 0; i < s.length; i++) s[i] = w.samples[Math.floor(i * ratio)];
     if ((MX.mutedLines || []).includes(l.id)) continue;
     add(mix, s, l.start, 0.95 * vol('voice') * (MX.lineVol?.[l.id] ?? 1));
