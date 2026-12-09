@@ -261,6 +261,15 @@ async function ensureBuiltinMoves() { try { const z = path.join(APP_DIR, 'app', 
   const sig = String(fs.statSync(z).size); if (fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === sig) return; const { openZip } = await import('../pipeline/pack.mjs'); const Z = openZip(z);
   try { fs.rmSync(dst, { recursive: true, force: true }); for (const n of Z.names) { if (n.endsWith('/') || !n.startsWith('basic/') || n.split('/').includes('..')) continue; const f = path.join(root, n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Z.get(n)); } fs.writeFileSync(stamp, sig); } finally { Z.close(); } } catch (e) { console.warn('built-in moves', e.message); } }
 const saveMvChars = (m) => { fs.mkdirSync(path.join(PUBLIC, 'moves'), { recursive: true }); fs.writeFileSync(path.join(PUBLIC, 'moves', 'chars.json'), JSON.stringify(m, null, 1)); };
+// a finished video (or a project file) → a new editable copy in the editor; the old video stays
+async function reeditFrom(src, story, tl, subsJ) { story = JSON.parse(JSON.stringify(story)); tl = tl || { duration: 60 };
+    const fix = (f) => (f && !fs.existsSync(f) && fs.existsSync(path.join(src, path.basename(path.dirname(f)), path.basename(f))) ? path.join(src, path.basename(path.dirname(f)), path.basename(f)) : f && !fs.existsSync(f) && fs.existsSync(path.join(src, path.basename(f))) ? path.join(src, path.basename(f)) : f);
+    for (const sc of story.scenes || []) for (const b of sc.beats || []) if (b.rec) { b.rec = fix(b.rec); if (!fs.existsSync(b.rec)) delete b.rec; }
+    const mix = tl.mix ? JSON.parse(JSON.stringify(tl.mix)) : null; if (mix?.musicWav) { mix.musicWav = fix(mix.musicWav); if (!fs.existsSync(mix.musicWav)) { delete mix.musicWav; delete mix.musicName; } }
+    const bo = tl.buildOpts || {}; const category = bo.category || story.category || (path.basename(src).match(/^\d{4}(?:-\d\d){5}_([a-z]+)/) || [])[1] || 'drama';
+    story.title = String(story.title || 'My film').replace(/( \(edit \d+\))?$/, (m) => ` (edit ${(+(m.match(/\d+/) || [1])[0]) + 1})`);
+    return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, (tl.duration || 60) / 60), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
+      restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } });}
 const H = {
   options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: STYLES, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
   'story:cast': async (o, e) => { const chain = await buildChain(o.storyAI); if (!chain.length) return { ok: false, msg: 'Add a story AI key in Settings → Story AI first.' };
@@ -490,14 +499,20 @@ const H = {
   'library:open': (dir) => shell.openPath(dir ? path.join(OUTPUT, dir) : OUTPUT),
   // v1.45: ✏️ edit a finished video again — a new editable copy (same story, voices, your editor changes); the old video stays
   'library:reedit': async (dir) => { const src = path.join(OUTPUT, path.basename(String(dir))); const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(src, f), 'utf8')); } catch { return null; } };
-    const story = rd('story.json'), tl = rd('timeline.json'); if (!story || !tl) throw new Error('This video was made before editing was saved with it — it cannot be opened in the editor.');
-    const fix = (f) => (f && !fs.existsSync(f) && fs.existsSync(path.join(src, path.basename(path.dirname(f)), path.basename(f))) ? path.join(src, path.basename(path.dirname(f)), path.basename(f)) : f && !fs.existsSync(f) && fs.existsSync(path.join(src, path.basename(f))) ? path.join(src, path.basename(f)) : f);
-    for (const sc of story.scenes || []) for (const b of sc.beats || []) if (b.rec) { b.rec = fix(b.rec); if (!fs.existsSync(b.rec)) delete b.rec; }
-    const mix = tl.mix ? JSON.parse(JSON.stringify(tl.mix)) : null; if (mix?.musicWav) { mix.musicWav = fix(mix.musicWav); if (!fs.existsSync(mix.musicWav)) { delete mix.musicWav; delete mix.musicName; } }
-    const bo = tl.buildOpts || {}; const subsJ = rd('subtitles.json'); const category = bo.category || story.category || (path.basename(src).match(/^\d{4}(?:-\d\d){5}_([a-z]+)/) || [])[1] || 'drama';
-    story.title = String(story.title || 'My film').replace(/( \(edit \d+\))?$/, (m) => ` (edit ${(+(m.match(/\d+/) || [1])[0]) + 1})`);
-    return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, (tl.duration || 60) / 60), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
-      restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } }); },
+    const pj = rd('project.vmedit.json'); const story = pj?.story || rd('story.json'), tl = pj?.timeline || rd('timeline.json'); if (!story || !tl) throw new Error('This video was made before editing was saved with it — it cannot be opened in the editor.');
+    return reeditFrom(src, story, tl, pj?.subtitles || rd('subtitles.json')); },
+  // v1.54.9 📂 open a project file (.json) → straight into the editor: project.vmedit.json, or a video folder's timeline.json / story.json
+  'library:openJson': async (o, e) => { let f = process.env.AV_JSON_IN || o?.file;
+    if (!f) { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Open a project file to edit', properties: ['openFile'], filters: [{ name: 'Project / story (.json)', extensions: ['json'] }] }); if (r.canceled || !r.filePaths[0]) return null; f = r.filePaths[0]; }
+    const src = path.dirname(f); const rdAt = (p_) => { try { return JSON.parse(fs.readFileSync(p_, 'utf8')); } catch { return null; } };
+    const j = rdAt(f); if (!j || typeof j !== 'object') throw new Error('This file is not a readable .json file.');
+    let story = null, tl = null, subsJ = null;
+    if (j.kind === 'edit-project' || (j.story && j.timeline)) ({ story, timeline: tl, subtitles: subsJ } = j); // project.vmedit.json
+    else if (Array.isArray(j.scenes) && (j.durationInFrames || j.edits || j.lines)) { tl = j; story = rdAt(path.join(src, 'story.json')) || j.story || null; subsJ = rdAt(path.join(src, 'subtitles.json')); } // timeline.json
+    else if (Array.isArray(j.scenes) && Array.isArray(j.characters)) { story = j; tl = rdAt(path.join(src, 'timeline.json')); subsJ = rdAt(path.join(src, 'subtitles.json')); } // story.json (alone: made again as an editable video)
+    else if (Array.isArray(j.lines) && j.style) throw new Error('This is the subtitles file. Pick project.vmedit.json, timeline.json or story.json from the same video folder.');
+    if (!story?.scenes?.length) throw new Error("No story found in this file. Pick project.vmedit.json, timeline.json or story.json from a video's folder (My videos → Folder).");
+    return reeditFrom(src, story, tl, subsJ); },
   'library:delete': (dir) => { fs.rmSync(path.join(OUTPUT, dir), { recursive: true, force: true }); return libraryList(); },
   'chars:list': () => { const MC = mvChars(); return lib.listCharacters().map((c) => ({ ...c, mv: MC[c.id] || null, url: 'av://data/' + c.file.split('/').map(encodeURIComponent).join('/') })); },
   // v1.46 📦 Backup & transfer: one thing, some things or everything → a .vmpack file; import it here or on another PC (never API keys / licence / videos)

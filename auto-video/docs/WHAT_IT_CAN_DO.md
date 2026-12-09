@@ -579,3 +579,10 @@ The story is written out like a screenplay: every scene with its place and time,
 
 ## v1.54.8 — app opens even when Kokoro voices cannot start
 - On some PCs the Kokoro voice engine cannot load (usually "Microsoft Visual C++ Redistributable (x64)" is missing). The app used to stop at start with "The specified module could not be found … onnxruntime_binding.node". Now it opens normally; those lines are spoken with a Piper voice and the log says how to fix it (install the Visual C++ Redistributable x64 from microsoft.com, then restart).
+
+## v1.54.9 — edit an exported video again, or open it from a .json file
+- **Queue:** a finished video now has **✏️ Edit again** next to *Open folder* (as in My videos). It makes an editable copy with the same story, voices and your editor changes, and opens the editor when it is ready; the old video stays.
+- **My videos → 📂 Open project file (.json):** pick a file from a video's folder and it opens straight in the editor:
+  - `project.vmedit.json` — saved next to every new video from now on (story + timeline + subtitles in one file; copy the whole folder to use it on another PC);
+  - `timeline.json` or `story.json` — from older videos' folders;
+  - a `story.json` alone (no timeline next to it) is made again as a new editable video.

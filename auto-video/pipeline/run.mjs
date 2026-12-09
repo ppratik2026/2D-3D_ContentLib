@@ -168,6 +168,9 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   fs.rmSync(pubDir, { recursive: true, force: true }); fs.rmSync(path.join(work, 'voice'), { recursive: true, force: true }); fs.rmSync(path.join(work, 'render_ready.json'), { force: true }); fs.rmSync(path.join(work, 'edit_timeline.json'), { force: true });
   // final folder: Videos/<date>_<category>_<title>/
   const final = path.join(OUTPUT, `${id}_${slug(story.title)}`); fs.renameSync(work, final);
+  // v1.54.9 one project file next to the video: My videos → 📂 Open project file (.json) opens it in the editor again (also on another PC with the same folder)
+  try { let subtitles = null; try { subtitles = JSON.parse(fs.readFileSync(path.join(final, 'subtitles.json'), 'utf8')); } catch {}
+    fs.writeFileSync(path.join(final, 'project.vmedit.json'), JSON.stringify({ app: 'VM Cartoon Studio', kind: 'edit-project', saved: new Date().toISOString(), story, timeline: clean, subtitles })); } catch (e) { console.warn('project file', e.message); }
   try { const bf = path.join(STATE, 'bench.json'); const b = fs.existsSync(bf) ? JSON.parse(fs.readFileSync(bf, 'utf8')) : {}; b[`${style}_${renderer}`] = +(r.seconds / r.frames).toFixed(3); fs.writeFileSync(bf, JSON.stringify(b, null, 2)); } catch {}
   const file = path.join(final, 'final.mp4');
   try { const castMap = saveFromStory(story, { style, voices, seriesId: opts.seriesId || null }); if (opts.seriesId) { addEpisode(opts.seriesId, { story, castMap, folder: final }); step('done', `Saved as episode ${series.episode} of "${series.title}"`); } } catch (e) { step('done', '⚠ Could not save the characters / series: ' + e.message); }
