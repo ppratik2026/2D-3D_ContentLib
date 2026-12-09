@@ -163,13 +163,13 @@ function renderQueue(q) {
       <div class="acts">${j.status === 'queued' ? `<button data-a="up" data-id="${j.id}">↑</button><button data-a="down" data-id="${j.id}">↓</button>` : ''}
         ${j.status === 'queued' && j.retryAt ? `<button data-a="retryNow" data-id="${j.id}">Retry now</button>` : ''}
         ${j.status === 'running' || j.status === 'queued' ? `<button data-a="cancel" data-id="${j.id}">Cancel</button>` : ''}
-        ${j.status === 'error' || j.status === 'cancelled' ? `<button data-a="retry" data-id="${j.id}">Retry</button>` : ''}
+        ${j.status === 'error' || j.status === 'cancelled' ? `<button data-a="toEditor" data-id="${j.id}" class="primary" title="Open this video in the editor and finish it there (missing voices are made again or kept silent)">✏️ Open in editor</button><button data-a="retry" data-id="${j.id}">Retry</button>` : ''}
         ${j.status === 'review' ? `<button data-a="plan" data-id="${j.id}" class="primary">Review plan</button>` : ''}${j.status === 'edit' ? `<button data-a="edit" data-id="${j.id}" class="primary">Open editor</button>` : ''}
         ${j.status === 'done' && j.folder ? `<button data-a="reedit" data-id="${esc(j.folder)}" class="primary" title="Open a copy in the editor (this video stays)">✏️ Edit again</button>` : ''}${j.status === 'done' ? `<button data-a="open" data-id="${esc(j.folder)}">Open folder</button>` : ''}
         ${j.status !== 'running' ? `<button data-a="remove" data-id="${j.id}">✕</button>` : ''}</div></div>`; }).join('');
 }
 $('#qList').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.id, a = b.dataset.a;
-  if (a === 'open') return api.call('library:open', id.split(/[\\/]/).pop()); if (a === 'plan') return openPlan(id); if (a === 'edit') return window.AVOpenEditor(id); if (a === 'reedit') return reeditGo(() => api.call('library:reedit', id.split(/[\\/]/).pop()), b, '✏️ Edit again');
+  if (a === 'open') return api.call('library:open', id.split(/[\\/]/).pop()); if (a === 'plan') return openPlan(id); if (a === 'edit') return window.AVOpenEditor(id); if (a === 'toEditor') { try { const q = await api.call('queue:toEditor', id); reeditJob = id; renderQueue(q); } catch (err) { alert(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); } return; } if (a === 'reedit') return reeditGo(() => api.call('library:reedit', id.split(/[\\/]/).pop()), b, '✏️ Edit again');
   const map = { up: ['queue:move', { id, dir: 1 }], down: ['queue:move', { id, dir: -1 }], cancel: ['queue:cancel', id], retry: ['queue:retry', id], retryNow: ['queue:retryNow', id], remove: ['queue:remove', id] };
   renderQueue(await api.call(...map[a])); };
 $('#qStart').onclick = async () => renderQueue(await api.call('queue:start'));

@@ -598,3 +598,8 @@ The story is written out like a screenplay: every scene with its place and time,
 - If the picked folder already has VM Cartoon Studio files, the app just uses them (nothing is copied).
 - A warning shows when the folder is inside OneDrive (OneDrive can lock files while a video is made). **Back to Documents** moves it back.
 - Not allowed while a video is being made. If a file cannot be copied, nothing changes and the old folder stays in use.
+
+## v1.54.12 — a failed video opens in the editor; missing voices never stop a video
+- **Queue → ✏️ Open in editor** on a video with *Error* or *Cancelled*: it opens in the timeline editor so you can finish it — with your editor changes if it had them, else from its saved story (no new AI story, no API use).
+- A missing voice file (for example after the save folder moved, or a file was deleted) is looked for in the video's own voice folder, else that line's voice is made again, else the line is kept silent with a note — the video goes on. Make a silent line's voice again in the editor.
+- Piper stopping at once no longer crashes the app.

@@ -39,7 +39,7 @@ export function phonemesViaPiper(piperBin, piperModel, texts) {
     p.stdout.on('data', (d) => { buf += d; const lines = buf.split(/\r?\n/); buf = lines.pop(); lines.forEach(onLine); });
     p.on('error', fail);
     p.on('close', () => { if (buf) onLine(buf); fs.rmSync(tmp, { recursive: true, force: true }); ok(out.map((a) => a.join(' '))); });
-    texts.forEach((t, i) => p.stdin.write(JSON.stringify({ text: t, output_file: path.join(tmp, `p${i}.wav`) }) + '\n'));
+    p.stdin.on('error', () => {}); texts.forEach((t, i) => p.stdin.write(JSON.stringify({ text: t, output_file: path.join(tmp, `p${i}.wav`) }) + '\n'));
     p.stdin.end();
   });
 }

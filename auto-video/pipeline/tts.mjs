@@ -85,6 +85,7 @@ function runPiper(voice, items, quiet = true) {
     const p = spawn(bin, ['-m', voicePath(voice), '--json-input', '--sentence_silence', '0.15', ...(quiet ? ['-q'] : [])], { cwd: path.dirname(bin) });
     let err = ''; p.stderr.on('data', (d) => (err = (err + d).slice(-2000))); p.on('error', (e) => fail(new Error('Piper could not start: ' + e.message + ' (an antivirus may be blocking piper.exe)')));
     p.on('close', (code) => { if (code === 0) return ok(); const why = PIPER_CODE[code >>> 0] || PIPER_CODE[code]; const e = new Error(`Piper failed (code ${code})${why ? ': ' + why : ''}${err.trim() ? ' — ' + err.trim().split('\n').slice(-3).join(' ').slice(-300) : ''}`); e.code_ = code; fail(e); });
+    p.stdin.on('error', () => {}); /* v1.54.12 Piper stopped early: the exit code tells why; a write to its closed input must not crash the app */
     for (const it of items) p.stdin.write(JSON.stringify({ text: it.text, output_file: it.file }) + '\n');
     p.stdin.end();
   });

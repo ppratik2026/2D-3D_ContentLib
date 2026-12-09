@@ -304,7 +304,7 @@ const H = {
       await ffmpeg(['-y', '-i', part, '-ss', String(a / 30), '-t', String((b - a) / 30), '-i', path.join(dir, 'mix.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', out]); fs.rmSync(part, { force: true }); }
     finally { e.sender.send('busy', null); }
     return `av://data/jobs/${encodeURIComponent(id)}/preview.mp4?${Date.now()}`; },
-  'editor:render': (o) => { edSave(o.id, o.tl); const j = queue.find((x) => x.id === o.id); if (!j) throw new Error('job not found'); j.opts = { ...j.opts, resumeEdit: true }; Object.assign(j, { status: 'queued', msg: 'Edited — rendering', session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
+  'editor:render': (o) => { edSave(o.id, o.tl); const j = queue.find((x) => x.id === o.id); if (!j) throw new Error('job not found'); j.opts = { ...j.opts, resumeEdit: true, reopenEdit: false }; Object.assign(j, { status: 'queued', msg: 'Edited — rendering', session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
   // ---- Shorts ----
   'shorts:suggest': (o) => shortsLib.suggest(vDir(o.dir), Number(o.len) || 45),
   'shorts:list': (dir) => shortsLib.listShorts(vDir(dir)).map((f) => ({ name: f, url: `av://videos/${encodeURIComponent(path.basename(dir))}/shorts/${encodeURIComponent(f)}?${Date.now()}` })),
@@ -463,6 +463,12 @@ const H = {
   'queue:start': () => { autoRun = true; pump(); broadcast(true); return queueView(); },
   'queue:pause': () => { autoRun = false; broadcast(true); return queueView(); },
   'queue:cancel': (id) => { const j = queue.find((x) => x.id === id); if (j && j === running) { abort?.abort(); j.cancelled = true; Object.assign(j, { status: 'cancelled', error: 'Cancelled', msg: 'Cancelled' }); if (j.stages) for (const k of STAGES) if (j.stages[k].state === 'active' || j.stages[k].state === 'todo') j.stages[k].state = j.stages[k].state === 'active' ? 'failed' : 'todo'; const a0 = abort; setTimeout(() => { if (running === j && abort === a0) { running = null; abort = null; broadcast(true); pump(); } }, 5000); /* v1.54.4 a step that cannot stop at once (AI story, voices) is left to finish in the background; its result is thrown away */ } else if (j) j.status = 'cancelled'; broadcast(true); return queueView(); },
+  // v1.54.12 ✏️ a video that failed (or was cancelled) → back into the editor: with your editor changes if it had them, else from its story (no new AI story)
+  'queue:toEditor': (id) => { const j = queue.find((x) => x.id === id); if (!j || j === running) return queueView(); const work = edWork(id);
+    if (fs.existsSync(path.join(work, 'edit_timeline.json')) && fs.existsSync(path.join(work, 'story.json'))) j.opts = { ...j.opts, resumeEdit: true, reopenEdit: true };
+    else if (fs.existsSync(path.join(work, 'story.json'))) { const { resumeEdit, reopenEdit, ...rest } = j.opts; j.opts = { ...rest, storyJson: JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8')), edit: true, review: false, fresh: true }; }
+    else throw new Error('This video has no saved story yet — press Retry instead.');
+    Object.assign(j, { status: 'queued', progress: 0, error: null, msg: 'Opening in the editor…', retryAt: null, autoRetries: 0, session: SESSION, openWhenReady: true }); autoRun = true; broadcast(true); pump(); return queueView(); },
   'queue:retry': (id) => { const j = queue.find((x) => x.id === id); if (j) Object.assign(j, { status: 'queued', progress: 0, error: null, msg: 'Queued', retryAt: null, autoRetries: 0, session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
   'queue:remove': (id) => { queue = queue.filter((x) => x.id !== id || x === running); broadcast(true); return queueView(); },
   'queue:move': ({ id, dir }) => { const i = queue.findIndex((x) => x.id === id), k = i + dir; if (i >= 0 && k >= 0 && k < queue.length) [queue[i], queue[k]] = [queue[k], queue[i]]; broadcast(true); return queueView(); },

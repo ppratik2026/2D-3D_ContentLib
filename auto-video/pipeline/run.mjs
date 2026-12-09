@@ -8,6 +8,7 @@ import { CATEGORIES, STYLES, LOOKS, SUBTITLE_STYLES } from './config.mjs';
 import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
 import { castVoices, speakAll } from './tts.mjs';
+import { writeWav } from './wav.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
 import { adaptStory, keepCast } from './story.mjs';
 import { applySubs, linesFromTimeline, styleFrom } from './subs.mjs';
@@ -65,7 +66,10 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
     stage('story', 1, 1, 'Story'); stage('voice', 1, 1, 'Voices'); stage('sound', 1, 1, 'Sound'); step('render', 'Continuing the render from where it stopped'); return finish(clean, JSON.parse(fs.readFileSync(rr, 'utf8')).subStyle); }
   if (opts.resumeEdit) { // back from the timeline editor: everything up to the voices is done
     story = JSON.parse(fs.readFileSync(path.join(work, 'story.json'), 'utf8')); tl = JSON.parse(fs.readFileSync(path.join(work, 'edit_timeline.json'), 'utf8')); voices = tl.voicesMap || {};
-    stage('story', 1, 1, 'Story'); stage('voice', 1, 1, 'Voices ready'); } else {
+    stage('story', 1, 1, 'Story'); stage('voice', 1, 1, 'Voices ready');
+    if (opts.reopenEdit) { await ensureVoices(tl, work, voices, (m) => step('voice', m)); fs.writeFileSync(path.join(work, 'edit_timeline.json'), JSON.stringify(tl)); mixAuto(tl, CATEGORIES[category]?.mood || 'drama', path.join(pubDir, 'mix.wav'));
+      step('voice', 'Ready to edit — open the editor', { title: story.title }); return { edit: true, id, story, duration: tl.duration }; } /* v1.54.12 a failed video back in the editor */
+  } else {
   // 1. story
   if (opts.storyJson) { story = JSON.parse(JSON.stringify(opts.storyJson)); stage('story', 1, 1, 'Pasted story'); }
   else if (opts.demo) { story = JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', opts.demoFile || 'demo-story.json'), 'utf8')); for (const sc of story.scenes) sc.beats = normalizeBeats(sc.beats, story.characters, sc); }
@@ -138,6 +142,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
     step('voice', 'Ready to edit — open the editor', { title: story.title }); return { edit: true, id, story, duration: tl.duration }; }
   }
 
+  await ensureVoices(tl, work, voices, (m) => step('voice', m)); /* v1.54.12 */
   // 3. sound
   const mixFile = path.join(pubDir, 'mix.wav');
   stage('sound', 0, 1, 'Music, ambience and effects');
@@ -255,4 +260,18 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);
   if (prev._cutOps) { tl._cutDeleted = cutDel; tl._cutKept = cutKept; }
   return tl;
+}
+
+// v1.54.12 a voice file that is not there any more (moved save folder, a file deleted while the app was closed…):
+// look in this video's voice folder, else make just those lines again, else keep them silent — the video never stops for it
+export async function ensureVoices(tl, work, voices, onLog = () => {}) {
+  const vdir = path.join(work, 'voice'); const name = (l) => `line_${String(l.id).padStart(4, '0')}.wav`; const miss = [];
+  for (const l of tl.lines || []) { if (l.file && fs.existsSync(l.file)) continue; const alt = path.join(vdir, l.file ? path.basename(String(l.file).replace(/\\/g, '/')) : name(l)); if (fs.existsSync(alt)) { l.file = alt; continue; } miss.push(l); }
+  if (!miss.length) return 0;
+  onLog(`⚠ ${miss.length} voice file(s) were missing — making them again`);
+  const copies = miss.map((l) => ({ ...l, file: undefined }));
+  try { await speakAll(copies, voices || tl.voicesMap || {}, vdir, onLog); copies.forEach((c, i) => { miss[i].file = c.file; }); }
+  catch (e) { onLog('⚠ ' + String(e.message || e).slice(0, 200) + ` — ${miss.length} line(s) stay silent (make their voice again in the editor)`); fs.mkdirSync(vdir, { recursive: true });
+    for (const l of miss) { l.file = path.join(vdir, name(l)); writeWav(l.file, [new Float32Array(Math.round(24000 * Math.max(0.3, (l.end - l.start) || 1)))], 24000); } }
+  return miss.length;
 }
