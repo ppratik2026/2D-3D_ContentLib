@@ -387,7 +387,7 @@ api.on('busy', (b) => { $('#busy').hidden = !b || b.done; if (!b || b.done) retu
 // ---------- subtitle editor ----------
 let SE = null; const seF = (id) => document.getElementById(id);
 const SE_MAP = { font: 'seFont', lang: 'seLang', position: 'sePos', size: 'seSize', margin: 'seMargin', outlineW: 'seOutW', color: 'seColor', nameColor: 'seNameColor', outline: 'seOutline', boxColor: 'seBoxColor', boxOpacity: 'seBoxOp', karaokeColor: 'seKColor', box: 'seBox', showName: 'seName', karaoke: 'seKara', italic: 'seItalic', upper: 'seUpper' };
-const PRESET_LABEL = { classic: 'Classic (box)', youtube: 'YouTube bold', karaoke: 'Karaoke', cinematic: 'Cinematic', dual: 'Hinglish + English', hindi: 'Hindi', kids: 'Kids (handwritten)', none: 'No subtitles' };
+const PRESET_LABEL = { classic: 'Classic (box)', youtube: 'YouTube bold', karaoke: 'Karaoke', pop: 'Shorts pop (big words)', cinematic: 'Cinematic', dual: 'Hinglish + English', hindi: 'Hindi', kids: 'Kids (handwritten)', none: 'No subtitles' };
 async function openSubEd(dir, title) {
   const d = await api.call('subs:load', dir); SE = { dir, ...d, cur: -1 };
   seF('seTitle').textContent = 'Edit subtitles — ' + title; seF('seWarn').hidden = d.canBurn; seF('seSave').textContent = d.canBurn ? 'Save & burn subtitles' : 'Save (.srt only)';
@@ -411,14 +411,16 @@ seF('seOv').addEventListener('mousedown', (e) => { if (!SE || !e.target.closest(
   const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); }; window.addEventListener('mousemove', move); window.addEventListener('mouseup', up); }); /* drag the subtitle up / down */
 function seDraw() { if (!SE) return; const st = SE.style, v = seF('seVideo'), ov = seF('seOv'); const t = v.currentTime || 0; const i = SE.lines.findIndex((l) => t >= l.start && t < l.end + 0.15);
   if (i !== SE.cur) { SE.cur = i; document.querySelectorAll('.seline').forEach((r) => r.classList.toggle('on', +r.dataset.i === i)); }
-  const l = SE.lines[i]; if (!l || st.off) { ov.innerHTML = ''; return; }
+  let l = SE.lines[i]; if (!l || st.off) { ov.innerHTML = ''; return; }
   const H = v.clientHeight || 360; const fs = (st.size / 100) * H * 1.4 * 0.72; const nar = l.char === 'narrator';
   let text = st.lang === 'hindi' ? l.hindi : st.lang === 'english' ? l.english : l.hinglish; if (st.upper) text = String(text).toUpperCase();
-  if (st.karaoke && !nar) { const w = String(text).split(/\s+/); const k = Math.floor(((t - l.start) / Math.max(0.3, l.end - l.start)) * w.length); text = w.map((x, j) => `<span style="color:${j <= k ? st.karaokeColor : st.color}">${esc(x)}</span>`).join(' '); } else text = esc(text);
+  if (st.pop && !nar) { const w = String(text).split(/\s+/).filter(Boolean); const a = l.v0 ?? l.start, b = Math.max(a + 0.2, l.v1 ?? l.end); const wt = w.map((x) => x.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5); const tot = wt.reduce((x, y) => x + y, 0) || 1; let acc = a, cur = w.length - 1; for (let j = 0; j < w.length; j++) { acc += ((b - a) * wt[j]) / tot; if (t < acc) { cur = j; break; } }
+    const c0 = Math.floor(cur / 4) * 4; text = w.slice(c0, c0 + 4).map((x, j) => (c0 + j === cur ? `<span style="color:${st.karaokeColor};font-size:1.18em">${esc(x)}</span>` : esc(x))).join(' '); l = { ...l, name: '' }; }
+  else if (st.karaoke && !nar) { const w = String(text).split(/\s+/); const k = Math.floor(((t - l.start) / Math.max(0.3, l.end - l.start)) * w.length); text = w.map((x, j) => `<span style="color:${j <= k ? st.karaokeColor : st.color}">${esc(x)}</span>`).join(' '); } else text = esc(text);
   const font = { Poppins: "'Poppins'", Mukta: "'Mukta'", Hind: "'Hind SemiBold'", Kalam: "'Kalam'" }[st.font] || 'sans-serif';
   const outline = st.box ? 'none' : [...Array(8)].map((_, j) => `${Math.cos(j * Math.PI / 4) * st.outlineW * 0.6}px ${Math.sin(j * Math.PI / 4) * st.outlineW * 0.6}px 0 ${st.outline}`).join(',');
   const bg = st.box ? `background:${st.boxColor}${Math.round(st.boxOpacity * 255).toString(16).padStart(2, '0')};` : '';
-  const name = st.showName && !nar ? `<span style="color:${st.nameColor}">${esc(l.name)}:</span> ` : '';
+  const name = st.showName && !nar && l.name ? `<span style="color:${st.nameColor}">${esc(l.name)}:</span> ` : '';
   const second = st.lang === 'dual' && l.english ? `<br><span class="t" style="${bg}font-size:.72em;color:${st.secondColor || '#cfe8ff'}">${esc(l.english)}</span>` : '';
   ov.style.cssText = `font-family:${font};font-weight:700;font-size:${fs}px;color:${nar ? '#ffe9a8' : st.color};font-style:${st.italic || nar ? 'italic' : 'normal'};text-shadow:${outline};${st.position === 'top' ? `top:${st.margin}%` : st.position === 'middle' ? 'top:45%' : `bottom:${st.margin}%`}`;
   ov.innerHTML = `<span class="t" style="${bg}">${name}${text}</span>${second}`;

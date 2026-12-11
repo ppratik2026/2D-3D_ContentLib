@@ -616,6 +616,23 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.17 — fun, drama and polish
+
+All new things can be switched off in the editor under **Life & motion**.
+
+1. **💥 Comic effects** (2D stage, flat + 2D-stage characters) — a slap, punch, kick, push or fight shows a comic burst word ("THAPP!", "CHATAAK!", "DHISHOOM!"). Angry people get steam puffs, runners get speed lines, and someone who falls or faints sees dizzy stars.
+2. **Comedy sounds** — new sounds: boing, dhan-dhan, laugh, ding, crickets, wah-wah, ta-daa, pop. They are added on their own for slaps, punches, falls, running, shock lines (dhan-dhan) and laugh lines ("haha", 😂). You can also add them by hand from the Sounds list or in a script (`[SFX: boing]`, `[SFX: crickets]` …). These are made by the app, not recorded.
+3. **🥁 Dhan-dhan zoom** — on a shocked line ("Kya!", "Kya?!"), the camera zooms in three quick steps (TV-serial style) and then comes back. Once per scene at most.
+4. **Cloth & hair sway** — a woman wearing a saree gets a pallu that sways. In wind or storm, hair, dupatta and pallu blow more (rain and snow give a little).
+5. **Hand props while talking** — a person holding a cup (`hold_cup`, new in *With things*) takes a sip now and then when not talking.
+6. **🤔 Little habits** — listeners sometimes scratch their head or check their watch. People with glasses adjust them, and old men or men with a beard twirl their moustache. You can also put these gestures on the timeline yourself (in 2D and 3D).
+7. **Voice reaction sounds** — chips under *Add line* (Hmm…, Haha!, Arre!, Hain?!, Uff…, Wah! …) fill in a short reaction line spoken in that character's voice.
+8. **Word-highlight subtitles** — new **Shorts pop** subtitle style: big bold words, a few at a time, with the word being spoken in yellow. Karaoke style now follows the real voice timing.
+9. **🎨 Mood colour** — a scene that is mostly sad gets a cooler colour, a happy scene a warmer one, and an angry or scary scene a dramatic look. This is used only when you have not picked a colour grade yourself.
+10. **💭 Dream / flashback** — a new transition with a ripple and a white glow. It is used on its own when a scene's title or summary says dream, flashback, sapna, "saal pehle", "bachpan me" and so on.
+
+The realistic 3D style does not get the comic bursts or the dhan-dhan zoom yet. Sounds, subtitles, mood colour and the dream transition work in every style.
+
 ## v1.54.16 — characters feel more alive
 
 - **Talking with feeling**: hands and head move on the loud words of a line. A question ends with open palms. "I / main / mera" touches the chest, and "you / tum / aap" points at the other person.

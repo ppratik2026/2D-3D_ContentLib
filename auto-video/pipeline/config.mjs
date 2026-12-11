@@ -60,6 +60,7 @@ export const SUBTITLE_STYLES = {
   classic:   { label: 'Classic (white text, dark box)' },
   youtube:   { label: 'YouTube bold (yellow/white, outline)' },
   karaoke:   { label: 'Karaoke (word-by-word highlight)' },
+  pop:       { label: 'Shorts pop (3-4 big words, the spoken word yellow)' },
   cinematic: { label: 'Cinematic (small, elegant)' },
   dual:      { label: 'Dual (Hinglish + English)' },
   hindi:     { label: 'Hindi (Devanagari)' },

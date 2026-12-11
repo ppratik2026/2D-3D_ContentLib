@@ -10,7 +10,8 @@ import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.j
 import { createBeanActor } from './bean.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
-import { emphAt, talkKind, startle } from './acting.js';
+import { emphAt, talkKind, startle, dramaLines } from './acting.js';
+import { makeImpact, makePuff, makeStreak, makeStar, hitMoments, HIT_WORDS } from './comic.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
@@ -535,7 +536,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (!sipping) { flatState.cups.push({ id, mir, show: false }); return; } }
     if (!pp.holdF) for (const [k_, an_] of Object.entries(S.A)) if (an_.leash === id && an_.visible && animals[k_]?.group.userData.collar) { const col = new THREE.Vector3(); animals[k_].group.updateMatrixWorld(true); animals[k_].group.userData.collar.getWorldPosition(col); const H = holders[id].h; const s = H.scale.x;
       pp.holdF = toLocal(id, V3(lerp(H.position.x, col.x, 0.42), H.position.y + 0.62 * (a.parts.k || 1) * s, 0), mir); flatState.leash = { id, k: k_, col }; } /* holding the dog's leash */
-    if (c.holding === 'cup' && !gname && !pp.holdF && !c.walk && !c.run) pp.gesture = { name: 'hold_cup', k: 1 };
+    if (c.holding === 'cup' && !gname && !pp.holdF && !c.walk && !c.run) { const u = (t + hs01(id + 'cup') * 7) % 7; pp.gesture = !pp.talk && u > 4.4 && u < 6.6 ? { name: 'sip', k: 1, ph: (u - 4.4) / 2.2 } : { name: 'hold_cup', k: 1 }; } /* v1.54.17 a sip now and then while listening */
     flatState.cups.push({ id, mir, show: (c.holding === 'cup' || ['drink', 'sip', 'hold_cup'].includes(pp.gesture?.name) || (c._g?.item && CUP.test(c._g.item))) && !c.inV, ph: pp.gesture?.ph, sip: ['drink', 'sip'].includes(pp.gesture?.name) });
   }
   function placeFlatProps(t, S, vis) {
@@ -692,7 +693,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (odo_ && odo_.ok && !c.inV && !c.lie && !c.swim && !(c.sit > 0.5) && !c.climbed) { const v = odo_.v; // legs follow the real speed: no marching on the spot, no sliding
         if (v < 0.22) { c.walk = 0; c.run = 0; } else if (c.run || v > 2.6) { c.run = 1; c.walk = 0; } else { c.walk = 1; c.run = 0; } }
       const pp = { turnK: c.turnK ?? null, life: LIFE, walkStyle: c.wstyle || null, visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob) };
-      pp.look = lookId && !c.lie ? headPos(actors[lookId]).clone() : null;
+      pp.look = lookId && !c.lie ? headPos(actors[lookId]).clone() : null; pp.wind = sc.weather === 'wind' || sc.weather === 'storm' ? 1 : sc.weather === 'rain' || sc.weather === 'snow' ? 0.35 : 0;
       if (speaking) { const f = Math.floor((t - line.start) * 30); pp.mouth = line.mouth[f] || 0; pp.vw = line.vw?.[f] || 0; pp.vr = line.vr?.[f] || 0; pp.talk = c.walk || c.run || c.cuffed || c.inV || c.lie ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); pp.emotion = line.emotion; pp.emph = emphAt(line, t); pp.tk = talkKind(line, t); if (/surprised|scared|shocked/.test(line.emotion || '')) pp.startle = startle(t - line.start); } /* v1.54.16 acting while speaking */
       else if (line && line.char !== id && vis.includes(line.char) && (LIFE.listen ?? 1) > 0 && !c.walk && !c.run && !c.lie) { const L_ = LIFE.listen ?? 1; const sd = hs01(id + '|' + line.id); let nod = 0; /* v1.31 listeners nod and react */
         for (let i = 0; i < 20; i++) { const ti = line.start + 0.7 + sd * 0.6 + i * (1.6 + sd); if (ti > line.end - 0.2) break; const q = (t - ti) / 0.45; if (q > 0 && q < 1) nod = Math.max(nod, Math.sin(Math.PI * q)); } pp.nod = nod * L_;
@@ -700,6 +701,13 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) pp.emotion = lastLine.emotion;
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop(); { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) pp.moves = ml; } if (g) pp.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.01, g.t1 - g.t0) };
       if (c.grab) pp.gesture = { name: 'grab', k: 1 }; if (c._cuff) pp.gesture = { name: 'cuff', k: 1 }; if (c._g && c._g.k > 0) pp.gesture = c._g; if (c.swim && !c.inV) pp.gesture = { name: 'swim', k: 1 }; if (c.sleeping && c.lie > 0.5) pp.emotion = 'sleep';
+      // v1.54.17 little habits while just listening: scratch the head, fix the glasses, check the watch, twirl the moustache (Life & motion → Little habits)
+      { const HB = Number(LIFE.habits ?? 1); if (HB > 0 && !speaking && !pp.gesture && !c.walk && !c.run && !c.lie && !c.inV && !c.swim && !c.cuffed && !c.grab && c.holding !== 'cup' && !c._g && t - sc.start > 1.5 && sc.end - t > 1) {
+        const off = hs01(id + 'h') * 9; const wi = Math.floor((t + off) / 9); const u = (t + off) - wi * 9; const ch_ = a.ch || {};
+        if (u > 3 && u < 5.2 && hs01(id + '|' + sc.index + '|' + wi) < Math.min(0.85, 0.4 * HB) && !poseAt(tl, sc, id, t)) { const opts = ['scratch_head', 'check_watch'];
+          if (ch_.glasses || (a.flat && a.parts?.glasses) || /teacher|professor|clerk|scientist|judge/i.test(ch_.role || '') || ch_.age === 'old') opts.push('adjust_glasses');
+          if ((ch_.beard && ch_.beard !== 'none') || (ch_.gender !== 'female' && ch_.age === 'old')) opts.push('twirl_mustache', 'twirl_mustache');
+          const name = opts[Math.floor(hs01(id + wi + 'o') * opts.length) % opts.length]; pp.gesture = { name, k: sm(3, 3.35, u) * (1 - sm(4.85, 5.2, u)), ph: (u - 3) / 2.2 }; } } }
       if (c.worry) pp.emotion = 'worried';
       for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const [a0, a1] = spanOf(tl, sc, fe); if (t < a0 || t >= a1) continue; if (fe.emotion) { pp.emotion = fe.emotion; if (/surprised|scared|shocked/.test(fe.emotion)) pp.startle = Math.max(pp.startle || 0, startle(t - a0)); } if (fe.lookDir) { pp.lookDir = fe.lookDir; pp.look = null; if (fe.lookDir === 'camera' && !a.flat) pp.look = headPos(a).add(V3(0, 0, 8)); } if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
       { const pz = poseAt(tl, sc, id, t); if (pz) { pp.pose = pz; if (pz.emotion && pz.w > 0.5) pp.emotion = pz.emotion; if (pz.mouth) pp.mouth = Math.max(pp.mouth || 0, pz.mouth * pz.w);
@@ -822,6 +830,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       let prev = null; const tp = shot.t0 - 0.02; for (const x of autoShots(tl)) if (tp >= x.t0 && tp < x.t1) prev = x; for (const x of tl.edits?.cams || []) if (tp >= x.t0 && tp < x.t1) prev = x;
       const pc = prev && sceneAt(tp) === sc ? camOf(prev, vis, st, t, sc) : null;
       if (pc && (shot.move === 'smooth' || Math.abs(pc.zoom - zoom) > 0.3)) { const k = sm(shot.t0, shot.t0 + 0.9, t); zoom = lerp(pc.zoom, zoom, k); cx = lerp(pc.cx, cx, k); cy = lerp(pc.cy, cy, k); roll = lerp(pc.roll || 0, roll, k); } }
+    // v1.54.17 "dhan-dhan-dhan": three quick zooms onto the shocked face, a short hold, then back to the shot
+    let dzOn = false; { const dz = !tl._forceWide && !S.chasing ? dramaLines(tl).find((d) => d.scene === sc.index && t >= d.t - 0.02 && t < d.t + 2.3) : null;
+      if (dz && vis.includes(dz.char)) { dzOn = true; const hp = headPos(actors[dz.char]); const u = Math.max(0, t - dz.t); const st_ = u < 0.22 ? 0 : u < 0.44 ? 1 : 2; const pop = 1 + 0.07 * Math.max(0, 1 - (u - [0, 0.22, 0.44][st_]) / 0.1);
+        const back = sm(1.7, 2.3, u); zoom = lerp([1.45, 2.0, 2.75][st_] * pop, zoom, back); cx = lerp(hp.x, cx, back); cy = lerp(hp.y - 0.035, cy, back); roll = lerp(0, roll, back); } }
     if (S.shake) { cx += Math.sin(t * 23) * 0.003; cy += Math.sin(t * 31) * 0.003; }
     const hw = AR / 2 / zoom, hh = 0.5 / zoom; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy));
     { const LF_ = tl.edits?.life || {}; const cb = LF_.camBreath ?? 1; if (cb && zoom > 1.05 && !tl._forceWide) { cx += Math.sin(t * 0.37) * 0.004 * cb; cy += Math.sin(t * 0.51 + 1) * 0.003 * cb; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy)); } /* v1.32 a camera that breathes a little */
@@ -831,7 +843,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (bgB.visible) { bgBMat.uniforms.map.value = bm; bm.updateMatrix(); bgBMat.uniforms.uvT.value.copy(bm.matrix); bgBMat.uniforms.op.value = dk; bgB.position.set(bg.position.x, bg.position.y, -99.95); bgB.scale.copy(bg.scale); } }
     void roll; cam.left = cx - hw; cam.right = cx + hw; cam.top = cy + hh; cam.bottom = cy - hh; cam.updateProjectionMatrix(); /* dutch / handheld tilt is added by the compositor */
     // cinematic shots (fall back to the stage camera when the people are in vehicles, lying, swimming…)
-    const cine = !tl.flat && ['ots', 'cu', 'react'].includes(shot.type) && shot.char && vis.includes(shot.char) && !st[shot.char].inV && !st[shot.char].lie && !st[shot.char].swim && !st[shot.char].climbed && !S.chasing;
+    const cine = !tl.flat && !dzOn && ['ots', 'cu', 'react'].includes(shot.type) && shot.char && vis.includes(shot.char) && !st[shot.char].inV && !st[shot.char].lie && !st[shot.char].swim && !st[shot.char].climbed && !S.chasing;
     if (cine) { const sid = shot.char; const lid = shot.listener && vis.includes(shot.listener) && !st[shot.listener].inV && !st[shot.listener].lie ? shot.listener : null; const ots = shot.type === 'ots' && lid;
       for (const id of Object.keys(actors)) holders[id].h.visible = id === sid || (ots && id === lid);
       const side = lid ? (st[lid].x < st[sid].x ? -1 : 1) : (st[sid].face > 0 ? -1 : 1); // where the listener is (camera side)
@@ -860,7 +872,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       outline.render(scene, rigCam); return; }
     bench.visible = benchTop.visible = false;
     if (shot.type === 'cake' && S.FX.birthday) { const tfy = rowY(b, 0.22); const ts = heightAt(b, tfy) / 1.7; zoom = 2.6; cx = 0.5 * AR; cy = 1 - tfy + 1.0 * ts; const hw2 = AR / 2 / zoom, hh2 = 0.5 / zoom; cam.left = cx - hw2; cam.right = cx + hw2; cam.top = cy + hh2; cam.bottom = cy - hh2; cam.updateProjectionMatrix(); }
-    drawProps(sc, b); doodles(t, S, sc, b, line, vis, st);
+    drawProps(sc, b); doodles(t, S, sc, b, line, vis, st); comicFx(t, sc, vis, st, ppOf, S);
     outline.render(scene, cam);
   }
   // ---- Bean Night doodles: speech bubbles, battery meter, big words, red worry notes, dream cloud (all styles can use them) ----
@@ -907,6 +919,30 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       for (let i = 0; i < 3; i++) { const d = DD.dots[i] || (DD.dots[i] = (() => { const x = makeDot(); scene.add(x); return x; })()); const k = sm(DR.t0 + i * 0.18, DR.t0 + 0.2 + i * 0.18, t) * (1 - sm(DR.until, DR.until + 0.5, t)); if (k < 0.01) continue;
         const f = (i + 1) / 4; put(d, lerp(tp.x, cx_ - side * H_ * 0.45, f), lerp(tp.y + 6 * px, cy_ - H_ * 0.4, f), (14 + i * 9) * px, k); } }
   }
+  // ---- v1.54.17 comic effects: hit bursts with a word, steam from angry heads, speed streaks behind runners, dizzy stars (Life & motion → Comic effects, 0 = off) ----
+  const CX = { imp: new Map(), puffs: [], streaks: [], stars: [], hits: new Map() };
+  const cpool = (arr, i, make) => arr[i] || (arr[i] = (() => { const m = make(); scene.add(m); return m; })());
+  function comicFx(t, sc, vis, st, ppOf, S) {
+    for (const m of [...CX.imp.values(), ...CX.puffs, ...CX.streaks, ...CX.stars]) m.visible = false;
+    const K = Math.max(0, Number(tl.edits?.life?.comic ?? 1)); if (K <= 0) return; const vh = cam.top - cam.bottom, px = vh / 720;
+    const ev = evOf(sc); let hm = CX.hits.get(sc.index); if (!hm || hm.ev !== ev) { hm = { ev, list: hitMoments(ev) }; CX.hits.set(sc.index, hm); }
+    let n = 0; for (const h of hm.list) { const dt = t - h.t; if (dt < -0.02 || dt > 0.6) continue;
+      const words = HIT_WORDS[h.kind] || HIT_WORDS.fight; const word = words[Math.floor(hs01(sc.index + '|' + h.t.toFixed(2)) * words.length) % words.length]; const key = word + '|' + (n % 3); n++;
+      let m = CX.imp.get(key); if (!m) { m = makeImpact(word, n * 0.7); scene.add(m); CX.imp.set(key, m); }
+      let x, y; if (h.who && vis.includes(h.who)) { const hp = headPos(actors[h.who]); x = hp.x; y = hp.y + 0.02; } else if (h.by && vis.includes(h.by)) { const hp = handPos(actors[h.by]); x = hp.x + (st[h.by].face || 1) * 0.05; y = hp.y + 0.04; } else continue;
+      const q = Math.min(1, Math.max(0, dt) / 0.1); const s = (q < 1 ? 0.45 + 0.8 * q : 1.25 - 0.25 * Math.min(1, (dt - 0.1) / 0.2)) * (1 - sm(0.45, 0.6, dt));
+      put(m, x + (hs01(word + n) - 0.5) * 30 * px, y + 40 * px, 150 * px * Math.min(1.3, K), s, OVZ + 1); m.rotation.z = (hs01(key + h.t) - 0.5) * 0.4; }
+    let np = 0, ns = 0, nz = 0;
+    for (const id of vis) { const a = actors[id], c = st[id], pp = ppOf[id]; const hs = holders[id].h.scale.y; const H = (a.height || 1.7) * hs; const r = (a.parts?.headR || 0.15) * holders[id].h.scale.x;
+      // steam: puffs rise from both sides of an angry head
+      if (pp && /^(angry|furious)$/.test(pp.emotion || '') && !c.lie) { const tp = topOf(id); for (let i = 0; i < 4; i++) { const life = (t * 1.25 + i * 0.25 + hs01(id) ) % 1; const side = i % 2 ? 1 : -1; const m = cpool(CX.puffs, np++, makePuff);
+        put(m, tp.x + side * r * (0.55 + life * 0.9), tp.y - r * 0.5 + life * r * 1.6, r * (0.55 + life * 0.6) * Math.min(1.3, K) * 1.4, 1, OVZ - 2); m.material.opacity = (1 - life) * 0.9; } }
+      // speed streaks behind someone running (not in chases: those have their own lines)
+      if (c.run && !S.chasing && !c.inV && !c.lie) { const hx = holders[id].h.position.x, y0 = holders[id].h.position.y, f = c.face || 1; for (let i = 0; i < 5; i++) { const ph = (t * 3.2 + i * 0.37) % 1; const m = cpool(CX.streaks, ns++, makeStreak);
+        put(m, hx - f * (0.1 * H + ph * 0.3 * H), y0 + H * (0.2 + 0.15 * i), 0.022 * H, 1, OVZ - 3); m.scale.x *= f; m.material.opacity = (1 - ph) * 0.8 * Math.min(1, K); } }
+      // dizzy stars for 2.5 s after someone falls / faints
+      const fall = hm.list.find((h) => h.fall && h.who === id && t >= h.t && t < h.t + 2.6); if (fall) { const hp = headPos(a); const k = 1 - sm(fall.t + 2.1, fall.t + 2.6, t); for (let i = 0; i < 3; i++) { const an = t * 5 + i * 2.094; const m = cpool(CX.stars, nz++, makeStar);
+        put(m, hp.x + Math.cos(an) * r * 1.4, hp.y + r * 1.1 + Math.sin(an) * r * 0.35, r * 0.55 * k, 1, OVZ - 1); m.rotation.z = t * 4 + i; } } } }
   function doorWorld(m, seat) { if (m.doors) { const sx = m.seats[Math.min(seat, m.seats.length - 1)][0]; return m.doors.reduce((b_, d) => (Math.abs(d - sx) < Math.abs(b_ - sx) ? d : b_), m.doors[0]); } return seat > 0 && m.seats[1] ? m.seats[1][0] : m.doorX; }
   // timeline editor helpers: forget cached plans after an edit, find the person under the mouse, mouse → stage position
   let lastVis = []; const _render = renderAt;

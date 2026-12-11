@@ -261,6 +261,10 @@ export function poseActor(a, t, st) {
     if (n === 'wave') { rotW(a, 'RightArm', F, -2.2 * k); rotW(a, 'RightForeArm', F, (-0.3 + 0.4 * Math.sin(t * 12)) * k); face = 'happy'; }
     if (n === 'point') arm('Right', 1.35 * k, 0.05 * k, 0.15 * k);
     if (n === 'think') { arm('Right', 0.9 * k, 2.0 * k, 0.5 * k); rotW(a, 'Head', R, 0.08 * k); }
+    if (n === 'scratch_head') { arm('Right', 1.25 * k, 2.4 * k, 0.35 * k); rotW(a, 'RightHand', F, Math.sin(t * 16) * 0.3 * k); rotW(a, 'Head', R, 0.1 * k); }
+    if (n === 'adjust_glasses') arm('Right', 0.95 * k, 2.3 * k, 0.75 * k);
+    if (n === 'check_watch') { arm('Left', 0.7 * k, 1.6 * k, 0.85 * k); rotW(a, 'Head', R, 0.22 * k); }
+    if (n === 'twirl_mustache') { arm('Right', 0.85 * k, 2.2 * k, 0.65 * k); rotW(a, 'RightHand', F, Math.sin(t * 9) * 0.3 * k); }
     if (n === 'phone') { arm('Right', 0.5 * k, 2.3 * k, -0.2 * k); rotW(a, 'RightArm', F, -0.6 * k); }
     if (n === 'drink') arm('Right', 0.4 * k, 1.6 * k, 0.4 * k);
     if (n === 'shock') { arm('Right', 0.8 * k, 1.2 * k, -0.3 * k); arm('Left', 0.8 * k, 1.2 * k, -0.3 * k); rotW(a, 'Spine1', R, -0.12 * k); face = 'surprised'; }

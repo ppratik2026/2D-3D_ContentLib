@@ -46,3 +46,18 @@ export function saccade(id, t) { const s = h01(id) * 10; const slot = Math.floor
   const k = q < 0.08 ? q / 0.08 : 1; return { x: (a - 0.5) * 0.36 * k, y: (b - 0.5) * 0.5 * k }; }
 // a startle at the start of a shock: 0 → 1 → 0 over 0.7 s
 export const startle = (dt) => (dt < 0 || dt > 0.7 ? 0 : dt < 0.1 ? dt / 0.1 : 1 - (dt - 0.1) / 0.6);
+
+// v1.54.17 comic timing shared by the picture (stage.js) and the sound mix (audio.mjs)
+const SHOCK_EMO = new Set(['surprised', 'scared', 'shocked']);
+const txtOf = (l) => `${l.hinglish || ''} ${l.english || ''} ${l.hindi || ''}`;
+// "dhan-dhan-dhan": the first shocked line of each scene (surprised / scared with "!" or "?!") gets 3 quick zooms + 3 drum hits
+const DRC = new WeakMap();
+export function dramaLines(tl) { const LF = tl.edits?.life || {}; const key = `${(tl.lines || []).length}|${LF.dzoom ?? 1}|${(tl.lines || []).map((l) => l.start.toFixed(2) + (l.emotion || '')).join(',')}`; const ca = DRC.get(tl); if (ca && ca.key === key) return ca.out; const out = []; const seen = new Set();
+  if ((LF.dzoom ?? 1) > 0) for (const l of [...(tl.lines || [])].sort((a, b) => a.start - b.start)) { if (l.char === 'narrator' || seen.has(l.scene)) continue; const e = String(l.emotion || '');
+    if (e === 'shocked' || (SHOCK_EMO.has(e) && /!|\?\s*!|\bkya+\b[!?]|क्या[!?]/i.test(txtOf(l)))) { seen.add(l.scene); out.push({ id: l.id, scene: l.scene, char: l.char, t: l.start }); } }
+  DRC.set(tl, { key, out }); return out; }
+// a light laugh after a funny line: "haha" / "hehe" / 😂 in the text, or a happy line ending in "!" in a comedy or kids video (at most one per 14 s)
+export function laughTimes(tl, mood) { const out = []; let last = -99; const fun = /comedy|kids|funny|masti/i.test(String(mood || tl.category || ''));
+  for (const l of [...(tl.lines || [])].sort((a, b) => a.start - b.start)) { const tx = txtOf(l); const joke = /\b(ha){2,}|\bhehe|😂|🤣|हा\s?हा/i.test(tx) || String(l.emotion) === 'laugh' || (fun && l.emotion === 'happy' && /!\s*$/.test(String(l.hinglish || l.english || '').trim()));
+    if (joke && l.end - last > 14) { out.push(l.end + 0.15); last = l.end; } }
+  return out; }

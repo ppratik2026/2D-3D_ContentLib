@@ -102,6 +102,7 @@ export function createFlatActor(scene, ch, tex) {
   if (O.belt) { const b = bar(torsoW, 0.04 * k, '#3a2b1c', 0.007); b.position.y = -tH / 2 + 0.06 * k; torso.add(b); }
   if (!O.robe && !O.coat && !O.vest && !O.stripes && !O.badge) { const v = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[-0.05, 0], [0, -0.08], [0.05, 0], [0.04, 0], [0, -0.06], [-0.04, 0]].map(([x, y]) => new THREE.Vector2(x * k, y * k)))), mat(INK)); v.position.set(0, tH / 2 - 0.01, 0.006); torso.add(v); }
   if (fem && !O.robe && !O.coat && ch.age !== 'child') { const dup = bar(0.05 * k, tH * 0.95, ch.bottom_color || '#f2c418', 0.008); dup.rotation.z = 0.55; dup.userData.r0 = 0.55; dup.position.set(0.02, 0.02, 0); torso.add(dup); (a._sw ||= []).push([dup, 0.35]); }
+  if (fem && ch.age !== 'child' && /saree|sari/i.test(`${ch.look || ''} ${ch.role || ''} ${ch.outfit || ''}`)) { const pg = new THREE.Group(); pg.position.set(-torsoW * 0.38, tH / 2 - 0.03 * k + tY, -0.012); pg.rotation.z = -0.22; pg.userData.r0 = -0.22; const pl = pill(0.075 * k, tH * 0.85, ch.bottom_color || '#e0457b', 0.006, 0, 0.03 * k); pl.position.y = -tH * 0.42; pg.add(pl); torsoMain.add(pg); (a._sw ||= []).push([pg, 1.25]); a._pallu = pg; } /* v1.54.17 saree pallu flows behind */
   }
   // head
   const head = new THREE.Group(); head.position.set(0, headY, 0.08); body.add(head);
@@ -188,6 +189,10 @@ function gesture(name, kk, t, ph, P) {
   switch (name) {
     case 'drink': { const lift = sm(0, 0.3, ph) * (1 - sm(0.72, 1, ph)); g.F = { x: lerp(0.16 * s, mouth.x, lift), y: lerp(-0.2 * s, mouth.y, lift) }; g.tilt = -0.12 * lift; g.cup = true; break; }
     case 'hold_cup': g.F = T(0.17, -0.22); g.cup = true; break;
+    case 'scratch_head': g.F = { x: P.headR * 0.15 - P.shoulderF.x + Math.sin(t * 16) * 0.012 * s, y: P.headY + P.headR * 0.75 - P.shoulderF.y + Math.cos(t * 16) * 0.008 * s }; g.tilt = 0.12; g.face = 'confused'; break; /* v1.54.17 little habits */
+    case 'adjust_glasses': { const push = Math.sin(Math.min(1, ph * 3) * Math.PI) * 0.01 * s; g.F = { x: P.headR * 0.78 - P.shoulderF.x, y: P.headY + 0.015 * s - P.shoulderF.y + push }; break; }
+    case 'check_watch': g.B = T(0.3, -0.02); g.F = T(0.26, 0.0); g.tilt = 0.28; break;
+    case 'twirl_mustache': { const a_ = t * 9; g.F = { x: mouth.x + 0.02 * s + Math.cos(a_) * 0.012 * s, y: mouth.y + 0.035 * s + Math.sin(a_) * 0.01 * s }; g.face = 'proud'; g.tilt = -0.06; break; }
     case 'wave': g.F = T(0.08 + Math.sin(t * 10) * 0.07, 0.38); g.face = 'happy'; break;
     case 'point': g.F = T(0.46, 0.06); break;
     case 'think': g.F = { x: mouth.x - 0.02 * s, y: mouth.y - 0.06 * s }; g.tilt = 0.12; break;
@@ -337,7 +342,8 @@ export function poseFlat(a, t, st) {
   if (LSq && PZ && (PZ.jump || PZ.crouch) && PZ._d) { const q = (t - PZ._t0) / Math.max(0.3, PZ._d); const land = (x) => Math.max(0, 1 - Math.abs(x) / 0.08); const s_ = (land(q - 0.04) + land(q - 0.94)) * 0.12 * LSq - (PZ.jump ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 0.1) / 0.8)))) * 0.08 * LSq * PZ.jump : 0); a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.6; } /* v1.31 squash & stretch */
   if (LSw && a._sw) { const sp = (a._sp ||= { t, ang: 0, v: 0 }); let dt = t - sp.t; if (dt < 0 || dt > 0.25) { sp.ang = 0; sp.v = 0; dt = 0; } sp.t = t; /* v1.31 hair / tie / bag / dupatta swing (spring) */
     const tgt = (-(w ? 0.16 : 0) - (r ? 0.32 : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * 0.07 : 0) + (st.talk ? Math.sin(t * 5) * 0.02 : 0) - P.body.rotation.z * 0.8 + (PZ?.jump ? -0.25 * PZ.w : 0) + (st.nod || 0) * 0.1) * LSw;
-    for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { const h = dt / n; sp.v += (60 * (tgt - sp.ang) - 7 * sp.v) * h; sp.ang += sp.v * h; } for (const [m, gain] of a._sw) m.rotation.z = (m.userData.r0 ?? 0) + sp.ang * gain; }
+    for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { const h = dt / n; sp.v += (60 * (tgt - sp.ang) - 7 * sp.v) * h; sp.ang += sp.v * h; } const wind = Math.max(0, Number(st.wind) || 0); const fl = (wind * 0.5 + (w || r ? 0.35 : 0.08)) * LSw; /* v1.54.17 flutter: always a little, more when walking, a lot in the wind */
+    a._sw.forEach(([m, gain], i) => { m.rotation.z = (m.userData.r0 ?? 0) + sp.ang * gain + (Math.sin(t * 6.3 + i * 1.7 + seed) * 0.05 + Math.sin(t * 11.7 + i) * 0.025) * fl * Math.min(1.3, gain * 1.4) - wind * 0.18 * gain; }); }
   if (a._single) { a._single.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.05 : (st.talk ? Math.sin(t * 4.1) * 0.015 : 0); a._single.scale.y = 1 + (st.mouth || 0) * 0.035; a._single.position.y = a._single.geometry.parameters.height / 2 + (gait ? Math.abs(Math.sin(gaitP * Math.PI * 2)) * 0.03 * P.k : 0); }
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);

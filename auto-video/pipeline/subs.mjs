@@ -19,6 +19,7 @@ export const PRESETS = {
   classic: { ...BASE },
   youtube: { ...BASE, font: 'Poppins', size: 6.4, box: false, outlineW: 5, nameColor: '#ffd400' },
   karaoke: { ...BASE, karaoke: true, nameColor: '#7fd3ff' },
+  pop: { ...BASE, pop: true, box: false, outlineW: 5, size: 7, showName: false, upper: true, karaokeColor: '#ffd400', position: 'bottom', margin: 14 }, /* v1.54.17 Shorts / Reels: 3-4 words at a time, the spoken word big and yellow */
   cinematic: { ...BASE, font: 'Hind', size: 4.4, box: false, outlineW: 1.5, showName: false, italic: true, color: '#f3efe6' },
   dual: { ...BASE, lang: 'dual', size: 4.8 },
   hindi: { ...BASE, font: 'Mukta', lang: 'hindi', size: 5.6 },
@@ -31,6 +32,8 @@ const hex2ass = (hex, alpha = 0) => { const h = String(hex || '#ffffff').replace
 const tc = (s) => { s = Math.max(0, s); const cs = Math.round(s * 100); const h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, x = Math.floor(cs / 100) % 60, c = cs % 100; return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}.${String(c).padStart(2, '0')}`; };
 const clean = (t) => String(t || '').replace(/[{}\\]/g, '').replace(/\s*\n\s*/g, ' ').trim();
 
+// v1.54.17 word times inside a line: spread over the voiced part (v0..v1 from the voice), longer words take longer
+export function wordTimes(words, l) { const a = l.v0 ?? l.start, b = Math.max(a + 0.2, l.v1 ?? l.end); const wt = words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '').length + 1.5); const tot = wt.reduce((x, y) => x + y, 0) || 1; let t = a; return words.map((w, i) => { const s_ = t; t += ((b - a) * wt[i]) / tot; return [s_, t]; }); }
 // lines: [{start,end,char,name,hinglish,hindi,english}]
 export function makeASS(lines, st, W = 1280, H = 720) {
   const F = FONTS[st.font] || FONTS.Poppins; const fs_ = Math.round((st.size / 100) * H * (F.scale || 1.4)); // libass size ≈ line height, glyphs look smaller
@@ -47,8 +50,12 @@ export function makeASS(lines, st, W = 1280, H = 720) {
     const nar = l.char === 'narrator';
     let text = clean(st.lang === 'hindi' ? l.hindi || l.hinglish : st.lang === 'english' ? l.english || l.hinglish : l.hinglish || l.hindi);
     if (st.upper) text = text.toUpperCase();
-    if (st.karaoke && !nar) { const words = text.split(/\s+/); const total = words.reduce((s, w) => s + w.length + 1, 0); const cs = Math.max(1, Math.round((l.end - l.start) * 100));
-      text = words.map((w) => `{\\kf${Math.max(1, Math.round((cs * (w.length + 1)) / total))}}${w}`).join(' '); }
+    if (st.pop && !nar) { const words = text.split(/\s+/).filter(Boolean); const wt = wordTimes(words, l); const hl = hex2ass(st.karaokeColor || '#ffd400'); const N = 4;
+      for (let c0 = 0; c0 < words.length; c0 += N) { const ch = words.slice(c0, c0 + N); ch.forEach((_, j) => { const i = c0 + j; const t0 = i === 0 ? l.start : wt[i][0]; const t1 = j === ch.length - 1 ? (c0 + N >= words.length ? l.end + 0.15 : wt[i][1]) : wt[i + 1][0];
+        const body = ch.map((w, k) => (k === j ? `{\\c${hl}\\fscx118\\fscy118}${w}{\\r}` : w)).join(' '); out.push(`Dialogue: 0,${tc(t0)},${tc(Math.max(t0 + 0.05, t1))},Default,,0,0,0,,${body}`); }); }
+      continue; }
+    if (st.karaoke && !nar) { const words = text.split(/\s+/); const wt = wordTimes(words, l); const lead = Math.max(0, Math.round((wt[0][0] - l.start) * 100));
+      text = (lead ? `{\\k${lead}}` : '') + words.map((w, i) => `{\\kf${Math.max(1, Math.round((wt[i][1] - wt[i][0]) * 100))}}${w}`).join(' '); }
     const name = st.showName && !nar && l.name ? `{\\c${hex2ass(st.nameColor)}}${clean(l.name)}:{\\r} ` : '';
     const second = st.lang === 'dual' && l.english ? `\\N{\\fs${Math.round(fs_ * 0.72)}\\c${hex2ass(st.secondColor)}}${clean(l.english)}` : '';
     out.push(`Dialogue: 0,${tc(l.start)},${tc(l.end + 0.15)},${nar ? 'Narr' : 'Default'},,0,0,0,,${name}${text}${second}`);
@@ -57,7 +64,8 @@ export function makeASS(lines, st, W = 1280, H = 720) {
 }
 export function linesFromTimeline(tl) {
   const names = Object.fromEntries((tl.story?.characters || []).map((c) => [c.id, c.name]));
-  const out = tl.lines.filter((l) => !l.subHide).map((l) => ({ id: l.id, char: l.char, name: names[l.char] || l.char, start: +l.start.toFixed(2), end: +l.end.toFixed(2), ...(l.sub != null ? { hinglish: l.sub, hindi: l.sub, english: '' } : { hinglish: l.hinglish, hindi: l.hindi, english: l.english }) })).filter((l) => String(l.hinglish || l.hindi || '').trim());
+  const vb = (l) => { const m = l.mouth || []; let i0 = m.findIndex((v) => v > 0.08), i1 = -1; for (let i = m.length - 1; i >= 0; i--) if (m[i] > 0.08) { i1 = i; break; } return i0 >= 0 && i1 > i0 ? { v0: +(l.start + i0 / 30).toFixed(2), v1: +Math.min(l.end, l.start + (i1 + 1) / 30).toFixed(2) } : {}; };
+  const out = tl.lines.filter((l) => !l.subHide).map((l) => ({ id: l.id, char: l.char, name: names[l.char] || l.char, start: +l.start.toFixed(2), end: +l.end.toFixed(2), ...vb(l), ...(l.sub != null ? { hinglish: l.sub, hindi: l.sub, english: '' } : { hinglish: l.hinglish, hindi: l.hindi, english: l.english }) })).filter((l) => String(l.hinglish || l.hindi || '').trim());
   (tl.edits?.subs || []).forEach((x, i) => { if (String(x.text || '').trim() && x.t1 > x.t0) out.push({ id: 'm' + i, char: '_sub', name: '', start: +(+x.t0).toFixed(2), end: +Math.max(+x.t0 + 0.2, +x.t1 - 0.15).toFixed(2), hinglish: String(x.text), hindi: String(x.text), english: '' }); }); // v1.45 your own subtitles
   return out.sort((a, b) => a.start - b.start);
 }

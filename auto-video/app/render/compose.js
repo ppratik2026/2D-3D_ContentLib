@@ -65,9 +65,21 @@ export function makeComposer(W, H) {
       ctx.save(); ctx.globalAlpha = o; ctx.fillStyle = 'rgba(5,6,10,0.82)'; ctx.fillRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `800 60px ${FONT}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 16;
       const lines = wrap(ctx, c.text, W * 0.8); lines.forEach((ln, i) => ctx.fillText(ln, W / 2, H / 2 + 20 - (lines.length - 1) * 36 + i * 72)); ctx.restore(); }
   }
+  // v1.54.17 mood colour: a scene with no colour of its own gets a soft look from its lines (sad → cool blue, happy → warm, angry / scared → dramatic). Life & motion → Mood colour (0 = off)
+  const MOODC = new Map();
+  function moodGrade(tl, sc) { const A = Number(tl.edits?.life?.moodColor ?? 1); if (!(A > 0) || sc.index == null) return null; const n = {}; let tot = 0, sig = ''; for (const l of tl.lines || []) if (l.scene === sc.index && l.char !== 'narrator') { tot++; const e = String(l.emotion || 'neutral'); sig += e[0] + e[1]; if (e !== 'neutral') n[e] = (n[e] || 0) + 1; }
+    const key = A + '|' + sig + '|' + sc.time_of_day; const c = MOODC.get(sc.index); if (c && c.key === key && c.tl === tl) return c.g;
+    const [top, cnt] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || []; let g = null;
+    if (top && cnt >= 2 && cnt / Math.max(1, tot) >= 0.4) { const M = { happy: ['warm', 0.4], laugh: ['warm', 0.4], sad: ['cool', 0.9], angry: ['dramatic', 0.5], scared: ['dramatic', 0.6], worried: ['cool', 0.35] }[top]; if (M && !(M[0] === 'warm' && sc.time_of_day === 'night')) g = { preset: M[0], amount: M[1] * Math.min(2, A) }; }
+    MOODC.set(sc.index, { key, tl, g }); return g; }
   // between scenes: fade through black (default), white flash, wipe, or a hard cut (Timeline editor → scene → "Into this scene")
   function transition(ctx, tl, t) { const D = 0.35;
-    for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; if (Math.abs(t - s0) >= D) continue; const kind = transIn(tl, i); if (['cut', 'match', 'whip', 'zoom', 'glitch'].includes(kind)) return;
+    for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; const kind = transIn(tl, i);
+      if (kind === 'dream') { const DD = 0.9; if (Math.abs(t - s0) >= DD) continue; const k = 1 - Math.abs(t - s0) / DD; const e = k * k * (3 - 2 * k); /* v1.54.17 dream / flashback: the picture ripples and melts into white */
+        try { const rows = 36, rh = Math.ceil(H / rows); const snap = ctx.getImageData(0, 0, W, H); const tmp = (transition._c ||= document.createElement('canvas')); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(snap, 0, 0);
+          for (let r = 0; r < rows; r++) { const dx = Math.sin(r * 0.55 + t * 9) * 38 * e; ctx.drawImage(tmp, 0, r * rh, W, rh, dx, r * rh, W, rh); } } catch {}
+        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, e * 1.1); const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.7); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dfe8ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+      if (Math.abs(t - s0) >= D) continue; if (['cut', 'match', 'whip', 'zoom', 'glitch'].includes(kind)) return;
       const k = 1 - Math.abs(t - s0) / D; ctx.save();
       if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
       else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
@@ -154,7 +166,7 @@ export function makeComposer(W, H) {
   loadTextFonts();
   return function compose(ctx, src, tl, t, frame) { const VX = vfxAt(tl, t, frame);
     const look = tl.look || 'none'; const sc = sceneAt(tl, t) || {}; const [dx, dy] = shakeAt(tl, sc, t, frame); const zoomPad = dx || dy ? 1.02 : 1;
-    const GR = tl.edits?.grade?.[sc.index]; ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (GR && GRADES[GR.preset]) f = (f === 'none' ? '' : f + ' ') + GRADES[GR.preset].f(Number(GR.amount ?? 1)); if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
+    const GR = tl.edits?.grade?.[sc.index] ?? moodGrade(tl, sc); ctx.save(); let f = LOOK_FILTER[look] || 'none'; if (GR && GRADES[GR.preset]) f = (f === 'none' ? '' : f + ' ') + GRADES[GR.preset].f(Number(GR.amount ?? 1)); if (look === 'oldfilm') f += ` brightness(${1 + 0.06 * Math.sin(frame * 1.3)})`; { const bl = blurAt(tl, t); if (bl > 0.3) f = (f === 'none' ? '' : f + ' ') + `blur(${bl.toFixed(1)}px)`; } const tf = transFx(tl, t); const sh_ = tl._forceWide ? null : rawShot(tl, t); if (tf && tf.kind !== 'glitch') f = (f === 'none' ? '' : f + ' ') + `blur(${(tf.kind === 'whip' ? 18 : 7) * tf.k}px)`; if (sh_?.type === 'silhouette') f = (f === 'none' ? '' : f + ' ') + 'brightness(0.78) contrast(2.3) saturate(0.35)';
     if (VX.f) f = (f === 'none' ? '' : f) + VX.f; ctx.filter = f || 'none'; if (VX.z !== 1 || VX.dx || VX.dy) { ctx.translate(W / 2 + VX.dx, H / 2 + VX.dy); ctx.scale(VX.z, VX.z); ctx.translate(-W / 2, -H / 2); } if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
     if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
     const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
