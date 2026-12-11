@@ -242,9 +242,17 @@ export function poseActor(a, t, st) {
   a.o.position.copy(st.pos); a.o.position.y += a.yLift || 0; a.o.rotation.set(0, st.yaw + a.yawOffset, 0);
   const { F, R } = dirs(st.yaw);
   for (const m of MV) { const v = m.hp && hpAt(m.hp, m.time); if (!v) continue; const s_ = m.k * norm * a.hipY; a.o.position.addScaledVector(R, -v[0] * s_).addScaledVector(F, v[2] * s_); a.o.position.y += v[1] * s_; } // root motion (x = character's left)
+  if (a._chair) a._chair.visible = false;
   const s = (st.sit || 0) * (1 - mk); // a library move takes over the whole body (sitting / riding fade out)
   if (s > 0) { a.o.position.y -= s * st.drop; a.o.position.addScaledVector(F, -0.1 * s);
-    for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.5 * s); rotW(a, side + 'Leg', R, -1.45 * s); }
+    if (st.chair && s > 0.5 && a.o.parent) { if (!a._chair) { const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xa8683c, roughness: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: 0x7a4826, roughness: 0.8 }); /* v1.54.21 a chair under a 3D person who sits in a pose */
+        const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+        box(0.48, 0.05, 0.46, wood, 0, -0.025, 0); box(0.48, 0.5, 0.05, wood, 0, 0.25, -0.215); a._chairLegs = [[-0.21, -0.2], [0.21, -0.2], [-0.21, 0.2], [0.21, 0.2]].map(([x, z]) => box(0.05, 1, 0.05, dark, x, -0.5, z)); a._chair = g; a.o.parent.add(g); }
+      const seatY = Math.max(0.25, (a.hipY - st.drop) - 0.06 * (a.height || 1.7)), g = a._chair; g.visible = true; g.position.set(a.o.position.x, a.o.position.y + st.drop * s - (a.yLift || 0) + seatY, a.o.position.z); g.rotation.set(0, Math.atan2(F.x, F.z), 0);
+      for (const l of a._chairLegs) { l.scale.y = seatY; l.position.y = -seatY / 2 - 0.05; } a._chairOn = true; }
+
+    if (st.floorSit) { for (const side of ['Left', 'Right']) { const o_ = side === 'Left' ? -1 : 1; rotW(a, side + 'UpLeg', R, 1.35 * s); rotW(a, side + 'UpLeg', F, o_ * 0.55 * s); rotW(a, side + 'Leg', R, -2.5 * s); } } /* v1.54.21 sit on the floor: knees out, shins folded in */
+    else for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.5 * s); rotW(a, side + 'Leg', R, -1.45 * s); }
     rotW(a, 'Spine', R, -0.04 * s); }
   const arm = (side, up, fore, inward = 0) => { rotW(a, side + 'Arm', R, up); if (inward) rotW(a, side + 'Arm', UP, (side === 'Right' ? 1 : -1) * inward); rotW(a, side + 'ForeArm', R, fore); };
   if (st.ride && mk < 0.99) { const r = st.ride * (1 - mk); for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * r); rotW(a, side + 'Leg', R, -1.05 * r); }
@@ -375,6 +383,7 @@ export function poseActor(a, t, st) {
   if (a.jaw && !a.face.some((f) => f.mouth !== undefined) && mouth > 0.02) { a.jaw.updateWorldMatrix(true, false); rotW({ bones: { J: a.jaw } }, 'J', R, 0.22 * mouth); }
   a.o.updateMatrixWorld(true);
   { const mk_ = fe.marks; if (mk_.length || a._marks) { const hp = headPos(a); setMarks(a, a.o, mk_, a.o.worldToLocal(hp.clone()), (a.hipY || 0.9) * 0.16, t, 0); } } /* stickers: hearts, ?, !, zzz, tears, sweat, anger */
+  if (a._chair?.visible && a.bones.LeftUpLeg && a.bones.LeftLeg && a.bones.RightUpLeg && a.bones.RightLeg) { const kn = (sd) => a.bones[sd + 'Leg'].getWorldPosition(V3()), sd = kn('Left').y <= kn('Right').y ? 'Left' : 'Right', d = kn(sd).sub(a.bones[sd + 'UpLeg'].getWorldPosition(V3())); /* the lower (resting) thigh */ const pq = a._chair.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); d.applyQuaternion(pq); d.y = 0; if (d.lengthSq() > 1e-6) a._chair.rotation.set(0, Math.atan2(d.x, d.z), 0); } /* v1.54.21 the chair faces where the knees point */
 }
 export const headPos = (a) => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode('head') : a.bones.Head; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };
 export const footPos = (a, side = 'Right') => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode(side.toLowerCase() + 'Foot') : a.bones[side + 'Foot']; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };
