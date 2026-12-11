@@ -35,3 +35,6 @@ modal.addEventListener('click', async (e) => {
 modal.addEventListener('input', (e) => { const t = e.target; if (t.type === 'color') { B.c[t.dataset.k + '_color'] = t.value; syncForm(); preview(); } else if (t.id === 'c3dSize') { B.c.size = +t.value; preview(); } else if (t.id === 'c3dName') B.c.name = t.value; else if (t.id === 'c3dGender') B.c.gender = t.value; else if (t.id === 'c3dAge') B.c.age = t.value; });
 window.AVChar3D = async () => { modal.hidden = false; B.list = await api.call('chars:list').catch(() => []); if (!B.c.model) B.c.model = bodies()[0]?.id || ''; drawBodies(); syncForm(); preview(); };
 window.__c3d = () => ({ bodies: bodies().length, model: B.c.model, info: $('#c3dInfo').textContent, c: B.c });
+
+// v1.54.13 the Characters page button (an inline onclick is blocked by the app's security policy)
+document.getElementById('cast3D')?.addEventListener('click', () => window.AVChar3D());

@@ -89,3 +89,6 @@ $('#cmkList').addEventListener('click', async (e) => { const o = e.target.closes
   try { const c = await api.call('charai:save', { png: r.cut.url, name: r.name, gender: r.o.gender, age: r.o.age, prompt: r.o.prompt, style: r.o.style }); r.saved = c.name; draw(); window.AVReloadCast?.(); window.AVCharMakerSaved?.(c); } catch (err) { s.disabled = false; s.textContent = '💾 Save as character'; alert(String(err.message || err)); } });
 window.AVCharMaker = (prompt) => { modal.hidden = false; if (prompt) $('#cmkPrompt').value = prompt; api.call('settings:get').then((S) => { if (S.hasKey) $('#cmkEngine').querySelector('[value=gemini]').textContent = '✨ Gemini (your saved key)'; }).catch(() => {}); };
 window.__cmk = { cutOut, loadImg, state: M, addResult }; window.__cmkDraw = draw;
+
+// v1.54.13 the Characters page button (an inline onclick is blocked by the app's security policy)
+document.getElementById('castAI')?.addEventListener('click', () => window.AVCharMaker());

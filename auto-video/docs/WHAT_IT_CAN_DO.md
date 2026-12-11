@@ -603,3 +603,7 @@ The story is written out like a screenplay: every scene with its place and time,
 - **Queue → ✏️ Open in editor** on a video with *Error* or *Cancelled*: it opens in the timeline editor so you can finish it — with your editor changes if it had them, else from its saved story (no new AI story, no API use).
 - A missing voice file (for example after the save folder moved, or a file was deleted) is looked for in the video's own voice folder, else that line's voice is made again, else the line is kept silent with a note — the video goes on. Make a silent line's voice again in the editor.
 - Piper stopping at once no longer crashes the app.
+
+## v1.54.13 — character maker buttons open again; background blur per camera shot
+- **Characters → 🪄 AI Character Maker / 🧊 3D Character Builder** open again (the buttons did nothing: the app's security rules block inline click code).
+- **Editor → click a camera block → 🔍 Background blur**: 0% (sharp) to 200% (very soft) for that shot only — Push in, Pull out or any angle. Tick **Auto** to go back to the normal rule (close shots only, amount from ✨ Life & motion). 2D styles. The **Life & motion → Background blur** slider now also gets stronger above 1.
