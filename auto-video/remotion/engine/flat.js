@@ -178,8 +178,8 @@ function applyPuppet(a, ch, tex) { const P = a.parts, k = P.k, pz = ch.puppet ||
   if (pz.mouth) { for (const m of [P.smile, P.mouthO, ...P.mouthO.children]) for (const x of [].concat(m.material || [])) x.visible = true; P.face.position.z = 0.05; P.face.position.y = num(pz.mouthY, 0) * P.headR; } }
 
 // 2-bone IK in the plane: returns shoulder and elbow angles so the hand reaches (dx, dy) from the shoulder (elbow bends "down/back")
-function ik(dx, dy, L1, L2) { const d = Math.min(L1 + L2 - 1e-4, Math.max(1e-4, Math.hypot(dx, dy))); const a2 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
-  const base = Math.atan2(dx, -dy); const a1 = base - Math.asin(Math.max(-1, Math.min(1, (L2 * Math.sin(a2)) / d))); return { sh: a1, el: Math.PI - a2 }; }
+function ik(dx, dy, L1, L2, flip) { const d = Math.min(L1 + L2 - 1e-4, Math.max(1e-4, Math.hypot(dx, dy))); const a2 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+  const base = Math.atan2(dx, -dy); const off = Math.asin(Math.max(-1, Math.min(1, (L2 * Math.sin(a2)) / d))); return flip ? { sh: base + off, el: -(Math.PI - a2) } : { sh: base - off, el: Math.PI - a2 }; } /* flip: the elbow bends the other way (front view, far-side arm) */
 const sm = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 // hand targets (facing right, metres, relative to the shoulder) for gestures; null = arm hangs (slight swing)
@@ -240,6 +240,13 @@ function gesture(name, kk, t, ph, P) {
 }
 const lerp = (a, b, k) => a + (b - a) * k;
 
+// v1.54.19 hand spots for two-hand poses seen from the front: [x (× size), y, 'h' = from the head centre in head sizes | otherwise from the shoulders (× size)]
+let flipB = false;
+// one hand at a spot on the head (any view): [x in head sizes towards the face side, y in head sizes from the head centre]
+const HEAD_SPOTS = { mouth: [0.55, -0.42], chin: [0.45, -0.75], brow: [0.62, 0.3], head: [-1.2, 0.6], cheek: [0.75, -0.3] };
+const HAND_SPOTS = { namaste: { F: [0.02, -0.12], B: [-0.02, -0.12] }, cross: { F: [0.12, -0.13], B: [-0.12, -0.15] }, cover_face: { F: [0.07, -0.05, 'h'], B: [-0.07, -0.05, 'h'], over: true },
+  ears: { F: [0.25, 0.0, 'h'], B: [-0.25, 0.0, 'h'], over: true }, belly: { F: [0.05, -0.34], B: [-0.06, -0.3] }, clasp: { F: [0.03, -0.1], B: [-0.03, -0.12] }, heart: { F: [0.07, -0.07], B: [0.01, -0.09] },
+  beg: { F: [0.03, -0.2], B: [-0.03, -0.2] }, cheeks: { F: [0.17, -0.45, 'h'], B: [-0.17, -0.45, 'h'], over: true }, palms_out: { F: [0.17, -0.05], B: [-0.17, -0.05] } };
 export function poseFlat(a, t, st) {
   const P = a.parts; a.o.visible = st.visible !== false; if (!a.o.visible) return;
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
@@ -277,7 +284,7 @@ export function poseFlat(a, t, st) {
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
-    let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL); sh = sol.sh * gk; el = sol.el * gk; }
+    let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL, side === 'B' && flipB); sh = sol.sh * gk; el = sol.el * gk; }
     else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08) + (still ? Math.sin(t * 0.9 + seed + (side === 'F' ? 0 : 2)) * 0.03 * LIdle : 0); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { sh = 0.55; el = 0.9; } }
     if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
@@ -290,21 +297,26 @@ export function poseFlat(a, t, st) {
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
-  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; let bFront = false; // editor pose: arms where the user put them
+  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; let bFront = false, hOver = false; flipB = false; // editor pose: arms where the user put them
   if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w + ((PZ.wa ?? PZ.w) - PZ.w) * LOv; /* v1.31 anticipation + overshoot on the arms */ const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
     const front = face === 0 && !back; const dS = P.shoulderF.x - P.shoulderB.x; /* v1.54.15 front view: one arm on each side — spread out (open poses) or in front of the body */
     const fr = (arm, sideSign) => { const tg = armTarget(arm, Lr); const out = arm.back || PZ.open || (arm.ext ?? 1) >= 0.75; return { x: sideSign * (out ? Math.abs(tg.x) : -tg.x * 0.75), y: tg.y }; };
-    if (PZ.armF) F = mix(F || hang, front ? fr(PZ.armF, 1) : armTarget(PZ.armF, Lr));
+    const Fpre = F; if (PZ.armF) F = mix(F || hang, front ? fr(PZ.armF, 1) : armTarget(PZ.armF, Lr));
     if (PZ.armB && front && !(PZ.armB.back || PZ.open || (PZ.armB.ext ?? 1) >= 0.75) && w_ > 0.3) bFront = true; /* hands together in front: the far arm comes in front of the body */
     if (PZ.armB) { const tg = front ? fr(PZ.armB, -1) : armTarget(PZ.armB, Lr); if (!front && PZ.armF && !(PZ.armB.back || PZ.open || (PZ.armB.ext ?? 1) >= 0.75)) { tg.x += dS * 0.82; tg.y += 0.02 * k; } /* side view: the far hand peeks out next to the near one */ B = mix(B || hang, { x: (!front && PZ.armB.back ? -tg.x : tg.x) - dS, y: tg.y }); } /* v1.54.14 back: the far arm opens backwards, so both arms show from the side */
+    if (PZ.spotF && HEAD_SPOTS[PZ.spotF]) { const [hx, hy] = HEAD_SPOTS[PZ.spotF], hr = P.headR; const tg_ = { x: (front ? hx * 0.35 : hx) * hr - P.shoulderF.x, y: P.headY + hy * hr - P.shoulderF.y }; if (PZ.spotF === 'head') { B = mix(B || hang, tg_); F = Fpre; } else { F = mix(F || hang, tg_); if (w_ > 0.5) hOver = true; } } /* on the head: the far arm goes up the back of the head, so it never crosses the face */ /* v1.54.19 finger on the lips, hand on the chin, salute at the brow … */
+    if (front && PZ.hands && HAND_SPOTS[PZ.hands]) { const sp = HAND_SPOTS[PZ.hands], sy = P.shoulderF.y, hy = P.headY, hr = P.headR, at = ([x, y, base]) => ({ x: x * k + (base === 'h' ? 0 : 0) - P.shoulderF.x, y: (base === 'h' ? hy + y * hr : sy + y * k) - P.shoulderF.y }); /* v1.54.19 exact hand spots for two-hand poses (front view) */
+      F = mix(F || hang, at(sp.F)); B = mix(B || hang, at(sp.B)); bFront = w_ > 0.3; flipB = w_ > 0.3; if (sp.over && w_ > 0.5) hOver = true; }
     { const dl = ((PZ.lean || 0) * 0.35 + (PZ.nod || 0) * 0.25) * w_; if (dl) { /* v1.54.15 bend at the waist: the feet stay on the floor */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - dl;
-      P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += dl; P.legB.top.rotation.z += dl; } } if (PZ.crouch && !seat) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
+      P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += dl; P.legB.top.rotation.z += dl; } } if (PZ.crouch && !seat && !PZ.kneel) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
+    if (PZ.kneel && !seat) { const c_ = PZ.kneel * w_, sh_ = P.shin || 0.28 * k; /* v1.54.19 kneel: the back knee on the floor, the front foot flat */
+      P.body.position.y -= c_ * sh_ * 0.95; P.legF.top.rotation.z += 1.45 * c_; P.legF.knee.rotation.z -= 1.45 * c_; P.legB.top.rotation.z += 0.05 * c_; P.legB.knee.rotation.z -= 1.5 * c_; P.legB.end.rotation.z += 1.2 * c_; }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_; }
   { const xb = (AC.hunch || 0) * (seat > 0.5 || st.lie ? 0 : 1) + (AC.lean || 0) - (st.startle || 0) * 0.22; if (xb && !st.lie) { /* v1.54.16 personality (elder bends, proud leans back) + startle jolt, bent at the waist */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - xb;
     P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += xb; P.legB.top.rotation.z += xb; } }
   if (st.startle) { P.body.position.y += st.startle * 0.018 * k; if (!F) F = { x: 0.16 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; if (!B) B = { x: 0.2 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; }
   if (AC.bounce && still && !st.talk) P.body.position.y += Math.abs(Math.sin(t * 4.2 + seed)) * 0.012 * k * AC.bounce;
-  arm('F', F); arm('B', B); { const T_ = P.armB.top; T_.userData.z0 ??= T_.position.z; T_.position.z = bFront ? 0.075 : T_.userData.z0; }
+  arm('F', F); arm('B', B); { const T_ = P.armB.top; T_.userData.z0 ??= T_.position.z; T_.position.z = hOver && bFront ? 0.1 : bFront ? 0.075 : T_.userData.z0; const U_ = P.armF.top; U_.userData.z0 ??= U_.position.z; U_.position.z = hOver ? 0.105 : U_.userData.z0; } /* hands over the face are drawn in front of the head */
   { const GH = { point: 'point', wave: 'palm', namaste: 'palm', pray: 'palm', clap: 'palm', hands_up: 'palm', salute: 'palm', angry: 'fist', punch: 'fist', shock: 'palm', cower: 'palm' }; const gn = st.gesture?.name; /* v1.54.16 hand shapes */
     const pzOn = PZ && PZ.w > 0.5; const hF = (pzOn && PZ.handF) || (gn && GH[gn]) || shapeF, hB = (pzOn && PZ.handB) || (gn && GH[gn] && gn !== 'point' ? GH[gn] : '') || shapeB;
     for (const [A, hs] of [[P.armF, hF], [P.armB, hB]]) { if (!A.hands) continue; for (const [n, gq] of Object.entries(A.hands)) gq.visible = n === hs && !st.lie; A.hand.scale.setScalar(hs === 'fist' || hs === 'thumb' ? 1.15 : 1);
@@ -316,7 +328,7 @@ export function poseFlat(a, t, st) {
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
   const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; const tq = face === 0 && !back ? Math.min(1, Math.abs(yaw) / 0.45) : 0; P.face.position.x = side ? FX.shift : tq * FX.shift * 0.6 * Math.sign(yaw || 1); P.torso.scale.x = 1 - 0.1 * tq; /* v1.32 three-quarter view while turning */
-  const fe = faceFx(g.face || st.emotion || 'neutral', PZ); const emo = fe.base; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored'; /* v1.54.15 one face table for every character */
+  const fe = faceFx((PZ && PZ.emotion && PZ.w > 0.5 ? PZ.emotion : null) || g.face || st.emotion || 'neutral', PZ); /* v1.54.19 a pose's own face wins over a gesture's */ const emo = fe.base; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored'; /* v1.54.15 one face table for every character */
   const LD = st.lookDir || ''; const sac = !LD && !back ? saccade(a.id, t) : { x: 0, y: 0 }; const scr = face < 0 ? -1 : 1; if (fe.tilt && !back) P.head.rotation.z -= fe.tilt * 0.45;
   if (LD === 'up' || LD === 'roll_eyes') P.head.rotation.z += 0.16 * (face === 0 ? 0 : 1); else if (LD === 'down') P.head.rotation.z -= 0.24;
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
@@ -333,7 +345,7 @@ export function poseFlat(a, t, st) {
     P.cheeks.forEach((c) => { const bl = fe.blush || 0; c.material.opacity = 0.45 + 0.45 * bl; c.scale.set(1 + bl * 0.9, 1 + bl * 0.5, 1); }); }
   setMarks(a, P.head, back ? fe.marks.filter((m) => m === 'hearts' || m === 'zzz' || m === 'question') : fe.marks, new THREE.Vector3(0, 0, 0.02), P.headR, t, face === 0 ? 0 : 1, P.tears ? ['tears', 'sweat', 'anger'] : []);
   const mouth = st.mouth || 0; const open = Math.max(mouth, fe.mouth || 0, emo === 'surprised' || emo === 'scared' ? 0.5 : emo === 'happy' && g.face === 'happy' ? 0.25 : 0);
-  const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05 + Math.PI) : emo === 'happy' || emo === 'laugh' || fe.smirk ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); P.smile.position.y = down ? FX.frownY : FX.smileY; if (fe.smirk) P.smile.rotation.z += 0.35 * fe.smirk;
+  const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; const smUp = emo === 'happy' || emo === 'laugh' || !!fe.smirk; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05) : smUp ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); if (P.smileDown == null) P.smile.scale.y = down ? 0.75 : smUp ? 1 : 0.32; /* v1.54.19 a real frown for sad / angry / worried, a flat mouth when neutral (the two angles were the same before) */ P.smile.position.y = down ? FX.frownY : FX.smileY; if (fe.smirk) P.smile.rotation.z += 0.35 * fe.smirk;
   if (P.smileNeutral) { const neutral = !down && !(emo === 'happy' || emo === 'laugh' || fe.smirk) && open < 0.12; P.smileNeutral.visible = neutral; if (neutral) P.smile.visible = false; P.smileNeutral.position.x = look * FX.mouthShift; }
   P.smile.position.x = look * FX.mouthShift + (fe.smirk ? 0.025 * k * fe.smirk : 0);
   const vw = st.vw || 0, vr = st.vr || 0; /* mouth shape from the sound: wide (ee / s) or round (oo / o) */

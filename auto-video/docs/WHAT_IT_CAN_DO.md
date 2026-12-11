@@ -616,6 +616,18 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.19 — poses look like their names
+
+Every pose preset was rendered and checked one by one. Pictures of all of them: `docs/pose_catalog_1.jpg` and `docs/pose_catalog_2.jpg`.
+
+- **Faces fixed**: sad, angry, worried, cry, nervous, begging and other poses now show a real frown (before, every face smiled). Neutral poses (doubt, thinking) show a straight mouth. A pose's own face now wins over a running gesture's face.
+- **Two-hand poses**: namaste, arms crossed, cover the face, hold the ears, hold the belly, laughing hard, worried, in love, begging, shocked (hands on cheeks) and scared (palms out) put both hands in the right place. The person turns to the camera for these, so both hands show (unless you choose a facing yourself).
+- **One hand on the head**: shh and call out put the hand at the lips; hand on chin, thinking and bored at the chin; salute at the brow; hand on head, confused and embarrassed scratch the back of the head.
+- **Kneel** is a real kneel now (one knee on the floor), not a crouch.
+- Disgust and determined no longer show angry steam; Big smile is a smile, not an open mouth.
+
+These changes are for the 2D flat characters. 3D characters use the same presets as before.
+
 ## v1.54.18 — switch each new feature on or off
 
 In the editor, open **Life & motion**. The new **🧩 New features — on / off** box has one tick box for each feature:
