@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.25 — 3D palms and namaste
+
+- **Palms face the right way (3D)**: the hand now turns at the wrist for each pose: palms on the face (cover face, sit and cry), on the ears, facing each other (namaste, clasp), facing up (begging, shrug), facing forward (scared, hands up), on the hips (hands on hips, proud), palm down for salute and hand on head.
+- **Namaste (3D)**: the two hands now stand straight up, palm to palm, in front of the chest (before they crossed at the wrists).
+
 ## v1.54.24 — 3D hands go where they should
 
 - **Hands to the face (3D)**: cover face, sit and cry, hold the ears, salute, hand on chin, shh, call out, shocked (cheeks), hand on head, confused, bored, thinking now put the hands exactly on the face, ears, chin, mouth or head, the same spots as the 2D characters. The arm is worked out from the shoulder, elbow and wrist (two-bone IK), so it fits any body height and follows a nodding or tilted head.
