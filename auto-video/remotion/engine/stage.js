@@ -306,10 +306,11 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   }
   const C_OK = (w) => !!actors[w.char];
   // editor actions (palette): gestures / sit / stand / lie … placed on the Actions track, relative to the scene start
+  const PAIR_ACTS = new Set(['hug', 'handshake', 'shoulder_hand', 'pranam_feet', 'slap', 'push', 'fight']); /* v1.54.20 editor actions with “With” = a second person: they walk up to each other */
   const MOVE_ACTS = new Set(['sit', 'stand', 'lie', 'sleep', 'faint', 'exit', 'enter', 'run_exit']);
   const evCache = new Map();
   function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + sc.index + JSON.stringify(acts); if (evCache.get(sc.index)?.key === key) return evCache.get(sc.index).ev;
-    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0);
+    const ev = [...base, ...acts.map((a) => ({ kind: MOVE_ACTS.has(a.name) ? a.name : a.target && PAIR_ACTS.has(a.name) && sc.cast.includes(a.target) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0);
     const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const plan = new Map(); // per scene: things that do not depend on t
   function planOf(sc) {
@@ -429,13 +430,16 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         case 'handcuff': { const tc = C[e.target]; if (!tc) break; const g = Object.values(C).find((o) => o !== c && o.grab === e.target);
           for (const o of Object.values(C)) if (o.grab === e.target && k > 0.25) { o.grab = null; if (o !== c) { o.x += (o.x < tc.x ? -0.04 : 0.04) * sm(0.25, 0.4, k); } } const sideX = g ? (g.x < tc.x ? 1 : -1) : (c.x < tc.x ? -1 : 1); const x0 = c.x, x1 = tc.x + sideX * 0.1;
           if (Math.abs(x1 - x0) > 0.01) { free(c); c.row = tc.row; const kw = sm(0, 0.3, k); c.x = lerp(x0, x1, kw); c.walk = kw < 1 ? 1 : 0; } c.grab = null; c.face = tc.x > c.x ? 1 : -1; tc.struggle = 0.4 * (1 - sm(0.4, 0.6, k)); if (k >= 0.5) tc.cuffed = true; c._cuff = k > 0.3 && !done; break; }
-        case 'hug': case 'fight': case 'push': case 'slap': case 'give': { const tc = C[e.target]; if (!tc) break; const seated = e.kind === 'give' && c.sit > 0.5; const x0 = c.x; if (!seated) { free(c); c.row = tc.row; } const gap = e.kind === 'hug' ? 0.06 : e.kind === 'fight' ? 0.09 : 0.085;
+        case 'hug': case 'fight': case 'push': case 'slap': case 'give': case 'handshake': case 'shoulder_hand': case 'pranam_feet': { const tc = C[e.target]; if (!tc) break; const seated = e.kind === 'give' && c.sit > 0.5; const x0 = c.x; if (!seated) { free(c); c.row = tc.row; } const gap = e.kind === 'hug' ? 0.06 : e.kind === 'fight' ? 0.09 : e.kind === 'handshake' ? 0.1 : e.kind === 'shoulder_hand' ? 0.075 : e.kind === 'pranam_feet' ? 0.19 : 0.085;
           const x1 = seated ? x0 : tc.x + (x0 < tc.x ? -gap : gap); const kw = sm(0, 0.35, k); c.x = lerp(x0, x1, kw); c.walk = kw < 1 && Math.abs(x1 - x0) > 0.01 ? 1 : 0; if (kw >= 1) { c.face = tc.x > c.x ? 1 : -1; tc.face = -c.face; }
           const act = k > 0.35 && !done; const kk = sm(0.35, 0.45, k) * (1 - sm(0.92, 1, k));
           if (e.kind === 'hug' && act) { c._g = { name: 'hug', k: kk }; tc._g = { name: 'hug', k: kk }; tc.walk = tc.run = 0; }
           if (e.kind === 'fight' && act) { c._g = { name: 'punch', k: kk }; tc._g = { name: Math.floor(t * 3) % 2 ? 'punch' : 'hit_back', k: kk }; c.struggle = 0.3; tc.struggle = 0.5; shake = 0.6; }
           if (e.kind === 'push') { if (act) c._g = { name: 'push', k: kk }; if (k > 0.5) { tc.x += (tc.x > c.x ? 1 : -1) * 0.09 * sm(0.5, 0.75, k); tc.struggle = done ? 0 : 0.6; } }
-          if (e.kind === 'slap' && act) { c._g = { name: 'slap', k: kk }; if (k > 0.6) tc._g = { name: 'hit_back', k: sm(0.6, 0.7, k) * (1 - sm(0.9, 1, k)) }; }
+          if (e.kind === 'slap' && act) { c._g = { name: 'slap', k: kk }; if (k > 0.6) tc._g = k < 0.74 ? { name: 'hit_back', k: sm(0.6, 0.66, k) } : { name: 'hold_cheek', k: sm(0.74, 0.8, k) * (1 - sm(0.95, 1, k)) }; } /* v1.54.20 after the slap: a hand on the cheek */
+          if (e.kind === 'handshake' && act) { c._g = { name: 'handshake', k: kk }; tc._g = { name: 'handshake', k: kk }; tc.walk = tc.run = 0; }
+          if (e.kind === 'shoulder_hand' && act) c._g = { name: 'shoulder_hand', k: kk };
+          if (e.kind === 'pranam_feet' && act) { c._g = { name: 'pranam_feet', k: kk }; if (k > 0.5) tc._g = { name: 'bless', k: sm(0.5, 0.6, k) * (1 - sm(0.92, 1, k)) }; }
           if (e.kind === 'give' && CUP.test(e.item || '') && k > 0.7) tc.holding = 'cup';
           if (e.kind === 'give' && act) { const handoff = k > 0.7; c._g = { name: 'give', k: kk, item: handoff ? null : e.item || 'give' }; tc._g = { name: 'receive', k: sm(0.5, 0.6, k) * (1 - sm(0.92, 1, k)), item: handoff ? e.item || 'give' : null }; }
           break; }
@@ -712,7 +716,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       for (const fe of tl.edits?.faces || []) { if (fe.scene !== sc.index || fe.char !== id) continue; const [a0, a1] = spanOf(tl, sc, fe); if (t < a0 || t >= a1) continue; if (fe.emotion) { pp.emotion = fe.emotion; if (/surprised|scared|shocked/.test(fe.emotion)) pp.startle = Math.max(pp.startle || 0, startle(t - a0)); } if (fe.lookDir) { pp.lookDir = fe.lookDir; pp.look = null; if (fe.lookDir === 'camera' && !a.flat) pp.look = headPos(a).add(V3(0, 0, 8)); } if (fe.lookAt && actors[fe.lookAt] && vis.includes(fe.lookAt)) pp.look = headPos(actors[fe.lookAt]).clone(); } /* editor expression / look track */
       { const pz = poseAt(tl, sc, id, t); if (pz) { pp.pose = pz; if (pz.emotion && pz.w > 0.5) pp.emotion = pz.emotion; if (pz.mouth) pp.mouth = Math.max(pp.mouth || 0, pz.mouth * pz.w);
         { const deg = poseTurn(pz, sc, t); if (deg != null && pz.w > 0.5) { if (a.flat) { const d = deg > 180 ? deg - 360 : deg; pp.back = Math.abs(d) >= 135; pp.yaw = pp.back ? 0 : Math.sign(d) * FACE * Math.min(1, Math.abs(d) / 90); } else { pp.back = false; pp.yaw = (deg * Math.PI) / 180; } } }
-        const together = !pz.facing && pz.armB && !(pz.armB.back || pz.open || (pz.armB.ext ?? 1) >= 0.75) && !c.walk && !c.run && !c.lie && !c.inV; /* v1.54.19 hands together in front (namaste, arms crossed, cover face …): face the camera so both hands show */
+        if (pz.sit && pz.w > 0.5 && !a.flat) pp.sit = 1; /* v1.54.20 sitting poses (3D: sit where they are) */
+        const together = !pz.facing && !pz.sit && pz.armB && !(pz.armB.back || pz.open || (pz.armB.ext ?? 1) >= 0.75) && !c.walk && !c.run && !c.lie && !c.inV; /* v1.54.19 hands together in front (namaste, arms crossed, cover face …): face the camera so both hands show */
         if (together && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { pp.back = false; pp.yaw = 0; }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
       if (pp.pose?.gaze && pp.pose.w > 0.3 && actors[pp.pose.gaze] && vis.includes(pp.pose.gaze)) { pp.look = headPos(actors[pp.pose.gaze]).clone(); if (!c.walk && !c.run && poseTurn(pp.pose, sc, t) == null && !pp.pose.facing) { pp.back = false; pp.yaw = (st[pp.pose.gaze].x > c.x ? 1 : -1) * Math.abs(pp.yaw || FACE); } } /* v1.26 eyes follow a person */

@@ -616,6 +616,19 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.20 — detailed poses: fingers, sitting, two people, moving, faces
+
+Every new pose was rendered and checked. Pictures: `docs/pose_catalog_1.jpg` and `docs/pose_catalog_2.jpg`.
+
+- **Finger shapes (2D flat)**: a real thumbs up, an open "stop" palm, the OK sign (a ring), the V sign, and counting one / two / three.
+- **Sitting poses**: sit and think, sit with one leg over the other, sit and cry, sit on the floor. When nobody is sitting on a chair already, a small stool appears under the person (2D flat).
+- **Two people** (editor → Acting → "Two people", then set **With**): hug, handshake (both shake), hand on the shoulder, pranam (touch the feet; the elder blesses back), and slap (the other person flinches, then holds the cheek). They walk up to each other first.
+- **Moving poses**: clapping, wave bye-bye, jump for joy, stamp the feet (tantrum), hold the head and sway (dizzy).
+- **Face details (2D flat)**: tongue out, puffed cheeks (sulking), biting the lip.
+- **Body types**: all poses checked on a child, an old person, a heavy person and a woman with long hair.
+- **3D (2D Stage)**: arm and body poses, sitting and the two-person moves work. Finger shapes and the tongue / cheek / lip details are only on flat 2D characters.
+- **Pose pictures in the editor**: every pose button in Poses / Acting now shows a small real render of that pose.
+
 ## v1.54.19 — poses look like their names
 
 Every pose preset was rendered and checked one by one. Pictures of all of them: `docs/pose_catalog_1.jpg` and `docs/pose_catalog_2.jpg`.

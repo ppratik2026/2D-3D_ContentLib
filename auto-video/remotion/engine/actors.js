@@ -299,6 +299,11 @@ export function poseActor(a, t, st) {
     if (n === 'push') { arm('Right', 1.35 * k, 0.15 * k, 0.15 * k); arm('Left', 1.35 * k, 0.15 * k, 0.15 * k); rotW(a, 'Spine1', R, 0.15 * k); face = 'angry'; }
     if (n === 'slap') { const c = Math.min(1, Math.max(0, (Math.sin(t * 5) + 0.2))); arm('Right', 1.3 * k, 0.3 * k, (-0.6 + 1.6 * c) * k); face = 'angry'; }
     if (n === 'give' || n === 'receive') arm('Right', 1.1 * k, 0.35 * k, 0.3 * k);
+    if (n === 'handshake') { arm('Right', 1.0 * k, (0.4 + Math.sin(t * 12) * 0.08) * k, 0.3 * k); face = 'happy'; } /* v1.54.20 two-person moves */
+    if (n === 'shoulder_hand') { arm('Right', 1.45 * k, 0.25 * k, 0.25 * k); face = 'happy'; }
+    if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, 0.6 * k); rotW(a, 'Spine1', R, 0.4 * k); face = 'happy'; }
+    if (n === 'bless') { arm('Right', 1.6 * k, 0.6 * k, 0.2 * k); face = 'happy'; }
+    if (n === 'hold_cheek') { arm('Right', 0.9 * k, 2.3 * k, 0.55 * k); rotW(a, 'Head', F, 0.18 * k); face = 'sad'; }
     const ph = g.ph ?? ((t * 0.7) % 1);
     if (n === 'kick') { // back-swing → strike at ph 0.3 → follow-through
       const back = ph < 0.2 ? Math.sin((ph / 0.2) * Math.PI / 2) : ph < 0.3 ? 1 - (ph - 0.2) / 0.1 : 0; const fwd = ph < 0.2 ? 0 : ph < 0.32 ? (ph - 0.2) / 0.12 : ph < 0.5 ? 1 - (ph - 0.32) / 0.18 : 0;
