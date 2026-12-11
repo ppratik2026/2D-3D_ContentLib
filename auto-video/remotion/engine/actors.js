@@ -254,10 +254,10 @@ export function poseActor(a, t, st) {
       for (const l of a._chairLegs) { l.scale.y = seatY; l.position.y = -seatY / 2 - 0.05; } a._chairOn = true; }
 
     if (st.floorSit) { for (const side of ['Left', 'Right']) { const o_ = side === 'Left' ? -1 : 1; /* v1.54.22 cross-legged: thighs forward and out, shins folded across in front */
-        rotW(a, side + 'UpLeg', R, 1.45 * s); rotW(a, side + 'UpLeg', UP, -o_ * 0.75 * s);
+        rotW(a, side + 'UpLeg', R, 1.45 * s); rotW(a, side + 'UpLeg', UP, -o_ * 1.3 * s); /* v1.54.23 knees wide and low (palthi) */
         const ub = a.bones[side + 'UpLeg'], lb = a.bones[side + 'Leg'], fb = a.bones[side + 'Foot'], ob = a.bones[(side === 'Left' ? 'Right' : 'Left') + 'UpLeg']; if (ub && lb && fb && ob) { ub.updateWorldMatrix(true, true); /* point the shin back across, in front of the other hip */
           const hp = ub.getWorldPosition(V3()), kp = lb.getWorldPosition(V3()), fp = fb.getWorldPosition(V3()), op = ob.getWorldPosition(V3()); const th = kp.clone().sub(hp); th.y = 0; th.normalize(); const toO = op.clone().sub(hp); toO.y = 0; toO.normalize();
-          const want = th.clone().multiplyScalar(-0.75).addScaledVector(toO, 0.65).add(V3(0, -0.12, 0)).normalize(); const cur = fp.clone().sub(kp).normalize(); const rq = new THREE.Quaternion().setFromUnitVectors(cur, want); const pw = lb.parent.getWorldQuaternion(new THREE.Quaternion()), bw = lb.getWorldQuaternion(new THREE.Quaternion());
+          const want = th.clone().multiplyScalar(-0.75).addScaledVector(toO, 0.65).add(V3(0, -0.4, 0)).normalize(); const cur = fp.clone().sub(kp).normalize(); const rq = new THREE.Quaternion().setFromUnitVectors(cur, want); const pw = lb.parent.getWorldQuaternion(new THREE.Quaternion()), bw = lb.getWorldQuaternion(new THREE.Quaternion());
           const tgt = new THREE.Quaternion().slerpQuaternions(bw, rq.clone().multiply(bw), Math.min(1, s)); lb.quaternion.copy(pw.invert().multiply(tgt)); } } }
     else for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.5 * s); rotW(a, side + 'Leg', R, -1.45 * s); }
     if (!st.floorSit && st.pose?.legs === 'cross' && s > 0.5) { rotW(a, 'RightUpLeg', R, 0.32 * s); rotW(a, 'RightUpLeg', UP, 0.5 * s); rotW(a, 'RightLeg', R, 0.35 * s); } /* v1.54.22 one leg over the other (3D) */
@@ -360,7 +360,7 @@ export function poseActor(a, t, st) {
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1 * AC.speed) * 0.04 * st.talk + em * 0.09 * AC.gest); if (AC.chin) rotW(a, 'Head', R, -AC.chin * 0.9);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
-    const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75; /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
+    const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75 || (st.floorSit && (arm.ang ?? 0) < 45); /* v1.54.23 floor sit: low arms rest by the knees, not at the chin */ /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
     for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm) continue;
       if (out(arm)) { rotW(a, side + 'Arm', F, sg * up(arm) * 0.92); rotW(a, side + 'Arm', R, -up(arm) * 0.25); rotW(a, side + 'ForeArm', F, sg * bend(arm)); }
       else { rotW(a, side + 'Arm', R, up(arm) * 0.95); rotW(a, side + 'Arm', UP, -sg * 0.35 * w_); rotW(a, side + 'ForeArm', R, bend(arm) * 0.9); rotW(a, side + 'ForeArm', UP, -sg * 0.5 * bend(arm)); } }

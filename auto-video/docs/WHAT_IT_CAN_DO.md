@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.23 — sitting polish
+
+- **Any free chair in the scene**: with a sitting pose, the person now walks to the nearest free chair anywhere in the picture (not only a close one), as long as the pose is long enough to walk there and sit (about 1 second of sitting at least). If the pose is too short, the drawn chair appears where they stand.
+- **3D sitting faces the middle**: a person on the left half of the frame turns right, a person on the right half turns left, so sitting people always face into the picture in a 3/4 view.
+- **3D sitting on the floor**: knees go wide and low with the feet tucked in front (cross-legged), and low arms rest by the knees instead of coming up to the chin.
+- Known limit: in 3D, poses with hands to the face (cover face, sit and cry, ear hold, salute) do not yet reach the face exactly; 2D is correct.
+
 ## v1.54.22 — sitting finishing
 
 - **Uses the chair in the picture**: when you put a sitting pose (sit and think, legs crossed, sit and cry) on a person and there is a free chair in the scene nearby, they walk to that chair and sit on it. When the pose ends they stand up next to the chair (no jump back). With no chair nearby, the drawn chair appears as before.
