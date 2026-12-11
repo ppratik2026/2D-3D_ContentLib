@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { armTarget, faceFx } from './pose.js';
 import { setMarks } from './marks.js';
+import { actingOf, saccade } from './acting.js';
 
 export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar };
 const SKINS = ['#f1c79a', '#e5b07e', '#d79d6c', '#f6d2b0', '#c98d5e', '#eab98c'];
@@ -66,9 +67,9 @@ export function createFlatActor(scene, ch, tex) {
   const H = (kid ? 1.15 : old ? 1.55 : fem ? 1.6 : 1.68) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.68; /* size: user height adjust */ const O = outfit(ch);
   const skin = /^#[0-9a-f]{6}$/i.test(ch.skin_color || '') ? ch.skin_color : SKINS[Math.floor(hash(ch.id + 'skin') * SKINS.length)]; const hairC = old ? '#d9d9de' : ch.hair_color || '#1c1612';
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body); // body: bob / lean / sit offset
-  const legLen = 0.56 * k, thigh = legLen * 0.5, shin = legLen * 0.5, armU = 0.25 * k, armL = 0.24 * k, torsoH = 0.5 * k, torsoW = 0.36 * k, headR = 0.235 * k * (kid ? 1.1 : 1);
+  const legLen = 0.56 * k, thigh = legLen * 0.5, shin = legLen * 0.5, armU = 0.25 * k, armL = 0.24 * k, torsoH = 0.5 * k, torsoW = 0.36 * k * Math.max(0.75, Math.min(1.35, Number(ch.width) || 1)) /* v1.54.16 body width: slim … heavy */, headR = 0.235 * k * (kid ? 1.1 : 1);
   const hipY = legLen, chestY = hipY + torsoH, headY = chestY + headR * 0.82;
-  const a = { flat: true, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen };
+  const a = { flat: true, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen, _step: O.robe || (fem && /saree|sari|lehenga|ghaghra/i.test(`${ch.look || ''} ${ch.role || ''} ${ch.outfit || ''}`)) ? 0.72 : 1 }; /* long dress: shorter steps */
   // legs (back leg first, behind the body)
   const mkLimb = (len1, len2, w, color, z, handColor, foot) => { const top = new THREE.Group(); top.position.z = z; const up = bar(w, len1 + w, color); up.position.y = -len1 / 2; top.add(up);
     const knee = new THREE.Group(); knee.position.y = -len1; top.add(knee); const lo = bar(w, len2 + w, color); lo.position.y = -len2 / 2; knee.add(lo); const end = new THREE.Group(); end.position.y = -len2; knee.add(end);
@@ -79,6 +80,9 @@ export function createFlatActor(scene, ch, tex) {
   legB.top.position.set(-0.05 * k, hipY, -0.03); legF.top.position.set(0.05 * k, hipY, 0.03); body.add(legB.top, legF.top);
   const armW = 0.056 * k; const sleeve = O.coat || O.top;
   const armB = mkLimb(armU, armL, armW, O.robe ? INK : INK, -0.05, skin, false), armF = mkLimb(armU, armL, armW, INK, 0.06, skin, false);
+  for (const arm of [armB, armF]) { arm.hand = arm.end.children[0]; arm.hands = {}; const fing = (len, ang, x = 0) => { const g = new THREE.Group(); g.rotation.z = ang; const f = pill(0.024 * k, len, skin, 0.012, -0.001); f.position.set(x, -len / 2 - 0.02 * k, 0); g.add(f); return g; }; /* v1.54.16 hand shapes */
+    const palm = new THREE.Group(); [-0.45, -0.15, 0.15, 0.45].forEach((an, i) => palm.add(fing(i === 0 || i === 3 ? 0.062 * k : 0.075 * k, an))); palm.add(fing(0.05 * k, 1.25)); const point = new THREE.Group(); point.add(fing(0.085 * k, 0), fing(0.04 * k, 1.0));
+    const thumb = new THREE.Group(); const th = fing(0.06 * k, 0); thumb.add(th); thumb.userData.th = th; for (const [n, g] of Object.entries({ palm, point, thumb })) { g.visible = false; arm.end.add(g); arm.hands[n] = g; } }
   const shX = torsoW * 0.42; armB.top.position.set(-shX, chestY - 0.06 * k, -0.05); armF.top.position.set(shX, chestY - 0.06 * k, 0.06); body.add(armB.top, armF.top);
   // sleeves (short coloured part at the shoulder)
   for (const arm of [armB, armF]) { const sl = bar(armW * 2.1, armU * 0.55, arm === armB ? shade(sleeve, 0.8) : sleeve, 0.003); sl.position.y = -armU * 0.25; arm.top.add(sl); }
@@ -236,7 +240,7 @@ export function poseFlat(a, t, st) {
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
   a.o.position.copy(st.pos || new THREE.Vector3()); a.o.scale.set(face < 0 ? -1 : 1, 1, 1);
   const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male'); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
-  const LF = st.life || {}; const LIdle = LF.idle ?? 1, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
+  const AC = (a._act ||= actingOf(a.ch)); const LF = st.life || {}; const LIdle = (LF.idle ?? 1) * AC.idle, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
   const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
@@ -244,7 +248,7 @@ export function poseFlat(a, t, st) {
   const seat = Math.max(sit, ride);
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift
   let drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0;
-  if (moving && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1); // short cartoon steps: the standing leg stays almost straight
+  if (moving && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1) * (a._step || 1) * (AC.speed < 0.8 ? 0.85 : 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1); // short cartoon steps: the standing leg stays almost straight
     gaitP = (((dist / L) + (a.id.length % 7) * 0.13) % 1 + 1) % 1; if (WS?.jerk) gaitP = Math.floor(gaitP * 8) / 8;
     const foot = (u) => { u = ((u % 1) + 1) % 1; if (u < sF) return { x: S / 2 - (u / sF) * S, y: 0, st: true }; const v = (u - sF) / (1 - sF); const e = v * v * (3 - 2 * v); return { x: -S / 2 + e * S, y: lift * Math.sin(Math.PI * v), st: false }; };
     const fF = foot(gaitP), fB = foot(gaitP + 0.5); const roll = (u) => { u = ((u % 1) + 1) % 1; if (u < 0.14) return 0.32 * (1 - u / 0.14); if (u < sF && u > sF - 0.16) return -0.55 * ((u - (sF - 0.16)) / 0.16); if (u >= sF) { const v = (u - sF) / (1 - sF); return -0.55 * (1 - Math.min(1, v * 3)) + 0.18 * Math.sin(Math.PI * v); } return 0; }; rollF = roll(gaitP); rollB = roll(gaitP + 0.5); const reach = legL * 0.995; let hh = Infinity;
@@ -272,7 +276,10 @@ export function poseFlat(a, t, st) {
     if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
   if (WS?.hands && gait && !F && !B) { if (WS.hands === 'front') { F = { x: 0.2 * k, y: -0.16 * k }; B = { x: 0.26 * k, y: -0.14 * k }; } else if (WS.hands === 'chest') { F = { x: 0.08 * k, y: -0.06 * k }; B = { x: 0.12 * k, y: -0.05 * k }; } else if (WS.hands === 'back') { F = { x: -0.14 * k, y: -0.3 * k }; B = { x: -0.06 * k, y: -0.3 * k }; } }
-  if (st.talk && !F) { const c = Math.sin(t * 3.1), d = Math.sin(t * 5.3); F = { x: (0.22 + 0.06 * c) * k, y: (-0.12 + 0.08 * d) * k }; }
+  let shapeF = '', shapeB = ''; const em = (st.emph || 0) * (st.talk ? 1 : 0);
+  if (st.talk && !F) { const sp = AC.speed, gm = AC.gest, c = Math.sin(t * 3.1 * sp), d = Math.sin(t * 5.3 * sp); F = { x: (0.2 + 0.06 * c * gm + 0.07 * em * gm) * k, y: (-0.14 + 0.07 * d * gm + 0.13 * em * gm) * k }; if (em > 0.45) shapeF = 'palm'; /* v1.54.16 the hand rises on stressed words */
+    const tk = st.tk; if (tk && tk.k > 0) { const q = tk.k * Math.min(1, st.talk * 2); const T2 = tk.kind === 'open' ? { x: 0.27 * k, y: -0.03 * k } : tk.kind === 'chest' ? { x: 0.04 * k, y: -0.15 * k } : { x: 0.43 * k, y: -0.02 * k };
+      F = { x: lerp(F.x, T2.x, q), y: lerp(F.y, T2.y, q) }; if (q > 0.4) shapeF = tk.kind === 'point' ? 'point' : 'palm'; if (tk.kind === 'open' && !B) { B = { x: lerp(0.03 * k, 0.33 * k, q), y: lerp(-(P.armU + P.armL) * 0.97, -0.05 * k, q) }; if (q > 0.4) shapeB = 'palm'; } } }
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
@@ -287,25 +294,34 @@ export function poseFlat(a, t, st) {
     { const dl = ((PZ.lean || 0) * 0.35 + (PZ.nod || 0) * 0.25) * w_; if (dl) { /* v1.54.15 bend at the waist: the feet stay on the floor */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - dl;
       P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += dl; P.legB.top.rotation.z += dl; } } if (PZ.crouch && !seat) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_; }
+  { const xb = (AC.hunch || 0) * (seat > 0.5 || st.lie ? 0 : 1) + (AC.lean || 0) - (st.startle || 0) * 0.22; if (xb && !st.lie) { /* v1.54.16 personality (elder bends, proud leans back) + startle jolt, bent at the waist */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - xb;
+    P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += xb; P.legB.top.rotation.z += xb; } }
+  if (st.startle) { P.body.position.y += st.startle * 0.018 * k; if (!F) F = { x: 0.16 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; if (!B) B = { x: 0.2 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; }
+  if (AC.bounce && still && !st.talk) P.body.position.y += Math.abs(Math.sin(t * 4.2 + seed)) * 0.012 * k * AC.bounce;
   arm('F', F); arm('B', B); { const T_ = P.armB.top; T_.userData.z0 ??= T_.position.z; T_.position.z = bFront ? 0.075 : T_.userData.z0; }
+  { const GH = { point: 'point', wave: 'palm', namaste: 'palm', pray: 'palm', clap: 'palm', hands_up: 'palm', salute: 'palm', angry: 'fist', punch: 'fist', shock: 'palm', cower: 'palm' }; const gn = st.gesture?.name; /* v1.54.16 hand shapes */
+    const pzOn = PZ && PZ.w > 0.5; const hF = (pzOn && PZ.handF) || (gn && GH[gn]) || shapeF, hB = (pzOn && PZ.handB) || (gn && GH[gn] && gn !== 'point' ? GH[gn] : '') || shapeB;
+    for (const [A, hs] of [[P.armF, hF], [P.armB, hB]]) { if (!A.hands) continue; for (const [n, gq] of Object.entries(A.hands)) gq.visible = n === hs && !st.lie; A.hand.scale.setScalar(hs === 'fist' || hs === 'thumb' ? 1.15 : 1);
+      if (hs === 'thumb') A.hands.thumb.rotation.z = Math.PI - (P.body.rotation.z + A.top.rotation.z + A.knee.rotation.z); } }
   // head: tilt, nod, look; face
   P.head.rotation.z = -(g.tilt || 0) - (PZ ? (PZ.tilt || 0) * 0.45 * PZ.w - (PZ.wobble ? Math.sin(t * 9) * 0.13 * PZ.wobble * PZ.w : 0) : 0) + (st.talk ? Math.sin(t * 4.1) * 0.04 * st.talk : 0) + (gait ? Math.sin(gaitP * Math.PI * 4) * (r ? 0.05 : 0.03) : 0) + (still ? Math.sin(t * 0.83 + seed * 2) * 0.02 * LIdle : 0) - (st.nod || 0) * 0.16;
+  if (!back) P.head.rotation.z += (AC.chin || 0) - em * 0.09 * AC.gest + (st.startle || 0) * 0.12; /* v1.54.16 stressed words: a small nod; shy: head down; proud: chin up */
   if (WS) P.head.rotation.z += -(WS.headDown || 0) * 0.5 + (WS.headBob ? Math.sin(gaitP * Math.PI * 4) * 0.07 * WS.headBob : 0) + (WS.look ? Math.sin(t * 3.1) * 0.18 : 0);
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
   const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; const tq = face === 0 && !back ? Math.min(1, Math.abs(yaw) / 0.45) : 0; P.face.position.x = side ? FX.shift : tq * FX.shift * 0.6 * Math.sign(yaw || 1); P.torso.scale.x = 1 - 0.1 * tq; /* v1.32 three-quarter view while turning */
   const fe = faceFx(g.face || st.emotion || 'neutral', PZ); const emo = fe.base; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored'; /* v1.54.15 one face table for every character */
-  const LD = st.lookDir || ''; const scr = face < 0 ? -1 : 1; if (fe.tilt && !back) P.head.rotation.z -= fe.tilt * 0.45;
+  const LD = st.lookDir || ''; const sac = !LD && !back ? saccade(a.id, t) : { x: 0, y: 0 }; const scr = face < 0 ? -1 : 1; if (fe.tilt && !back) P.head.rotation.z -= fe.tilt * 0.45;
   if (LD === 'up' || LD === 'roll_eyes') P.head.rotation.z += 0.16 * (face === 0 ? 0 : 1); else if (LD === 'down') P.head.rotation.z -= 0.24;
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
   if (P.bags) P.bags.visible = tired && !back;
   const gq = ((t + seed * 3) % 7), glance = still && !st.talk && g.look == null && st.look == null && !LD ? (gq < 1.2 ? Math.sin((Math.PI * gq) / 1.2) : 0) * (Math.floor((t + seed * 3) / 7) % 2 ? 1 : -1) * 0.6 * LIdle : 0;
   const lookD = LD === 'left' ? -scr : LD === 'right' ? scr : LD === 'around' ? Math.sin(t * 2.2) : LD === 'side_eye' ? (face === 0 ? 1 : -0.9) : LD === 'roll_eyes' ? Math.cos(t * 2.4) * 0.5 : LD === 'camera' ? (face === 0 ? 0 : -0.35) : null;
-  const look = Math.max(-1.2, Math.min(1.2, glance + (lookD != null ? lookD : g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0)));
-  const eyeDy = (LD === 'up' ? 0.022 : LD === 'roll_eyes' ? 0.03 : LD === 'down' ? -0.02 : 0) * k; P.eyes.forEach((e, i) => { e.userData.y0 ??= e.position.y; e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; e.position.y = e.userData.y0 + eyeDy; });
-  const eyeMode = fe.eyes || (LD === 'side_eye' ? 'half' : ''); P.lids.forEach((l, i) => { const bl = eyeMode === 'closed' ? 1 : eyeMode === 'wink' ? (i ? 0 : 1) : eyeMode === 'wide' ? 0 : eyeMode === 'half' ? Math.max(0.5, blink) : blink; l.scale.y = Math.max(0.01, bl); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - bl * FX.lidDrop; });
+  const look = Math.max(-1.2, Math.min(1.2, glance + sac.x + (AC.look && lookD == null ? AC.look : 0) + (lookD != null ? lookD : g.look != null ? g.look : face === 0 ? 0 : 0.45) + (PZ ? (PZ.turn || 0) * PZ.w * (face < 0 ? -1 : 1) : 0)));
+  const eyeDy = ((LD === 'up' ? 0.022 : LD === 'roll_eyes' ? 0.03 : LD === 'down' ? -0.02 : 0) + sac.y * 0.012 + (AC.look ? -0.008 : 0)) * k; /* v1.54.16 tiny eye movements */ P.eyes.forEach((e, i) => { e.userData.y0 ??= e.position.y; e.position.x = (i ? 1 : -1) * FX.eyeX + look * FX.look; e.position.y = e.userData.y0 + eyeDy; });
+  const eyeMode = (st.startle || 0) > 0.25 ? 'wide' : fe.eyes || (LD === 'side_eye' ? 'half' : ''); P.lids.forEach((l, i) => { const bl = eyeMode === 'closed' ? 1 : eyeMode === 'wink' ? (i ? 0 : 1) : eyeMode === 'wide' ? 0 : eyeMode === 'half' ? Math.max(0.5, blink) : blink; l.scale.y = Math.max(0.01, bl); l.position.x = P.eyes[i].position.x; l.position.y = FX.lidY - bl * FX.lidDrop; });
   const browA = FX.browBase + (fe.browTilt != null ? fe.browTilt * 0.4 : emo === 'angry' ? 0.3 : emo === 'sad' || emo === 'scared' || emo === 'worried' ? -0.38 : emo === 'surprised' ? -0.1 : tired ? -0.05 : 0);
-  const bOne = fe.browOne || (LD === 'side_eye' ? 0.6 : 0); P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0) + (fe.browUp ? fe.browUp * FX.browUp * 1.4 : 0) + (bOne && i === 1 ? FX.browUp * 1.6 * bOne : 0) + eyeDy * 0.6; });
+  const bOne = fe.browOne || (LD === 'side_eye' ? 0.6 : 0); P.brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * browA; b.position.x = P.eyes[i].position.x; b.position.y = FX.browY + (emo === 'surprised' ? FX.browUp : 0) - (tired ? FX.browUp * 0.4 : 0) + (fe.browUp ? fe.browUp * FX.browUp * 1.4 : 0) + (bOne && i === 1 ? FX.browUp * 1.6 * bOne : 0) + eyeDy * 0.6 + (em * 0.8 + (st.startle || 0)) * FX.browUp; });
   if (P.tears) { const on = !back; P.tears.forEach((d, i) => { d.visible = on && !!fe.tears; if (d.visible) { const q = ((t * 0.9 + i * 0.37) % 1); d.position.x = P.eyes[i].position.x; d.position.y = FX.eyeY - 0.03 * k - q * 0.09 * k; d.material.opacity = 0.95 * (1 - q * 0.7); } });
     P.sweat.visible = !!fe.sweat; if (P.sweat.visible) P.sweat.position.y = P.headR * (0.55 - ((t * 0.35) % 1) * 0.4); P.anger.visible = !back && !!fe.anger; if (P.anger.visible) P.anger.scale.setScalar(1 + 0.12 * Math.sin(t * 9));
     P.cheeks.forEach((c) => { const bl = fe.blush || 0; c.material.opacity = 0.45 + 0.45 * bl; c.scale.set(1 + bl * 0.9, 1 + bl * 0.5, 1); }); }
@@ -315,7 +331,8 @@ export function poseFlat(a, t, st) {
   if (P.smileNeutral) { const neutral = !down && !(emo === 'happy' || emo === 'laugh' || fe.smirk) && open < 0.12; P.smileNeutral.visible = neutral; if (neutral) P.smile.visible = false; P.smileNeutral.position.x = look * FX.mouthShift; }
   P.smile.position.x = look * FX.mouthShift + (fe.smirk ? 0.025 * k * fe.smirk : 0);
   const vw = st.vw || 0, vr = st.vr || 0; /* mouth shape from the sound: wide (ee / s) or round (oo / o) */
-  if (a._teeth) a._teeth.visible = vw > 0.25 && open > 0.2;
+  if (a._teeth) a._teeth.visible = !back && ((vw > 0.25 && open > 0.2) || ((emo === 'angry' || emo === 'laugh' || fe.base === 'laugh') && open > 0.15)); /* v1.54.16 angry / laughing: teeth show */
+  if (st.vw != null && mouth < 0.05 && (st.talk || 0) > 0.2 && P.smileNeutral && !down) { P.smileNeutral.visible = true; P.smile.visible = false; } /* lips pressed together between words (m, b, p) */
   P.mouthO.visible = open >= 0.12; P.mouthO.scale.set((0.8 + open * 0.4) * (1 + vw * 0.5 - vr * 0.38), (0.25 + open * 1.0) * (1 - vw * 0.25 + vr * 0.3), 1); P.mouthO.position.x = look * FX.mouthShift;
   if (LSq && PZ && (PZ.jump || PZ.crouch) && PZ._d) { const q = (t - PZ._t0) / Math.max(0.3, PZ._d); const land = (x) => Math.max(0, 1 - Math.abs(x) / 0.08); const s_ = (land(q - 0.04) + land(q - 0.94)) * 0.12 * LSq - (PZ.jump ? Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 0.1) / 0.8)))) * 0.08 * LSq * PZ.jump : 0); a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.6; } /* v1.31 squash & stretch */
   if (LSw && a._sw) { const sp = (a._sp ||= { t, ang: 0, v: 0 }); let dt = t - sp.t; if (dt < 0 || dt > 0.25) { sp.ang = 0; sp.v = 0; dt = 0; } sp.t = t; /* v1.31 hair / tie / bag / dupatta swing (spring) */

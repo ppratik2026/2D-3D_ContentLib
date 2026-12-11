@@ -187,6 +187,10 @@ export function mixAll(tl, mood, outFile) {
     const a = Math.floor((l.start - 0.25) * SR), b = Math.floor((l.end + 0.35) * SR);
     for (let i = Math.max(0, a); i < Math.min(n, b); i++) duck[i] = 0.32;
   }
+  // v1.54.16 a soft breath before a line (after a pause) and cloth rustle when someone strikes a pose — Life & motion → Breaths (0 = off)
+  { const BR = Math.max(0, Number(tl.edits?.life?.breath ?? 1)); if (BR > 0) { const byChar = {}; const breath = (len) => { const k = Math.floor(len * SR), o = new Float32Array(k); let a = 0, b = 0; for (let i = 0; i < k; i++) { const w = noise(); a += 0.12 * (w - a); b += 0.5 * (a - b); const q = i / k; o[i] = (a - b * 0.6) * Math.sin(Math.PI * q) ** 1.5; } return o; };
+    for (const l of [...tl.lines].sort((x, y) => x.start - y.start)) { if ((MX.mutedLines || []).includes(l.id)) continue; const prev = byChar[l.char]; byChar[l.char] = l.end; if (l.start < 0.5 || (prev != null && l.start - prev < 0.9)) continue; add(mix, breath(0.34), l.start - 0.4, 0.09 * BR * vol('voice')); }
+    for (const p of tl.edits?.poses || []) { const sc = tl.scenes[p.scene]; if (!sc || p.line) continue; const k = Math.floor(0.22 * SR), o = new Float32Array(k); let a = 0; for (let i = 0; i < k; i++) { a += 0.35 * (noise() - a); o[i] = a * Math.sin(Math.PI * i / k); } add(mix, o, sc.start + (Number(p.at) || 0), 0.05 * BR); } } }
   lowpass(duck, 0.0004);
   let music; if (MX.musicWav) { try { const w = readWav(MX.musicWav); const r = w.rate / SR; music = new Float32Array(n); const len = Math.floor(w.samples.length / r); for (let i = 0; i < n; i++) music[i] = w.samples[Math.floor((i % Math.max(1, len)) * r)] * 0.7; } catch { music = null; } } /* your own music file (loops) */
   if (MX.bgOn === false) music = new Float32Array(n); /* v1.50 no background music (only the Music-track clips you add) */
@@ -202,6 +206,9 @@ export function mixAll(tl, mood, outFile) {
   for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv; }
   const fvol = vol('sfx'); const base = fvol !== 1 ? mix.slice() : null; /* everything added after this line is ambience / effects */
   const clean = MX.clean !== false; const pre = clean ? mix.slice() : null; /* v1.51 clean sound: only your dialogue, your music and the sounds you add yourself */
+  // v1.54.16 room tone: a very soft air bed indoors so silence never sounds dead
+  for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`); if (!indoor) continue;
+    const k = Math.ceil((sc.end - sc.start) * SR), o = new Float32Array(k); let a = 0; for (let i = 0; i < k; i++) { a += 0.01 * (noise() - a); o[i] = a * Math.min(1, i / SR / 0.5, (k - i) / SR / 0.5); } add(mix, o, sc.start, 0.12); }
   // ambience per scene
   for (const sc of tl.scenes) {
     const d = sc.end - sc.start + 0.6; const fade = (x) => { for (let i = 0; i < x.length; i++) { const tt = i / SR; x[i] *= Math.min(1, tt / 0.6, (x.length / SR - tt) / 0.6); } return x; };

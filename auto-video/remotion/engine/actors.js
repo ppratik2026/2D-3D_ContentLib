@@ -6,6 +6,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { faceFx } from './pose.js';
 import { setMarks } from './marks.js';
+import { actingOf } from './acting.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -251,7 +252,10 @@ export function poseActor(a, t, st) {
     if (!st.gesture) { if (st.pillion) { arm('Right', 0.35 * r, 0.7 * r, 0.3 * r); arm('Left', 0.35 * r, 0.7 * r, 0.3 * r); } else if (st.rideType === 'horse') { arm('Right', 0.75 * r, 0.9 * r, 0.35 * r); arm('Left', 0.75 * r, 0.9 * r, 0.35 * r); } else { arm('Right', 1.15 * r, 0.35 * r, 0.25 * r); arm('Left', 1.15 * r, 0.35 * r, 0.25 * r); } } }
   if (st.lie && !st.gesture && mk < 0.5) { arm('Right', 0.05, 0.25, -0.15); arm('Left', 0.05, 0.25, -0.15); }
   if (s > 0.5 && !st.gesture) { arm('Right', 0.35 * s, 0.6 * s, 0.25 * s); arm('Left', 0.35 * s, 0.6 * s, 0.25 * s); }
-  if (st.talk && !a.talkAct && mk < 0.99) { const k = st.talk * (1 - mk); arm('Right', (0.3 + 0.12 * Math.sin(t * 3.1)) * k, (0.8 + 0.3 * Math.sin(t * 5.3)) * k, 0.15 * k); }
+  const AC = (a._act ||= actingOf(a.ch)); const em = st.talk ? st.emph || 0 : 0; /* v1.54.16 personality + acting while speaking */
+  if (st.talk && !a.talkAct && mk < 0.99) { const k = st.talk * (1 - mk), gm = AC.gest, sp = AC.speed; arm('Right', (0.3 + 0.12 * Math.sin(t * 3.1 * sp) * gm + 0.25 * em * gm) * k, (0.8 + 0.3 * Math.sin(t * 5.3 * sp) * gm) * k, 0.15 * k);
+    const tk = st.tk; if (tk && tk.k > 0 && !st.gesture) { const q = tk.k * k; if (tk.kind === 'point') arm('Right', 0.9 * q, -0.6 * q, 0); else if (tk.kind === 'chest') arm('Right', 0.1 * q, 1.0 * q, 0.55 * q); else { arm('Right', 0.35 * q, 0.2 * q, -0.2 * q); arm('Left', 0.6 * q, 0.9 * q, -0.2 * q); } } }
+  if (mk < 0.5) { if (AC.hunch && !(st.sit > 0.5)) rotW(a, 'Spine1', R, AC.hunch * 1.1); if (AC.lean) rotW(a, 'Spine1', R, AC.lean * 1.2); if (st.startle) { rotW(a, 'Spine1', R, -0.22 * st.startle); arm('Right', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); arm('Left', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); } }
   const g = st.gesture; let face = st.emotion || 'neutral';
   if (g) { const k = g.k, n = g.name;
     if (n === 'wave') { rotW(a, 'RightArm', F, -2.2 * k); rotW(a, 'RightForeArm', F, (-0.3 + 0.4 * Math.sin(t * 12)) * k); face = 'happy'; }
@@ -328,7 +332,7 @@ export function poseActor(a, t, st) {
     let ang = Math.atan2(hf.x * d.z - hf.z * d.x, hf.x * d.x + hf.z * d.z); ang = -Math.max(-1.2, Math.min(1.2, ang));
     ang *= 1 - 0.75 * mk; rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55);
     if (LD === 'up' || LD === 'roll_eyes') rotW(a, 'Head', R, -0.32 * (1 - mk)); else if (LD === 'down') rotW(a, 'Head', R, 0.42 * (1 - mk)); }
-  if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1) * 0.04 * st.talk);
+  if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1 * AC.speed) * 0.04 * st.talk + em * 0.09 * AC.gest); if (AC.chin) rotW(a, 'Head', R, -AC.chin * 0.9);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
     const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75; /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
@@ -342,7 +346,7 @@ export function poseActor(a, t, st) {
   // face
   const fe = faceFx(face, PZ); const FB = fe.base; /* v1.54.15 the same face table as the flat characters */ if (fe.tilt) rotW(a, 'Head', F, fe.tilt * 0.3);
   const mouth = Math.max(st.mouth || 0, fe.mouth && !(st.mouth > 0.02) ? fe.mouth * 0.6 : 0); const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : FB === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0;
-  if (fe.eyes === 'closed') blink = 1; else if (fe.eyes === 'wink') blink = 0.6; else if (fe.eyes === 'wide') blink = 0; else if (fe.eyes === 'half' || st.lookDir === 'side_eye') blink = Math.max(0.45, blink);
+  if (fe.eyes === 'closed') blink = 1; else if (fe.eyes === 'wink') blink = 0.6; else if (fe.eyes === 'wide' || (st.startle || 0) > 0.25) blink = 0; else if (fe.eyes === 'half' || st.lookDir === 'side_eye') blink = Math.max(0.45, blink);
   if (a.vrm) { const em = a.vrm.expressionManager;
     if (em) { for (const v of VOW) em.setValue(v, 0);
       if (mouth > 0.02 && st.vw != null) { const wd = st.vw || 0, rd = st.vr || 0, o = Math.min(1, mouth * 1.1); em.setValue('aa', o * (1 - 0.6 * Math.max(wd, rd))); em.setValue('ee', o * wd * 0.8); em.setValue('ih', o * wd * 0.4); em.setValue('ou', o * rd * 0.8); em.setValue('oh', o * rd * 0.5); }

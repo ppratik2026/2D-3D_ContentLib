@@ -15,6 +15,7 @@ const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], pol
 
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
+import { emphAt, talkKind, startle } from './acting.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
@@ -199,7 +200,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       const others = Object.keys(st).filter((x) => x !== id && st[x].visible);
       const lookId = line && line.char !== id && st[line.char]?.visible ? line.char : lastLine && lastLine.char !== id && st[lastLine.char]?.visible ? lastLine.char : others[0];
       s.look = lookId ? headPos(actors[lookId]).clone() : null;
-      if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.vw = line.vw?.[f] || 0; s.vr = line.vr?.[f] || 0; s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
+      if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.vw = line.vw?.[f] || 0; s.vr = line.vr?.[f] || 0; s.emph = emphAt(line, t); s.tk = talkKind(line, t); if (/surprised|scared|shocked/.test(line.emotion || '')) s.startle = startle(t - line.start); s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) s.emotion = lastLine.emotion;
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop();
       { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) s.moves = ml; }

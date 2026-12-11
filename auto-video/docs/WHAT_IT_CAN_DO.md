@@ -616,6 +616,19 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.16 — characters feel more alive
+
+- **Talking with feeling**: hands and head move on the loud words of a line. A question ends with open palms. "I / main / mera" touches the chest, and "you / tum / aap" points at the other person.
+- **Eyes**: small quick eye movements while talking and listening, so the eyes never look frozen.
+- **Hand shapes** (flat characters): pointing finger, thumbs up, fist and open palm, chosen by the pose (point, scold, shh, thumbs up, angry fist, victory, namaste…) and while talking.
+- **How they act (personality)**: Character Designer → "How they act". Choose normal, energetic, shy, elder, kid, proud or calm. Without a choice it is guessed from age and role (old → elder, child → kid). For example, shy people look down and move less, elders stoop and move slowly, and kids bounce.
+- **Mouth**: teeth show when angry or laughing, and lips close between words.
+- **Reactions**: a shocked, scared or surprised line makes the speaker flinch ("!") with wide eyes and raised brows. People listening react a moment later.
+- **Light**: flat characters take a little of the scene's light colour (warm in the evening, blue at night).
+- **Sounds**: a soft breath before a line after a pause, and a cloth rustle when someone strikes a pose. Turn them off with Life & motion → "Breaths & cloth sounds" = 0. Indoor scenes get a quiet room tone.
+- **Body builds**: a character's width (thin to broad) changes the flat body too. Saree, lehenga and robe characters take shorter steps.
+- Works on flat characters and 3D characters (talking, personality, reactions). Hand shapes and lips-between-words are flat only.
+
 ## v1.54.15 — more faces, looks and Indian poses; flat poses fixed
 
 - **Face** (Palette → Poses → Face): 24 faces. The 8 old ones plus laugh, cry, shy, love, proud, smirk, confused, disgust, shocked, nervous, embarrassed, sleepy, bored, excited, determined, furious.

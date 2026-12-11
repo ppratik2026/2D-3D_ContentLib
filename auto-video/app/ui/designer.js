@@ -22,6 +22,7 @@ function form() { const c = D.c; const sel = (k, lab) => `<label>${lab}<select d
     <div class="row">${sel('glasses', 'Glasses')}${sel('beard', 'Beard / moustache')}${sel('bag', 'Bag')}${sel('tie', 'Tie')}</div>
     <div class="dzcolors">${COLORS.map(([k, l]) => `<label>${l}<input type="color" data-k="${k}" value="${esc(c[k] || DEF[k])}"></label>`).join('')}</div>
     <div class="chips dzskin">${SKIN.map((s) => `<span class="chip" data-skin="${s}" style="background:${s};color:#222">skin</span>`).join('')}</div>
+    <label>How they act (personality)<select data-k="acting"><option value="">Auto (from age / personality)</option>${Object.entries(window.AVDesigner?.acting || {}).map(([k, v]) => `<option value="${k}"${c.acting === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
     <label>How they walk<select data-k="walk_style">${Object.entries(window.AVDesigner?.walkStyles || { normal: { label: 'Normal' } }).map(([k, v]) => `<option value="${k}"${(c.walk_style || 'normal') === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
     ${puppetForm(c)}
     <label>Voice<select data-k="voice"><option value="">Auto (by gender / age)</option>${(VOICES || []).map((v) => `<option value="${esc(v.id)}"${v.id === c.voice ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>`; }

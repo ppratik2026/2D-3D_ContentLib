@@ -76,7 +76,12 @@ export const POSE_PRESETS = {
   head_wobble: { label: '🙂 Head wobble (haan ji)', wobble: 1, emotion: 'happy' },
   scold: { label: '☝ Scold (finger up)', armF: { ang: 135, ext: 0.9 }, emotion: 'angry', browTilt: 0.8, lean: 0.15, mouth: 0.4, wobble: 0.6 },
   shh: { label: '🤫 Shh (finger on lips)', armF: { ang: 122, ext: 0.36 }, eyes: 'half', browOne: 0.6 },
-  thumbs_up: { label: '👍 All good (fist up)', armF: { ang: 92, ext: 0.55 }, emotion: 'happy', mouth: 0.2 } };
+  thumbs_up: { label: '👍 Thumbs up / all good', armF: { ang: 92, ext: 0.55 }, emotion: 'happy', mouth: 0.2 } };
+// v1.54.16 hand shapes of the presets ('' = round hand): palm, point, fist, thumb
+{ const HS = { hands_up: ['palm', 'palm'], wave_high: ['palm'], point: ['point'], victory: ['fist', 'fist'], shrug: ['palm', 'palm'], arms_open: ['palm', 'palm'], jump: ['palm', 'palm'], surrender: ['palm', 'palm'], namaste: ['palm', 'palm'], stop_hand: ['palm'], salute: ['palm'],
+    call_out: ['palm'], dance: ['palm', 'palm'], stretch: ['fist', 'fist'], angry_fist: ['fist', 'fist'], scared: ['palm', 'palm'], shocked: ['palm', 'palm'], excited: ['fist', 'fist'], begging: ['palm', 'palm'], disgust: ['palm'], determined: ['fist'],
+    blessing: ['palm'], scold: ['point'], shh: ['point'], thumbs_up: ['thumb'], ear_hold: ['fist', 'fist'], cover_face: ['palm', 'palm'], worried: ['fist', 'fist'] };
+  for (const [k, [f, b]] of Object.entries(HS)) if (POSE_PRESETS[k]) { POSE_PRESETS[k].handF = f; if (b) POSE_PRESETS[k].handB = b; } }
 // v1.54.15 faces for every kind of character: an emotion name → the base face + extras (eyes, brows, blush, tears, sweat, marks above the head)
 // eyes: ''|'closed'|'wide'|'wink'|'half' · marks: hearts, question, exclaim, zzz, sparkle, anger, sweat, tears (drawn as stickers, so 3D / picture characters show them too)
 export const FACE_FX = {

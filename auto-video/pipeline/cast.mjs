@@ -9,7 +9,7 @@ const FILE = path.join(STATE, 'cast.json');
 const read = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return []; } };
 const write = (list) => fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'char';
-export const LOOK_FIELDS = ['name', 'gender', 'age', 'role', 'look', 'skin_color', 'hat', 'hat_color', 'top_color', 'bottom_color', 'hair_color', 'personality', 'size', 'width', 'shoes_color', 'glasses', 'bag', 'bag_color', 'beard', 'hair_style', 'outfit', 'coat_color', 'tie', 'tie_color', 'puppet', 'walk_style', 'bean_clothes', 'look_style'];
+export const LOOK_FIELDS = ['name', 'gender', 'age', 'role', 'look', 'skin_color', 'hat', 'hat_color', 'top_color', 'bottom_color', 'hair_color', 'personality', 'size', 'width', 'shoes_color', 'glasses', 'bag', 'bag_color', 'beard', 'hair_style', 'outfit', 'coat_color', 'tie', 'tie_color', 'puppet', 'walk_style', 'acting', 'bean_clothes', 'look_style'];
 
 export function listCast() { return read().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')); }
 // a 3D model from the Characters tab used as a story character ("model:<id>"): the story keeps it and it is played by that model

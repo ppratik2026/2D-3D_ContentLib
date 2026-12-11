@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createFlatActor, poseFlat, WALK_STYLES } from '../../remotion/engine/flat.js';
 import { createBeanActor } from '../../remotion/engine/bean.js';
+import { ACTING } from '../../remotion/engine/acting.js';
 
 const TEX = new Map(); const loader = new THREE.TextureLoader(); // v1.28 PNG character pictures
 const purl = (f) => (/^(av|https?|data|file):/.test(f) ? f : 'av://data/' + String(f).split('/').map(encodeURIComponent).join('/'));
@@ -18,7 +19,7 @@ function draw(v, ch, o_ = {}) { const o = ch?.look_style === 'bean' && !ch?.pupp
   v.renderer.render(v.scene, v.cam); }
 let thumbCanvas = null; const THUMBS = new Map();
 window.AVDesigner = {
-  walkStyles: WALK_STYLES,
+  walkStyles: WALK_STYLES, acting: ACTING,
   prepare(ch) { return new Promise((ok) => { let n = 0; const go = () => { const tx = texOf(ch); if (!tx || tx._all || ++n > 60) ok(true); else setTimeout(go, 100); }; go(); }); },
   render(canvas, ch, o) { try { draw(viewOf(canvas), ch, o); return true; } catch (e) { console.warn('designer', e); return false; } },
   // thumbnails are drawn once per look and kept (lists with many characters open fast); turned into blob URLs so the browser decodes each picture once
