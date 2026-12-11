@@ -238,6 +238,8 @@ export function poseActor(a, t, st) {
   for (const m of MV) { m.act.weight = m.k * norm; m.act.time = m.time; a.mvOn.push(m.act); }
   if (!a._legRest) { a._legRest = {}; for (const b of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'Spine', 'Spine1', 'Hips']) if (a.bones[b]) a._legRest[b] = a.bones[b].quaternion.clone(); }
   a.mix.update(0); a.bones.Hips.position.copy(a.hipRest); if (a.jaw) a.jaw.quaternion.copy(a.jawRest);
+  if (!a._base) { a._base = {}; a._last = {}; for (const [k, b] of Object.entries(a.bones)) if (b?.quaternion) a._base[k] = b.quaternion.clone(); } /* v1.54.22 a bone the clip doesn't move is put back each frame, so poses never pile up */
+  else for (const [k, b] of Object.entries(a.bones)) { const l = a._last[k]; if (b?.quaternion && l && a._base[k] && b.quaternion.equals(l)) b.quaternion.copy(a._base[k]); }
   if (st.lie && mk < 0.5) { for (const [b, q] of Object.entries(a._legRest)) a.bones[b].quaternion.copy(q); } // lying: straight legs and back
   a.o.position.copy(st.pos); a.o.position.y += a.yLift || 0; a.o.rotation.set(0, st.yaw + a.yawOffset, 0);
   const { F, R } = dirs(st.yaw);
@@ -251,8 +253,14 @@ export function poseActor(a, t, st) {
       const seatY = Math.max(0.25, (a.hipY - st.drop) - 0.06 * (a.height || 1.7)), g = a._chair; g.visible = true; g.position.set(a.o.position.x, a.o.position.y + st.drop * s - (a.yLift || 0) + seatY, a.o.position.z); g.rotation.set(0, Math.atan2(F.x, F.z), 0);
       for (const l of a._chairLegs) { l.scale.y = seatY; l.position.y = -seatY / 2 - 0.05; } a._chairOn = true; }
 
-    if (st.floorSit) { for (const side of ['Left', 'Right']) { const o_ = side === 'Left' ? -1 : 1; rotW(a, side + 'UpLeg', R, 1.35 * s); rotW(a, side + 'UpLeg', F, o_ * 0.55 * s); rotW(a, side + 'Leg', R, -2.5 * s); } } /* v1.54.21 sit on the floor: knees out, shins folded in */
+    if (st.floorSit) { for (const side of ['Left', 'Right']) { const o_ = side === 'Left' ? -1 : 1; /* v1.54.22 cross-legged: thighs forward and out, shins folded across in front */
+        rotW(a, side + 'UpLeg', R, 1.45 * s); rotW(a, side + 'UpLeg', UP, -o_ * 0.75 * s);
+        const ub = a.bones[side + 'UpLeg'], lb = a.bones[side + 'Leg'], fb = a.bones[side + 'Foot'], ob = a.bones[(side === 'Left' ? 'Right' : 'Left') + 'UpLeg']; if (ub && lb && fb && ob) { ub.updateWorldMatrix(true, true); /* point the shin back across, in front of the other hip */
+          const hp = ub.getWorldPosition(V3()), kp = lb.getWorldPosition(V3()), fp = fb.getWorldPosition(V3()), op = ob.getWorldPosition(V3()); const th = kp.clone().sub(hp); th.y = 0; th.normalize(); const toO = op.clone().sub(hp); toO.y = 0; toO.normalize();
+          const want = th.clone().multiplyScalar(-0.75).addScaledVector(toO, 0.65).add(V3(0, -0.12, 0)).normalize(); const cur = fp.clone().sub(kp).normalize(); const rq = new THREE.Quaternion().setFromUnitVectors(cur, want); const pw = lb.parent.getWorldQuaternion(new THREE.Quaternion()), bw = lb.getWorldQuaternion(new THREE.Quaternion());
+          const tgt = new THREE.Quaternion().slerpQuaternions(bw, rq.clone().multiply(bw), Math.min(1, s)); lb.quaternion.copy(pw.invert().multiply(tgt)); } } }
     else for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.5 * s); rotW(a, side + 'Leg', R, -1.45 * s); }
+    if (!st.floorSit && st.pose?.legs === 'cross' && s > 0.5) { rotW(a, 'RightUpLeg', R, 0.32 * s); rotW(a, 'RightUpLeg', UP, 0.5 * s); rotW(a, 'RightLeg', R, 0.35 * s); } /* v1.54.22 one leg over the other (3D) */
     rotW(a, 'Spine', R, -0.04 * s); }
   const arm = (side, up, fore, inward = 0) => { rotW(a, side + 'Arm', R, up); if (inward) rotW(a, side + 'Arm', UP, (side === 'Right' ? 1 : -1) * inward); rotW(a, side + 'ForeArm', R, fore); };
   if (st.ride && mk < 0.99) { const r = st.ride * (1 - mk); for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * r); rotW(a, side + 'Leg', R, -1.05 * r); }
@@ -384,6 +392,7 @@ export function poseActor(a, t, st) {
   a.o.updateMatrixWorld(true);
   { const mk_ = fe.marks; if (mk_.length || a._marks) { const hp = headPos(a); setMarks(a, a.o, mk_, a.o.worldToLocal(hp.clone()), (a.hipY || 0.9) * 0.16, t, 0); } } /* stickers: hearts, ?, !, zzz, tears, sweat, anger */
   if (a._chair?.visible && a.bones.LeftUpLeg && a.bones.LeftLeg && a.bones.RightUpLeg && a.bones.RightLeg) { const kn = (sd) => a.bones[sd + 'Leg'].getWorldPosition(V3()), sd = kn('Left').y <= kn('Right').y ? 'Left' : 'Right', d = kn(sd).sub(a.bones[sd + 'UpLeg'].getWorldPosition(V3())); /* the lower (resting) thigh */ const pq = a._chair.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); d.applyQuaternion(pq); d.y = 0; if (d.lengthSq() > 1e-6) a._chair.rotation.set(0, Math.atan2(d.x, d.z), 0); } /* v1.54.21 the chair faces where the knees point */
+  for (const [k, b] of Object.entries(a.bones)) if (b?.quaternion) (a._last[k] ||= new THREE.Quaternion()).copy(b.quaternion);
 }
 export const headPos = (a) => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode('head') : a.bones.Head; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };
 export const footPos = (a, side = 'Right') => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode(side.toLowerCase() + 'Foot') : a.bones[side + 'Foot']; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };

@@ -267,7 +267,7 @@ export function poseFlat(a, t, st) {
   const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
-  const PZ0 = st.pose && st.pose.w > 0.3 && !st.lie ? st.pose : null, pSit = PZ0 && (PZ0.sit === 'chair' || PZ0.sit === 'floor') ? Math.min(1, PZ0.w) : 0; /* v1.54.20 sitting poses */
+  const PZ0 = st.pose && st.pose.w > 0.3 && !st.lie ? st.pose : null, pSit = PZ0 && !st.poseSeat && (PZ0.sit === 'chair' || PZ0.sit === 'floor') ? Math.min(1, PZ0.w) : 0; /* v1.54.22 poseSeat: sitting on a chair in the picture (st.sit does it) */ /* v1.54.20 sitting poses */
   const sit = Math.max(st.sit || 0, pSit), ride = st.ride || 0; let hipF = 0, hipB = 0, kneeF = 0, kneeB = 0;
   const seat = Math.max(sit, ride);
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift

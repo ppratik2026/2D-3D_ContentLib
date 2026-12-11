@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.22 — sitting finishing
+
+- **Uses the chair in the picture**: when you put a sitting pose (sit and think, legs crossed, sit and cry) on a person and there is a free chair in the scene nearby, they walk to that chair and sit on it. When the pose ends they stand up next to the chair (no jump back). With no chair nearby, the drawn chair appears as before.
+- **3D sitting**: sitting poses turn the person to a 3/4 view towards the camera, so the body and legs read clearly; legs crossed puts one leg over the other; sitting on the floor puts the hips on the ground with the legs folded in front.
+- **3D poses no longer pile up**: before, after a few poses a 3D person could keep bent legs or raised arms. Every frame now starts from the normal body, so a pose looks the same every time and goes away fully when it ends.
+
 ## v1.54.21 — sitting looks right
 
 - **Chair**: a sitting pose (sit and think, legs crossed, sit and cry) now puts a real wooden chair with a back rest under the person, sized to their body (child, old, heavy, saree all checked). Sitting on a chair that is already in the picture (the **sit** move) is unchanged.
