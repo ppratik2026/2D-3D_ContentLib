@@ -278,7 +278,7 @@ export function poseFlat(a, t, st) {
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose: arms where the user put them
   if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w + ((PZ.wa ?? PZ.w) - PZ.w) * LOv; /* v1.31 anticipation + overshoot on the arms */ const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
-    if (PZ.armF) F = mix(F || hang, armTarget(PZ.armF, Lr)); if (PZ.armB) { const tg = armTarget(PZ.armB, Lr); B = mix(B || hang, { x: tg.x - (P.shoulderF.x - P.shoulderB.x), y: tg.y }); }
+    if (PZ.armF) F = mix(F || hang, armTarget(PZ.armF, Lr)); if (PZ.armB) { const tg = armTarget(PZ.armB, Lr); B = mix(B || hang, { x: (PZ.armB.back ? -tg.x : tg.x) - (P.shoulderF.x - P.shoulderB.x), y: tg.y }); } /* v1.54.14 back: the far arm opens backwards, so both arms show from the side */
     if (PZ.lean) P.body.rotation.z -= PZ.lean * 0.35 * w_; if (PZ.nod) P.body.rotation.z -= PZ.nod * 0.25 * w_; if (PZ.crouch && !seat) { const c_ = PZ.crouch * w_; P.body.position.y -= c_ * 0.11 * k; P.legF.top.rotation.z += 0.6 * c_; P.legB.top.rotation.z += 0.5 * c_; P.legF.knee.rotation.z -= 1.1 * c_; P.legB.knee.rotation.z -= 1.0 * c_; P.legF.end.rotation.z += 0.5 * c_; P.legB.end.rotation.z += 0.5 * c_; }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_; }
   arm('F', F); arm('B', B);

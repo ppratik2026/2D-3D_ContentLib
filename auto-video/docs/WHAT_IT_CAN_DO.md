@@ -607,3 +607,11 @@ The story is written out like a screenplay: every scene with its place and time,
 ## v1.54.13 — character maker buttons open again; background blur per camera shot
 - **Characters → 🪄 AI Character Maker / 🧊 3D Character Builder** open again (the buttons did nothing: the app's security rules block inline click code).
 - **Editor → click a camera block → 🔍 Background blur**: 0% (sharp) to 200% (very soft) for that shot only — Push in, Pull out or any angle. Tick **Auto** to go back to the normal rule (close shots only, amount from ✨ Life & motion). 2D styles. The **Life & motion → Background blur** slider now also gets stronger above 1.
+
+## v1.54.14 — 28 new poses (body + emotion); both hands show in Flat 2D
+
+- 57 poses in all (Palette → Poses, or words in the script).
+- New body poses: surrender (both hands up), hands on hips, arms crossed, namaste, stop hand, salute, cover face, call out, dance, stretch, kneel, hold belly.
+- New emotion poses: angry fist, scared, shocked, sad (looking down), big laugh, proud, confused, in love, bored, excited, begging, disgust, embarrassed, determined, sleepy, worried.
+- Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairan", "zor se hasa").
+- Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
