@@ -2,7 +2,7 @@
 // how each scene starts (transition), and the match cut (the new scene opens with the same framing as the last shot).
 const DREAM = /\b(dream|dreams|dreaming|flashback|sapn[aeo]|khwab|khwaab|years ago|saal pehle|bachpan me|yaad aaya|imagin)/i; /* v1.54.17 into and out of a dream / flashback: ripple */
 const dreamy = (sc) => !!sc && DREAM.test(`${sc.summary || ''} ${sc.title || ''}`);
-export function transIn(tl, i) { return tl.edits?.trans?.[i] ?? tl.scenes?.[i]?.trans ?? (dreamy(tl.scenes?.[i]) || dreamy(tl.scenes?.[i - 1]) ? 'dream' : null) ?? tl.transDefault ?? 'fade'; }
+export function transIn(tl, i) { return tl.edits?.trans?.[i] ?? tl.scenes?.[i]?.trans ?? ((tl.edits?.life?.autoDream ?? 1) > 0 && (dreamy(tl.scenes?.[i]) || dreamy(tl.scenes?.[i - 1])) ? 'dream' : null) ?? tl.transDefault ?? 'fade'; }
 export const shotKey = (x) => (+x.t0).toFixed(2);
 // v1.53 the app's automatic camera shots (close-ups on who speaks…) — none when the user turned Auto camera off; minus the ones deleted in the editor
 export function autoShots(tl) { if (tl.edits?.autoCam === false) return []; const hid = tl.edits?.hideShots; return hid?.length ? (tl.shots || []).filter((x) => !hid.includes(shotKey(x))) : tl.shots || []; }

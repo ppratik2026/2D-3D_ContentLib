@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.18 — switch each new feature on or off
+
+In the editor, open **Life & motion**. The new **🧩 New features — on / off** box has one tick box for each feature:
+💥 comic bursts, 🔔 comedy sounds, 🥁 dhan-dhan zoom + drum, 💨 saree pallu + wind flutter, ☕ sips from a held cup, 🤔 little habits, 🗣 quick reaction-sound buttons, 🎨 mood colour, 💭 auto dream / flashback transition.
+**✅ All on** and **⛔ All off** switch them all at once. The setting is saved with each video. Sounds change after **Update sound**. The Shorts pop subtitle style is still picked in the Subtitles step.
+
 ## v1.54.17 — fun, drama and polish
 
 All new things can be switched off in the editor under **Life & motion**.

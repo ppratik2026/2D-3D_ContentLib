@@ -536,7 +536,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (!sipping) { flatState.cups.push({ id, mir, show: false }); return; } }
     if (!pp.holdF) for (const [k_, an_] of Object.entries(S.A)) if (an_.leash === id && an_.visible && animals[k_]?.group.userData.collar) { const col = new THREE.Vector3(); animals[k_].group.updateMatrixWorld(true); animals[k_].group.userData.collar.getWorldPosition(col); const H = holders[id].h; const s = H.scale.x;
       pp.holdF = toLocal(id, V3(lerp(H.position.x, col.x, 0.42), H.position.y + 0.62 * (a.parts.k || 1) * s, 0), mir); flatState.leash = { id, k: k_, col }; } /* holding the dog's leash */
-    if (c.holding === 'cup' && !gname && !pp.holdF && !c.walk && !c.run) { const u = (t + hs01(id + 'cup') * 7) % 7; pp.gesture = !pp.talk && u > 4.4 && u < 6.6 ? { name: 'sip', k: 1, ph: (u - 4.4) / 2.2 } : { name: 'hold_cup', k: 1 }; } /* v1.54.17 a sip now and then while listening */
+    if (c.holding === 'cup' && !gname && !pp.holdF && !c.walk && !c.run) { const u = (t + hs01(id + 'cup') * 7) % 7; pp.gesture = !pp.talk && (tl.edits?.life?.sips ?? 1) > 0 && u > 4.4 && u < 6.6 ? { name: 'sip', k: 1, ph: (u - 4.4) / 2.2 } : { name: 'hold_cup', k: 1 }; } /* v1.54.17 a sip now and then while listening */
     flatState.cups.push({ id, mir, show: (c.holding === 'cup' || ['drink', 'sip', 'hold_cup'].includes(pp.gesture?.name) || (c._g?.item && CUP.test(c._g.item))) && !c.inV, ph: pp.gesture?.ph, sip: ['drink', 'sip'].includes(pp.gesture?.name) });
   }
   function placeFlatProps(t, S, vis) {

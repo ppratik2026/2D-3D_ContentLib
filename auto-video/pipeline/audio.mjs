@@ -223,9 +223,9 @@ export function mixAll(tl, mood, outFile) {
     for (let i = a; i < b; i++) { const f = Math.min(1, (i - a) / SR / fd, (b - i) / SR / fd); if (c.kind === 'cut') music[i] *= 1 - f; else if (c.kind === 'vol') music[i] *= 1 - f + f * v; else if (L) { const own = L.s[Math.floor(((i - a + off) % L.len) * L.r)] * 0.7 * v; music[i] = music[i] * (1 - f) + own * f; } } }
   for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv; }
   const fvol = vol('sfx'); const base = fvol !== 1 ? mix.slice() : null; /* everything added after this line is ambience / effects */
-  // v1.54.17 comedy sounds that come with the comic effects (Life & motion → Comic effects, 0 = off; kept in clean sound like the breaths)
-  { const CM = Math.max(0, Number(tl.edits?.life?.comic ?? 1)); if (CM > 0) { const g_ = vol('sfx') * CM;
-    for (const d of dramaLines(tl)) add(mix, dhanDhan(), d.t, 0.5 * g_);
+  comicSnd: // v1.54.17 comedy sounds that come with the comic effects (Life & motion → Comic effects, 0 = off; kept in clean sound like the breaths)
+  { const CM = Math.max(0, Number(tl.edits?.life?.comicSfx ?? 1)); { const g_ = vol('sfx') * CM;
+    if (Number(tl.edits?.life?.dzoom ?? 1) > 0) for (const d of dramaLines(tl)) add(mix, dhanDhan(), d.t, 0.5 * vol('sfx')); if (!(CM > 0)) break comicSnd;
     for (const x of laughTimes(tl, mood)) add(mix, laughTrack(2.2), x, 0.22 * g_);
     for (const c of tl.cues || []) if (c.kind === 'fall') add(mix, boing(), c.t + 0.1, 0.32 * g_);
     if (MX.clean !== false) for (const sc of tl.scenes) for (const e of sc.events || []) { if (e.kind === 'faint') add(mix, boing(), e.t0 + 0.7, 0.32 * g_); if (e.kind === 'slap') add(mix, slapSnd(), e.t0 + (e.t1 - e.t0) * 0.62, 0.6 * g_); if (e.kind === 'fight') for (let x = e.t0 + (e.t1 - e.t0) * 0.4; x < e.t1 - 0.3; x += 0.68) add(mix, hitSnd(), x, 0.45 * g_); }

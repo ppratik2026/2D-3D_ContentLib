@@ -342,3 +342,4 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .bodyturn .bt input { width: 100%; }
 /* v1.54.1 hidden search results stay hidden even where display is forced */
 .msp[hidden],.pcat label[hidden],.pmode label[hidden]{display:none!important}
+.featgrid{display:grid;grid-template-columns:1fr;gap:2px;margin:6px 0}
