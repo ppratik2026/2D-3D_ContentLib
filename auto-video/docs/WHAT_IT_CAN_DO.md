@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.24 — 3D hands go where they should
+
+- **Hands to the face (3D)**: cover face, sit and cry, hold the ears, salute, hand on chin, shh, call out, shocked (cheeks), hand on head, confused, bored, thinking now put the hands exactly on the face, ears, chin, mouth or head, the same spots as the 2D characters. The arm is worked out from the shoulder, elbow and wrist (two-bone IK), so it fits any body height and follows a nodding or tilted head.
+- **Hands at the chest (3D)**: namaste, arms crossed, in love (heart), worried / clap (clasped), hold the belly, laughing hard, begging, scared now meet in front of the chest or belly instead of going up to the face.
+- **Arms up (3D)**: hands up, one hand up, victory, surrender, stretch, excited, jump, dance, scold, blessing raise both arms alike, at the same angle as in 2D (before, one arm could stay sideways).
+- **Bent arms to the side (3D)**: hands on hips, proud, shrug now bend at the elbow with the hands at the hips / waist instead of sticking straight out.
+
 ## v1.54.23 — sitting polish
 
 - **Any free chair in the scene**: with a sitting pose, the person now walks to the nearest free chair anywhere in the picture (not only a close one), as long as the pose is long enough to walk there and sit (about 1 second of sitting at least). If the pose is too short, the drawn chair appears where they stand.

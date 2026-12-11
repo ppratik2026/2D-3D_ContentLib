@@ -217,6 +217,23 @@ function tintGLB(m, ch) { // only for models with clearly named outfit meshes (e
 
 // ---------- posing ----------
 const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+/* v1.54.24 3D hands to the face: two-bone IK to the same face spots the flat characters use. Offsets are [out to the hand's side, up, forward] in upper-arm lengths from the head bone, for the wrist. */
+const FACE3 = { chin: [0.05, -0.5, 0.55], mouth: [0.08, -0.35, 0.62], brow: [0.45, 0.2, 0.45], head: [0.45, 0.5, 0.0], ears: [0.6, -0.1, -0.02], cheeks: [0.32, -0.35, 0.45], cover_face: [0.15, -0.3, 0.62],
+  namaste: [0.03, -1.3, 0.75], heart: [0.08, -1.05, 0.8], clasp: [0.05, -1.6, 0.7], cross: [-0.4, -1.55, 0.45], belly: [0.25, -2.3, 0.55], beg: [0.25, -1.7, 1.1], palms_out: [0.45, -0.8, 0.9] }; /* chest and belly spots, same idea */
+const swingW = (b, from, to, w) => { if (from.lengthSq() < 1e-9 || to.lengthSq() < 1e-9) return; const rq = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize()); const bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  const tq = new THREE.Quaternion().slerpQuaternions(bw, rq.multiply(bw.clone()), w); b.quaternion.copy(pw.invert().multiply(tq)); b.updateWorldMatrix(false, true); };
+function reachFace(a, side, o, w, hq0, F) { const sb = a.bones[side + 'Arm'], eb = a.bones[side + 'ForeArm'], hb = a.bones[side + 'Hand'], hd = a.bones.Head, nk = a.bones.Neck || a.bones.Spine2; if (!sb || !eb || !hb || !hd || !nk || !(w > 0)) return;
+  a.o.updateMatrixWorld(true); const S = sb.getWorldPosition(V3()), E = eb.getWorldPosition(V3()), H = hb.getWorldPosition(V3()), L1 = E.distanceTo(S), L2 = H.distanceTo(E);
+  const out = S.clone().sub(nk.getWorldPosition(V3())); out.y = 0; if (out.lengthSq() < 1e-9) return; out.normalize();
+  const dq = hd.getWorldQuaternion(new THREE.Quaternion()).multiply(hq0.clone().invert());
+  const rz = o.raise; /* raised arm: aim along the same angle as the flat arm, from the shoulder */
+  const T = rz ? S.clone().addScaledVector(out, Math.sin(rz.th) * (L1 + L2) * rz.e).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0)).addScaledVector(F, 0.12 * L1)
+    : hd.getWorldPosition(V3()).add(out.clone().multiplyScalar(o[0] * L1).add(V3(0, o[1] * L1, 0)).addScaledVector(F, o[2] * L1).applyQuaternion(dq));
+  const st_ = T.clone().sub(S), d0 = st_.length(); if (d0 < 1e-6) return; const dir = st_.divideScalar(d0), d = Math.min((L1 + L2) * 0.995, Math.max(Math.abs(L1 - L2) + 1e-3, d0));
+  const ax = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
+  const pole = rz ? out.clone().addScaledVector(F, -0.4) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
+  const E2 = S.clone().addScaledVector(dir, ax).addScaledVector(pole, h); swingW(sb, E.clone().sub(S), E2.clone().sub(S), w);
+  const E3 = eb.getWorldPosition(V3()), H3 = hb.getWorldPosition(V3()); swingW(eb, H3.sub(E3), T.clone().sub(E3), w); }
 function rotW(a, bone, axis, ang) { const b = a.bones[bone]; if (!b || !ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); }
 export const dirs = (yaw) => ({ F: V3(Math.sin(yaw), 0, Math.cos(yaw)), R: V3(Math.sin(yaw), 0, Math.cos(yaw)).cross(UP).normalize() });
 const VOW = ['aa', 'ih', 'ou', 'ee', 'oh'];
@@ -359,14 +376,17 @@ export function poseActor(a, t, st) {
     if (LD === 'up' || LD === 'roll_eyes') rotW(a, 'Head', R, -0.32 * (1 - mk)); else if (LD === 'down') rotW(a, 'Head', R, 0.42 * (1 - mk)); }
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1 * AC.speed) * 0.04 * st.talk + em * 0.09 * AC.gest); if (AC.chin) rotW(a, 'Head', R, -AC.chin * 0.9);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
+  const RAISE = []; const FS = PZ ? { Right: FACE3[PZ.spotF] ? PZ.spotF : FACE3[PZ.hands] ? PZ.hands : null, Left: FACE3[PZ.hands] ? PZ.hands : null } : null; const hq0 = FS && (FS.Right || FS.Left) && a.bones.Head ? a.bones.Head.getWorldQuaternion(new THREE.Quaternion()) : null;
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
     const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75 || (st.floorSit && (arm.ang ?? 0) < 45); /* v1.54.23 floor sit: low arms rest by the knees, not at the chin */ /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
-    for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm) continue;
+    for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm || (hq0 && FS[side])) continue; if (out(arm) && ((arm.ang ?? 0) >= 110 || (arm.ext ?? 1) < 0.75) && !st.gesture) { RAISE.push([side, { raise: { th: ((arm.ang ?? 0) * Math.PI) / 180, e: Math.max(0.6, Math.min(1, arm.ext ?? 1)) } }]); continue; } /* v1.54.24 arms raised high or bent out to the side (hands on hips, shrug): IK along the flat arm's angle, both sides alike */
       if (out(arm)) { rotW(a, side + 'Arm', F, sg * up(arm) * 0.92); rotW(a, side + 'Arm', R, -up(arm) * 0.25); rotW(a, side + 'ForeArm', F, sg * bend(arm)); }
       else { rotW(a, side + 'Arm', R, up(arm) * 0.95); rotW(a, side + 'Arm', UP, -sg * 0.35 * w_); rotW(a, side + 'ForeArm', R, bend(arm) * 0.9); rotW(a, side + 'ForeArm', UP, -sg * 0.5 * bend(arm)); } }
     if (PZ.turn) { rotW(a, 'Neck', UP, -PZ.turn * 0.4 * w_); rotW(a, 'Head', UP, -PZ.turn * 0.55 * w_); } if (PZ.tilt) rotW(a, 'Head', F, PZ.tilt * 0.35 * w_); if (PZ.nod) rotW(a, 'Head', R, PZ.nod * 0.35 * w_); if (PZ.wobble) rotW(a, 'Head', F, Math.sin(t * 9) * 0.16 * PZ.wobble * w_); /* v1.54.15 Indian head wobble */
     if (PZ.lean) rotW(a, 'Spine1', R, PZ.lean * 0.4 * w_); if (PZ.nod && PZ.lean) rotW(a, 'Spine', R, PZ.lean * 0.3 * w_);
     if (PZ.crouch) { const c_ = PZ.crouch * w_; a.o.position.y -= c_ * 0.35; for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * c_); rotW(a, side + 'Leg', R, -1.6 * c_); } }
+    for (const [side, o_] of RAISE) reachFace(a, side, o_, Math.min(1, w_), new THREE.Quaternion(), F);
+    if (hq0) for (const side of ['Right', 'Left']) if (FS[side]) reachFace(a, side, FACE3[FS[side]], Math.min(1, w_), hq0, F);
     if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; }
   // face
   const fe = faceFx(face, PZ); const FB = fe.base; /* v1.54.15 the same face table as the flat characters */ if (fe.tilt) rotW(a, 'Head', F, fe.tilt * 0.3);
