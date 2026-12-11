@@ -225,7 +225,7 @@ const swingW = (b, from, to, w) => { if (from.lengthSq() < 1e-9 || to.lengthSq()
 /* v1.54.25 palm direction: [fingers, palm] as [out, up, forward]; fingers null = keep the wrist straight, only turn the palm */
 const HANDDIR = { cover_face: [[0, 1, 0.1], [0, 0, -1]], ears: [[0, 1, 0], [-1, 0, 0]], cheeks: [[0, 1, 0], [-0.6, 0, -0.8]], chin: [[0, 1, 0], [0, 0, -1]], mouth: [[0, 1, 0], [-1, 0, 0]], brow: [[-0.7, 0, 0.3], [0, -1, 0]], head: [[-1, 0, 0], [0, -1, 0]],
   namaste: [[0, 1, 0.15], [-1, 0, 0]], heart: [[-0.5, 0.5, 0], [0, 0, -1]], clasp: [[0, 0.5, 0.8], [-1, 0, 0]], cross: [[-1, 0, 0], [0, 0, -1]], belly: [[-1, 0, 0], [0, 0, -1]], beg: [[0, 0, 1], [0, 1, 0]], palms_out: [[0, 1, 0], [0, 0, 1]],
-  raise: [null, [0, 0, 1]], hips: [[-0.7, -0.3, 0.6], [-1, 0, 0]], shrug: [null, [0, 1, 0]] };
+  raise: [null, [0, 0, 1]], hips: [[-0.7, -0.3, 0.6], [-1, 0, 0]], shrug: [null, [0, 1, 0]], knee: [[0.25, -0.35, 1], [0, -1, 0]], grip: [[-0.2, 0, 1], [-1, 0, 0]] };
 function handKids(a, side) { a._hk ??= {}; if (a._hk[side] !== undefined) return a._hk[side]; const h = a.bones[side + 'Hand']; let r = null;
   if (h) { const th = [], fi = []; for (const c of h.children) { const n = (c.name || '').toLowerCase(); if (/thumb/.test(n)) th.push(c); else if (/index|middle|ring|pinky|little|finger/.test(n)) fi.push(c); } if (th.length && fi.length) r = { th: th[0], fi }; }
   return (a._hk[side] = r); }
@@ -235,19 +235,38 @@ function orientHand(a, side, spec, out, F, dq, w) { const k = handKids(a, side),
   h.updateWorldMatrix(true, true); if (spec[0]) swingW(h, fd(), vec(spec[0]), w);
   const f = fd(), t = k.th.getWorldPosition(V3()).sub(hp()), n = side === 'Right' ? t.clone().cross(f) : f.clone().cross(t), pw = vec(spec[1]);
   n.addScaledVector(f, -n.dot(f)); pw.addScaledVector(f, -pw.dot(f)); if (n.lengthSq() < 1e-9 || pw.lengthSq() < 1e-9) return; swingW(h, n, pw, w); }
+/* v1.54.26 finger shapes in 3D, the same names as the flat hands: how far each finger curls [thumb, index, middle, ring, little] */
+const CURL = { fist: [0.8, 1.15, 1.15, 1.15, 1.15], point: [0.75, 0, 1.1, 1.1, 1.1], thumb: [0, 1.15, 1.15, 1.15, 1.15], two: [0.85, 0, 0, 1, 1], three: [0.85, 0, 0, 0, 1], ok: [0.55, 0.62, 0.05, 0.1, 0.15], grip: [0.45, 0.95, 1.0, 1.0, 1.0], palm: [0, 0, 0, 0, 0], stop: [0, 0, 0, 0, 0] };
+const SHAPE_DIR = { thumb: [[-0.3, 0, 1], [-1, 0, 0]], two: [[0, 1, 0.1], [0, 0, 1]], three: [[0, 1, 0.1], [0, 0, 1]], ok: [[0, 1, 0.1], [0, 0, 1]], stop: [[0, 1, 0.1], [0, 0, 1]] }; /* these always point up, as in 2D */
+const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'];
+function fingerChains(a, side) { a._fc ??= {}; if (a._fc[side] !== undefined) return a._fc[side]; const h = a.bones[side + 'Hand']; let r = null;
+  if (h) { r = {}; for (const c of h.children) { const n = (c.name || '').toLowerCase(); const f = /thumb/.test(n) ? 'thumb' : /index/.test(n) ? 'index' : /middle/.test(n) ? 'middle' : /ring/.test(n) ? 'ring' : /little|pinky/.test(n) ? 'little' : null; if (!f || r[f]) continue;
+      const ch = [c]; let b = c; while (ch.length < 3) { const nx = b.children.find((x) => x.isBone || /thumb|index|middle|ring|little|pinky/i.test(x.name || '')); if (!nx) break; ch.push(nx); b = nx; } r[f] = ch; }
+    if (!r.index || !r.thumb) r = null; }
+  if (r) for (const ch of Object.values(r)) for (const b of ch) { b._baseQ = b.quaternion.clone(); (a._fcAll ??= []).push(b); } /* finger rest, for the per-frame reset */
+  return (a._fc[side] = r); }
+const rotWB = (b, axis, ang) => { if (!ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); b.updateWorldMatrix(false, true); };
+function handShape3(a, side, shape, F, w) { const cu = CURL[shape]; const fc = fingerChains(a, side), k = handKids(a, side); if (!cu || !fc || !k || !(w > 0)) return;
+  if (SHAPE_DIR[shape]) { const sb = a.bones[side + 'Arm'], nk = a.bones.Neck || a.bones.Spine2; if (sb && nk) { const out = sb.getWorldPosition(V3()).sub(nk.getWorldPosition(V3())); out.y = 0; if (out.lengthSq() > 1e-9) orientHand(a, side, SHAPE_DIR[shape], out.normalize(), F, new THREE.Quaternion(), w); } }
+  const h = a.bones[side + 'Hand']; h.updateWorldMatrix(true, true); const hp = h.getWorldPosition(V3()); const fdir = V3(); for (const b of k.fi) fdir.add(b.getWorldPosition(V3())); fdir.divideScalar(k.fi.length).sub(hp).normalize();
+  const t = k.th.getWorldPosition(V3()).sub(hp), n = (side === 'Right' ? t.clone().cross(fdir) : fdir.clone().cross(t)).normalize(); /* palm normal */
+  FINGERS.forEach((f, i) => { const ch = fc[f]; if (!ch || !cu[i]) return; const amt = cu[i] * w, J = f === 'thumb' ? [0.5, 0.7, 0.6] : [1.45, 1.6, 1.0];
+    ch.forEach((b, j) => { const nx = ch[j + 1] || b.children[0]; const bp = b.getWorldPosition(V3()); const d = nx ? nx.getWorldPosition(V3()).sub(bp) : bp.clone().sub(ch[j - 1]?.getWorldPosition(V3()) || hp);
+      const tgt = f === 'thumb' ? n.clone().add(fdir.clone().multiplyScalar(0.6)).normalize() : n; const ax = d.clone().cross(tgt); if (ax.lengthSq() < 1e-9) return; rotWB(b, ax.normalize(), J[j] * amt); }); }); }
 function reachFace(a, side, o, w, hq0, F) { const sb = a.bones[side + 'Arm'], eb = a.bones[side + 'ForeArm'], hb = a.bones[side + 'Hand'], hd = a.bones.Head, nk = a.bones.Neck || a.bones.Spine2; if (!sb || !eb || !hb || !hd || !nk || !(w > 0)) return;
   a.o.updateMatrixWorld(true); const S = sb.getWorldPosition(V3()), E = eb.getWorldPosition(V3()), H = hb.getWorldPosition(V3()), L1 = E.distanceTo(S), L2 = H.distanceTo(E);
   const out = S.clone().sub(nk.getWorldPosition(V3())); out.y = 0; if (out.lengthSq() < 1e-9) return; out.normalize();
   const dq = hd.getWorldQuaternion(new THREE.Quaternion()).multiply(hq0.clone().invert());
   const rz = o.raise; /* raised arm: aim along the same angle as the flat arm, from the shoulder */
-  const T = rz ? S.clone().addScaledVector(out, Math.sin(rz.th) * (L1 + L2) * rz.e).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0)).addScaledVector(F, 0.12 * L1)
+  const kb = o.knee && a.bones[side + 'Leg']; /* v1.54.26 floor sit: the hand rests on the same-side knee */
+  const T = kb ? kb.getWorldPosition(V3()).addScaledVector(F, -0.18 * L1).add(V3(0, 0.14 * L1, 0)) : rz ? S.clone().addScaledVector(rz.front ? F : out, Math.sin(rz.th) * (L1 + L2) * rz.e).addScaledVector(rz.front ? out : F, (rz.front ? 0.25 : 0.12) * L1).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0))
     : hd.getWorldPosition(V3()).add(out.clone().multiplyScalar(o[0] * L1).add(V3(0, o[1] * L1, 0)).addScaledVector(F, o[2] * L1).applyQuaternion(dq));
   const st_ = T.clone().sub(S), d0 = st_.length(); if (d0 < 1e-6) return; const dir = st_.divideScalar(d0), d = Math.min((L1 + L2) * 0.995, Math.max(Math.abs(L1 - L2) + 1e-3, d0));
   const ax = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
-  const pole = rz ? out.clone().addScaledVector(F, -0.4) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
+  const pole = kb ? out.clone().addScaledVector(F, -0.35) : rz ? (rz.front ? out.clone().multiplyScalar(0.6).add(V3(0, -1, 0)) : out.clone().addScaledVector(F, -0.4)) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
   const E2 = S.clone().addScaledVector(dir, ax).addScaledVector(pole, h); swingW(sb, E.clone().sub(S), E2.clone().sub(S), w);
   const E3 = eb.getWorldPosition(V3()), H3 = hb.getWorldPosition(V3()); swingW(eb, H3.sub(E3), T.clone().sub(E3), w);
-  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz ? new THREE.Quaternion() : dq, w); }
+  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz || kb ? new THREE.Quaternion() : dq, w); }
 function rotW(a, bone, axis, ang) { const b = a.bones[bone]; if (!b || !ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); }
 export const dirs = (yaw) => ({ F: V3(Math.sin(yaw), 0, Math.cos(yaw)), R: V3(Math.sin(yaw), 0, Math.cos(yaw)).cross(UP).normalize() });
 const VOW = ['aa', 'ih', 'ou', 'ee', 'oh'];
@@ -348,7 +367,7 @@ export function poseActor(a, t, st) {
     if (n === 'give' || n === 'receive') arm('Right', 1.1 * k, 0.35 * k, 0.3 * k);
     if (n === 'handshake') { arm('Right', 1.0 * k, (0.4 + Math.sin(t * 12) * 0.08) * k, 0.3 * k); face = 'happy'; } /* v1.54.20 two-person moves */
     if (n === 'shoulder_hand') { arm('Right', 1.45 * k, 0.25 * k, 0.25 * k); face = 'happy'; }
-    if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, 0.6 * k); rotW(a, 'Spine1', R, 0.4 * k); face = 'happy'; }
+    if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, -0.6 * k); rotW(a, 'Spine1', R, -0.4 * k); a.o.position.y -= 0.12 * k; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 0.45 * k); rotW(a, sd + 'Leg', R, -0.75 * k); } face = 'happy'; } /* v1.54.26 bends forward, not back */
     if (n === 'bless') { arm('Right', 1.6 * k, 0.6 * k, 0.2 * k); face = 'happy'; }
     if (n === 'hold_cheek') { arm('Right', 0.9 * k, 2.3 * k, 0.55 * k); rotW(a, 'Head', F, 0.18 * k); face = 'sad'; }
     const ph = g.ph ?? ((t * 0.7) % 1);
@@ -393,15 +412,21 @@ export function poseActor(a, t, st) {
   const RAISE = []; const FS = PZ ? { Right: FACE3[PZ.spotF] ? PZ.spotF : FACE3[PZ.hands] ? PZ.hands : null, Left: FACE3[PZ.hands] ? PZ.hands : null } : null; const hq0 = FS && (FS.Right || FS.Left) && a.bones.Head ? a.bones.Head.getWorldQuaternion(new THREE.Quaternion()) : null;
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
     const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75 || (st.floorSit && (arm.ang ?? 0) < 45); /* v1.54.23 floor sit: low arms rest by the knees, not at the chin */ /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
-    for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm || (hq0 && FS[side])) continue; if (out(arm) && ((arm.ang ?? 0) >= 110 || (arm.ext ?? 1) < 0.75) && !st.gesture) { RAISE.push([side, { raise: { th: ((arm.ang ?? 0) * Math.PI) / 180, e: Math.max(0.6, Math.min(1, arm.ext ?? 1)) }, hand: (arm.ang ?? 0) >= 110 ? 'raise' : (arm.ang ?? 0) < 45 ? 'hips' : 'shrug' }]); continue; } /* v1.54.24 arms raised high or bent out to the side (hands on hips, shrug): IK along the flat arm's angle, both sides alike */
+    for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm || (hq0 && FS[side])) continue; if (st.floorSit && (arm.ang ?? 0) < 45 && !arm.back && !PZ.hands && !st.gesture) { RAISE.push([side, { knee: true, hand: 'knee' }]); continue; } if (out(arm) && ((arm.ang ?? 0) >= 110 || ((arm.ext ?? 1) < 0.75 && ((arm.ang ?? 0) >= 45 || (arm.ext ?? 1) < 0.5))) && !st.gesture) { RAISE.push([side, { raise: { th: ((arm.ang ?? 0) * Math.PI) / 180, e: Math.max(0.6, Math.min(1, arm.ext ?? 1)) }, hand: (arm.ang ?? 0) >= 110 ? 'raise' : (arm.ang ?? 0) < 45 ? 'hips' : 'shrug' }]); continue; } if (!out(arm) && !PZ.hands && !st.gesture && !st.floorSit && (arm.ang ?? 0) >= 45) { RAISE.push([side, { raise: { th: ((arm.ang ?? 0) * Math.PI) / 180, e: Math.max(0.45, Math.min(1, arm.ext ?? 1)), front: true } }]); continue; } /* v1.54.26 arms in front (thumbs up, OK, count, fist forward): IK forwards along the flat arm's angle */ /* v1.54.24 arms raised high or bent out to the side (hands on hips, shrug): IK along the flat arm's angle, both sides alike */
       if (out(arm)) { rotW(a, side + 'Arm', F, sg * up(arm) * 0.92); rotW(a, side + 'Arm', R, -up(arm) * 0.25); rotW(a, side + 'ForeArm', F, sg * bend(arm)); }
       else { rotW(a, side + 'Arm', R, up(arm) * 0.95); rotW(a, side + 'Arm', UP, -sg * 0.35 * w_); rotW(a, side + 'ForeArm', R, bend(arm) * 0.9); rotW(a, side + 'ForeArm', UP, -sg * 0.5 * bend(arm)); } }
     if (PZ.turn) { rotW(a, 'Neck', UP, -PZ.turn * 0.4 * w_); rotW(a, 'Head', UP, -PZ.turn * 0.55 * w_); } if (PZ.tilt) rotW(a, 'Head', F, PZ.tilt * 0.35 * w_); if (PZ.nod) rotW(a, 'Head', R, PZ.nod * 0.35 * w_); if (PZ.wobble) rotW(a, 'Head', F, Math.sin(t * 9) * 0.16 * PZ.wobble * w_); /* v1.54.15 Indian head wobble */
-    if (PZ.lean) rotW(a, 'Spine1', R, PZ.lean * 0.4 * w_); if (PZ.nod && PZ.lean) rotW(a, 'Spine', R, PZ.lean * 0.3 * w_);
+    if (PZ.lean) rotW(a, 'Spine1', R, -PZ.lean * 0.4 * w_); if (PZ.nod && PZ.lean) rotW(a, 'Spine', R, -PZ.lean * 0.3 * w_); /* v1.54.26 lean forward = negative about R */
     if (PZ.crouch) { const c_ = PZ.crouch * w_; a.o.position.y -= c_ * 0.35; for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * c_); rotW(a, side + 'Leg', R, -1.6 * c_); } }
     for (const [side, o_] of RAISE) reachFace(a, side, o_, Math.min(1, w_), new THREE.Quaternion(), F);
     if (hq0) for (const side of ['Right', 'Left']) if (FS[side]) { const f3 = FACE3[FS[side]]; reachFace(a, side, Object.assign([...f3], { hand: FS[side] }), Math.min(1, w_), hq0, F); }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; }
+  const CARRY = { Right: st.carryF && !(PZ && PZ.w > 0.5 && PZ.armF) && !(g && g.k > 0.3) && !st.lie ? st.carryF : 0, Left: st.carryB && !(PZ && PZ.w > 0.5 && PZ.armB) && !st.lie ? st.carryB : 0 }; /* v1.54.26 a prop in the hand (3D): forearm up in front, fingers round it */
+  for (const side of ['Right', 'Left']) if (CARRY[side]) reachFace(a, side, { raise: { th: ((CARRY[side] > 1 ? 80 : 45) * Math.PI) / 180, e: CARRY[side] > 1 ? 0.92 : 0.5, front: true }, hand: 'grip' }, 1, new THREE.Quaternion(), F);
+  for (const b of a._fcAll || []) if (!b._lastQ || b.quaternion.equals(b._lastQ)) b.quaternion.copy(b._baseQ); /* fingers the clip does not move start from rest every frame (no pile-up) */
+  { const on = PZ && PZ.w > 0.5, shp = { Right: (on && PZ.handF) || (CARRY.Right ? 'grip' : null) || (g && g.name === 'point' ? 'point' : null), Left: (on && PZ.handB) || (CARRY.Left ? 'grip' : null) }; /* v1.54.26 finger shapes */
+    for (const side of ['Right', 'Left']) if (shp[side]) handShape3(a, side, shp[side], F, on ? Math.min(1, PZ.w) : CARRY[side] ? 1 : g.k); }
+  for (const b of a._fcAll || []) (b._lastQ ??= new THREE.Quaternion()).copy(b.quaternion);
   // face
   const fe = faceFx(face, PZ); const FB = fe.base; /* v1.54.15 the same face table as the flat characters */ if (fe.tilt) rotW(a, 'Head', F, fe.tilt * 0.3);
   const mouth = Math.max(st.mouth || 0, fe.mouth && !(st.mouth > 0.02) ? fe.mouth * 0.6 : 0); const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : FB === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0;

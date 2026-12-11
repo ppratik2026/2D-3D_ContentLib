@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.26 — 3D fingers, leaning, two-person poses, things in the hand
+- **3D finger shapes:** thumbs up, pointing, V sign, OK, count 1-2-3, fist and open palm now bend the real finger bones of 3D characters (VRM, Ready Player Me, Mixamo). Arms held in front (thumbs up, OK, counting) come forward to the chest instead of hanging.
+- **Leaning in 3D fixed:** Pranam, bow and every pose with "lean" now bend forward; "lean back" bends back (before, 3D leaned the wrong way).
+- **Two-person acts in 3D:** handshake, hand on the shoulder and slap stand an arm's length apart (no more bodies inside each other). Touching the feet (pranam) bends forward with the knees bent.
+- **Floor sitting (3D):** hands rest on the knees in the cross-legged pose, both sides alike (no arm sticking out forward).
+- **Things in the hand (3D):** a picture in the hand (cup, phone…) sits in the palm, the forearm comes up in front and the fingers close round it. Default size is smaller in 3D to match the hand. Your own "dy" setting still wins.
+- Checked on 8 3D models: AvatarSample A/B/C, girl, Seed-san, Michelle, Soldier, Ready Player Me.
+
 ## v1.54.25 — 3D palms and namaste
 
 - **Palms face the right way (3D)**: the hand now turns at the wrist for each pose: palms on the face (cover face, sit and cry), on the ears, facing each other (namaste, clasp), facing up (begging, shrug), facing forward (scared, hands up), on the hips (hands on hips, proud), palm down for salute and hand on head.
