@@ -14,7 +14,7 @@ export const POSE_PRESETS = {
   wave_high: { label: '👋 One hand up', armF: { ang: 145, ext: 1 } },
   point: { label: '👉 Point forward', armF: { ang: 90, ext: 1 } },
   victory: { label: '🏆 Victory', armF: { ang: 140, ext: 0.95 }, armB: { ang: 140, ext: 0.95, back: true }, emotion: 'happy', mouth: 0.4, jump: 0.5 },
-  shrug: { label: '🤷 Shrug', armF: { ang: 60, ext: 0.55 }, armB: { ang: 60, ext: 0.55, back: true }, tilt: 0.4, emotion: 'neutral' },
+  shrug: { label: '🤷 Shrug', open: true, armF: { ang: 60, ext: 0.55 }, armB: { ang: 60, ext: 0.55, back: true }, tilt: 0.4, emotion: 'neutral' },
   head_hand: { label: '🤦 Hand on head', armF: { ang: 165, ext: 0.45 }, tilt: 0.3, emotion: 'worried' },
   chin: { label: '🤔 Hand on chin', armF: { ang: 130, ext: 0.4 }, tilt: -0.25, emotion: 'neutral' },
   arms_open: { label: '🤗 Arms open', armF: { ang: 75, ext: 1 }, armB: { ang: 75, ext: 1, back: true }, emotion: 'happy' },
@@ -41,7 +41,7 @@ export const POSE_PRESETS = {
   think_up: { label: '💭 Thinking (look up)', armF: { ang: 130, ext: 0.4 }, browUp: 0.6, turn: 0.3 },
   // v1.54.14 more body poses
   surrender: { label: '🙌 Surrender (hands up high)', armF: { ang: 148, ext: 0.8 }, armB: { ang: 148, ext: 0.8, back: true }, emotion: 'scared', browTilt: -0.4 },
-  hands_hips: { label: '🦸 Hands on hips', armF: { ang: 28, ext: 0.42 }, armB: { ang: 28, ext: 0.42 }, lean: -0.1 },
+  hands_hips: { label: '🦸 Hands on hips', open: true, armF: { ang: 28, ext: 0.42 }, armB: { ang: 28, ext: 0.42 }, lean: -0.1 },
   arms_crossed: { label: '🙅 Arms crossed', armF: { ang: 88, ext: 0.3 }, armB: { ang: 88, ext: 0.3 }, tilt: -0.1 },
   namaste: { label: '🙏 Namaste / folded hands', armF: { ang: 100, ext: 0.32 }, armB: { ang: 100, ext: 0.32 }, nod: 0.25, emotion: 'happy' },
   stop_hand: { label: '✋ Stop! (palm out)', armF: { ang: 98, ext: 1 }, browTilt: 0.5 },
@@ -58,7 +58,7 @@ export const POSE_PRESETS = {
   shocked: { label: '😲 Shocked', armF: { ang: 108, ext: 0.6 }, armB: { ang: 108, ext: 0.6 }, lean: -0.45, emotion: 'surprised', mouth: 0.85, browUp: 1 },
   sad_down: { label: '😞 Sad (head down)', armF: { ang: 8, ext: 1 }, armB: { ang: 8, ext: 1 }, nod: 0.6, lean: 0.25, emotion: 'sad', browTilt: -0.7 },
   laugh_big: { label: '😂 Laughing hard', armF: { ang: 55, ext: 0.35 }, armB: { ang: 55, ext: 0.35 }, lean: -0.25, emotion: 'laugh', mouth: 0.8, eyes: 'closed' },
-  proud: { label: '😎 Proud', armF: { ang: 28, ext: 0.42 }, armB: { ang: 28, ext: 0.42 }, lean: -0.2, tilt: -0.2, emotion: 'happy' },
+  proud: { label: '😎 Proud', open: true, armF: { ang: 28, ext: 0.42 }, armB: { ang: 28, ext: 0.42 }, lean: -0.2, tilt: -0.2, emotion: 'happy' },
   confused: { label: '😕 Confused (scratch head)', armF: { ang: 165, ext: 0.42 }, tilt: 0.45, browOne: 1, emotion: 'worried' },
   in_love: { label: '🥰 In love', armF: { ang: 95, ext: 0.33 }, armB: { ang: 95, ext: 0.33 }, blush: 1, tilt: 0.3, emotion: 'happy' },
   bored: { label: '🥱 Bored', armF: { ang: 130, ext: 0.4 }, tilt: 0.35, emotion: 'bored', browUp: -0.3 },
@@ -68,7 +68,35 @@ export const POSE_PRESETS = {
   embarrassed: { label: '😅 Embarrassed', armF: { ang: 165, ext: 0.42 }, blush: 1, sweat: 1, emotion: 'happy', nod: 0.2 },
   determined: { label: '💪 Determined', armF: { ang: 95, ext: 0.45 }, emotion: 'angry', browTilt: 0.6, facing: 'front' },
   sleepy: { label: '😴 Sleepy', eyes: 'closed', nod: 0.5, lean: 0.15, emotion: 'sleepy' },
-  worried: { label: '😟 Worried', armF: { ang: 100, ext: 0.32 }, armB: { ang: 100, ext: 0.32 }, emotion: 'worried', browTilt: -0.6, sweat: 0.6 } };
+  worried: { label: '😟 Worried', armF: { ang: 100, ext: 0.32 }, armB: { ang: 100, ext: 0.32 }, emotion: 'worried', browTilt: -0.6, sweat: 0.6 },
+  // v1.54.15 Indian everyday poses
+  pranam: { label: '🙇 Pranam (touch feet)', armF: { ang: 15, ext: 1 }, lean: 1.4, nod: 0.6, crouch: 0.35, emotion: 'happy' },
+  blessing: { label: '🤚 Blessing (aashirwad)', armF: { ang: 118, ext: 0.85 }, emotion: 'happy', eyes: 'half', tilt: 0.1 },
+  ear_hold: { label: '👂 Hold the ears (sorry)', armF: { ang: 150, ext: 0.36 }, armB: { ang: 150, ext: 0.36 }, emotion: 'sad', browTilt: -0.8, nod: 0.2, crouch: 0.2 },
+  head_wobble: { label: '🙂 Head wobble (haan ji)', wobble: 1, emotion: 'happy' },
+  scold: { label: '☝ Scold (finger up)', armF: { ang: 135, ext: 0.9 }, emotion: 'angry', browTilt: 0.8, lean: 0.15, mouth: 0.4, wobble: 0.6 },
+  shh: { label: '🤫 Shh (finger on lips)', armF: { ang: 122, ext: 0.36 }, eyes: 'half', browOne: 0.6 },
+  thumbs_up: { label: '👍 All good (fist up)', armF: { ang: 92, ext: 0.55 }, emotion: 'happy', mouth: 0.2 } };
+// v1.54.15 faces for every kind of character: an emotion name → the base face + extras (eyes, brows, blush, tears, sweat, marks above the head)
+// eyes: ''|'closed'|'wide'|'wink'|'half' · marks: hearts, question, exclaim, zzz, sparkle, anger, sweat, tears (drawn as stickers, so 3D / picture characters show them too)
+export const FACE_FX = {
+  happy: { base: 'happy' }, sad: { base: 'sad' }, angry: { base: 'angry' }, surprised: { base: 'surprised', eyes: 'wide' }, /* the 8 old faces look as before (no stickers): story lines use them all the time */
+  scared: { base: 'scared', eyes: 'wide' }, worried: { base: 'worried' }, tired: { base: 'tired', eyes: 'half' }, neutral: { base: 'neutral' },
+  laugh: { base: 'laugh', mouth: 0.75, eyes: 'closed', blush: 0.3 }, cry: { base: 'sad', tears: 1, browTilt: -0.9, mouth: 0.3, marks: ['tears'] },
+  shy: { base: 'happy', blush: 1, eyes: 'half', tilt: 0.2 }, love: { base: 'happy', blush: 0.8, marks: ['hearts'] },
+  proud: { base: 'happy', eyes: 'half', browTilt: 0.25, tilt: -0.15 }, smirk: { base: 'neutral', smirk: 1, eyes: 'half', browOne: 1 },
+  confused: { base: 'worried', browOne: 1, tilt: 0.25, marks: ['question'] }, disgust: { base: 'angry', browOne: 1, eyes: 'half', mouth: 0.15, browTilt: 0.4 },
+  shocked: { base: 'surprised', eyes: 'wide', mouth: 0.9, browUp: 1, marks: ['exclaim'] }, nervous: { base: 'worried', sweat: 1, browTilt: -0.5, marks: ['sweat'] },
+  embarrassed: { base: 'happy', blush: 1, sweat: 1, marks: ['sweat'] }, sleepy: { base: 'sleepy', eyes: 'half', marks: ['zzz'] }, bored: { base: 'bored', eyes: 'half', browUp: -0.3 },
+  excited: { base: 'happy', eyes: 'wide', mouth: 0.6, marks: ['sparkle'] }, determined: { base: 'angry', browTilt: 0.6 }, furious: { base: 'angry', anger: 1, browTilt: 1, mouth: 0.5, marks: ['anger'] } };
+export const FACE_LIST = ['happy', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral', 'laugh', 'cry', 'shy', 'love', 'proud', 'smirk', 'confused', 'disgust', 'shocked', 'nervous', 'embarrassed', 'sleepy', 'bored', 'excited', 'determined', 'furious'];
+// look directions for the Faces / looks track (besides looking at a person)
+export const LOOK_DIRS = { camera: '📷 At the camera', up: '⬆ Up (sky / thinking)', down: '⬇ Down (sad / shy)', left: '⬅ Left', right: '➡ Right', around: '🔄 Look around', side_eye: '😒 Side-eye', roll_eyes: '🙄 Roll the eyes' };
+// the face extras of an emotion at weight w, with a pose's own face settings on top
+export function faceFx(emotion, pz) { const f = FACE_FX[emotion] || null; const w = pz && pz.w > 0.4 ? pz.w : 0; const out = { base: f?.base || emotion || 'neutral', marks: [...(f?.marks || [])] };
+  for (const k of ['eyes', 'browTilt', 'browUp', 'browOne', 'blush', 'tears', 'sweat', 'anger', 'mouth', 'smirk', 'tilt']) { const pv = w && k !== 'mouth' && k !== 'tilt' && pz[k] != null && pz[k] !== '' ? pz[k] : null; out[k] = pv != null ? (typeof pv === 'number' ? pv * w : pv) : f?.[k] ?? null; } /* a pose's own mouth / head tilt are used by the body code */
+  if (w) { if (pz.tears) out.marks.push('tears'); if (pz.sweat) out.marks.push('sweat'); if (pz.anger) out.marks.push('anger'); }
+  out.marks = [...new Set(out.marks)]; return out; }
 // the turn of a pose at time t (degrees, 0 = towards the camera) or null
 export function poseTurn(pz, sc, t) { if (!pz) return null; if (pz.spin) { const t0 = pz._t0 ?? sc.start + (pz.at || 0), d = Math.max(0.5, pz._d ?? pz.dur ?? 2); return (((t - t0) / d) * 360) % 360; } return pz.rot != null && pz.rot !== '' ? ((Number(pz.rot) % 360) + 360) % 360 : null; }
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -80,10 +108,12 @@ export const POSE_WORDS = [[/both hands up|dono haath upar|hands up|haath khade/
 // v1.54.14 words for the new poses (checked after the older ones)
 POSE_WORDS.push([/surrender|haath khade kar|aatmsamarpan/i, 'surrender'], [/kamar par haath|hands on (his|her) hips|hands on hips/i, 'hands_hips'], [/haath baandh|arms crossed|crosses (his|her) arms/i, 'arms_crossed'], [/namaste|haath jod|folds (his|her) hands|folded hands/i, 'namaste'],
   [/salute|salaam thok/i, 'salute'], [/chehra chhupa|covers (his|her) face|muh chhupa/i, 'cover_face'], [/aawaaz lagata|aawaaz lagati|calls out/i, 'call_out'], [/naach|nachta|nachti|dance/i, 'dance'], [/angdaai|stretch|yawn|ubaasi/i, 'stretch'],
-  [/ghutno par|kneel/i, 'kneel'], [/pet pakad|holds (his|her) (belly|stomach)/i, 'hold_belly'], [/mutthi|fist|gusse se/i, 'angry_fist'], [/darr? (gaya|gayi)|dar ke|scared|afraid|ghabra/i, 'scared'], [/hairaan|shocked|stunned/i, 'shocked'],
+  [/ghutno par|kneel/i, 'kneel'], [/pet pakad|holds (his|her) (belly|stomach)/i, 'hold_belly'], [/mutthi|fist|gusse se/i, 'angry_fist'], [/darr? (gaya|gayi)|dar ke|scared|afraid|ghabra/i, 'scared'], [/haira+n|shocked|stunned/i, 'shocked'],
   [/udaas|sad|dukhi/i, 'sad_down'], [/zor se has|hans(ta|ti) (raha|rahi)|laughs? (hard|loudly)/i, 'laugh_big'], [/garv|proud|akad/i, 'proud'], [/confus|samajh nahi aa|sir khujla/i, 'confused'], [/pyaar se dekh|in love|sharma/i, 'in_love'],
   [/bore|ub (gaya|gayi)/i, 'bored'], [/excited|josh mein|utsah/i, 'excited'], [/maafi|gidgida|beg|please maaf/i, 'begging'], [/ghin|disgust|chhee/i, 'disgust'], [/sharminda|embarrass/i, 'embarrassed'], [/thaan li|determined|pakka iraada/i, 'determined'],
-  [/neend|sleepy|oongh/i, 'sleepy'], [/chinta|worried|pareshan/i, 'worried']);
+  [/neend|sleepy|oongh/i, 'sleepy'], [/chinta|worried|pareshan/i, 'worried'],
+  [/pair chhu|charan sparsh|pranam|touches? (his|her|the) feet/i, 'pranam'], [/aashirwad|ashirwad|blesses|blessing/i, 'blessing'], [/kaan pakad|holds? (his|her) ears/i, 'ear_hold'],
+  [/sir hila|head wobble|haan ji/i, 'head_wobble'], [/daant|ungli dikha|scold/i, 'scold'], [/shh|chup raho|finger on (his|her) lips/i, 'shh']);
 export function presetOf(text) { const k = String(text || '').toLowerCase().replace(/[^a-z_ ]/g, ' ').trim().replace(/\s+/g, '_'); if (POSE_PRESETS[k]) return k; return (POSE_WORDS.find(([re]) => re.test(text || '')) || [])[1] || null; }
 // arm target in shoulder-local units (x forward, y up) for a flat (2D) arm of length L
 export function armTarget(arm, L) { const a = ((arm.ang ?? 0) * Math.PI) / 180, r = L * Math.max(0.25, Math.min(1, arm.ext ?? 1)); return { x: Math.sin(a) * r, y: -Math.cos(a) * r }; }

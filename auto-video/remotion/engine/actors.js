@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { faceFx } from './pose.js';
+import { setMarks } from './marks.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -217,6 +219,9 @@ const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _m4 = new THREE
 function rotW(a, bone, axis, ang) { const b = a.bones[bone]; if (!b || !ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); }
 export const dirs = (yaw) => ({ F: V3(Math.sin(yaw), 0, Math.cos(yaw)), R: V3(Math.sin(yaw), 0, Math.cos(yaw)).cross(UP).normalize() });
 const VOW = ['aa', 'ih', 'ou', 'ee', 'oh'];
+const VRM_FACE = { happy: { happy: 0.8 }, laugh: { happy: 1 }, shy: { happy: 0.55 }, love: { happy: 0.7 }, embarrassed: { happy: 0.5, sad: 0.15 }, proud: { happy: 0.3, relaxed: 0.5 }, smirk: { happy: 0.25, relaxed: 0.45 }, excited: { happy: 0.7, surprised: 0.35 },
+  sad: { sad: 0.8 }, cry: { sad: 1 }, worried: { sad: 0.45 }, nervous: { sad: 0.4, surprised: 0.15 }, scared: { surprised: 0.6, sad: 0.3 }, angry: { angry: 0.8 }, furious: { angry: 1 }, determined: { angry: 0.45 }, disgust: { angry: 0.4, sad: 0.25 },
+  surprised: { surprised: 0.8 }, shocked: { surprised: 1 }, confused: { sad: 0.25, surprised: 0.25 }, tired: { relaxed: 0.6 }, sleepy: { relaxed: 0.8 }, bored: { relaxed: 0.6, sad: 0.15 } };
 
 const side0 = (st) => (st.rideType === 'cycle' && !st.pillion && st.moving ? 'pedal' : '');
 export function poseActor(a, t, st) {
@@ -316,29 +321,35 @@ export function poseActor(a, t, st) {
   if (st.struggle) { rotW(a, 'Spine1', UP, Math.sin(t * 13) * 0.18 * st.struggle); rotW(a, 'Head', R, -0.08 * st.struggle); face = 'scared'; }
   // head: look at target (measured, so it also corrects for the clip's own twist)
   if (a.vrm) a.vrm.update(0);
-  { a.bones.Head.updateWorldMatrix(true, false); const hp = V3().setFromMatrixPosition(a.bones.Head.matrixWorld); let tgt = st.look ? st.look.clone() : hp.clone().addScaledVector(F, 3);
+  { a.bones.Head.updateWorldMatrix(true, false); const hp = V3().setFromMatrixPosition(a.bones.Head.matrixWorld); let tgt = st.look ? st.look.clone() : hp.clone().addScaledVector(F, 3); const LD = st.lookDir || ''; /* v1.54.15 look up / down / left / right / around / side-eye */
+    if (!st.look && LD) { if (LD === 'left' || LD === 'right') tgt = hp.clone().addScaledVector(F, 1.2).addScaledVector(R, LD === 'right' ? 3 : -3); else if (LD === 'around') { const q = Math.sin(t * 1.6) * 1.1; tgt = hp.clone().addScaledVector(F, 3 * Math.cos(q)).addScaledVector(R, 3 * Math.sin(q)); } else if (LD === 'side_eye') tgt = hp.clone().addScaledVector(F, 3).addScaledVector(R, 1.4); }
     if (g && g.name === 'look_around') tgt = hp.clone().add(V3(Math.sin(t * 2.2) * 3 * F.z + F.x * 2, 0, -Math.sin(t * 2.2) * 3 * F.x + F.z * 2));
     const hf = faceDir(a); const d = tgt.sub(hp); d.y = 0; d.normalize();
     let ang = Math.atan2(hf.x * d.z - hf.z * d.x, hf.x * d.x + hf.z * d.z); ang = -Math.max(-1.2, Math.min(1.2, ang));
-    ang *= 1 - 0.75 * mk; rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55); }
+    ang *= 1 - 0.75 * mk; rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55);
+    if (LD === 'up' || LD === 'roll_eyes') rotW(a, 'Head', R, -0.32 * (1 - mk)); else if (LD === 'down') rotW(a, 'Head', R, 0.42 * (1 - mk)); }
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1) * 0.04 * st.talk);
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
-    if (PZ.armF) { rotW(a, 'RightArm', F, -up(PZ.armF) * 0.92); rotW(a, 'RightArm', R, -up(PZ.armF) * 0.25); rotW(a, 'RightForeArm', F, -bend(PZ.armF)); }
-    if (PZ.armB) { rotW(a, 'LeftArm', F, up(PZ.armB) * 0.92); rotW(a, 'LeftArm', R, -up(PZ.armB) * 0.25); rotW(a, 'LeftForeArm', F, bend(PZ.armB)); }
-    if (PZ.turn) { rotW(a, 'Neck', UP, -PZ.turn * 0.4 * w_); rotW(a, 'Head', UP, -PZ.turn * 0.55 * w_); } if (PZ.tilt) rotW(a, 'Head', F, PZ.tilt * 0.35 * w_); if (PZ.nod) rotW(a, 'Head', R, PZ.nod * 0.35 * w_);
+    const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75; /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
+    for (const [arm, side, sg] of [[PZ.armF, 'Right', -1], [PZ.armB, 'Left', 1]]) { if (!arm) continue;
+      if (out(arm)) { rotW(a, side + 'Arm', F, sg * up(arm) * 0.92); rotW(a, side + 'Arm', R, -up(arm) * 0.25); rotW(a, side + 'ForeArm', F, sg * bend(arm)); }
+      else { rotW(a, side + 'Arm', R, up(arm) * 0.95); rotW(a, side + 'Arm', UP, -sg * 0.35 * w_); rotW(a, side + 'ForeArm', R, bend(arm) * 0.9); rotW(a, side + 'ForeArm', UP, -sg * 0.5 * bend(arm)); } }
+    if (PZ.turn) { rotW(a, 'Neck', UP, -PZ.turn * 0.4 * w_); rotW(a, 'Head', UP, -PZ.turn * 0.55 * w_); } if (PZ.tilt) rotW(a, 'Head', F, PZ.tilt * 0.35 * w_); if (PZ.nod) rotW(a, 'Head', R, PZ.nod * 0.35 * w_); if (PZ.wobble) rotW(a, 'Head', F, Math.sin(t * 9) * 0.16 * PZ.wobble * w_); /* v1.54.15 Indian head wobble */
     if (PZ.lean) rotW(a, 'Spine1', R, PZ.lean * 0.4 * w_); if (PZ.nod && PZ.lean) rotW(a, 'Spine', R, PZ.lean * 0.3 * w_);
     if (PZ.crouch) { const c_ = PZ.crouch * w_; a.o.position.y -= c_ * 0.35; for (const side of ['Left', 'Right']) { rotW(a, side + 'UpLeg', R, 1.0 * c_); rotW(a, side + 'Leg', R, -1.6 * c_); } }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; }
   // face
-  const mouth = st.mouth || 0; const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : face === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0; if (PZ && PZ.w > 0.5) { if (PZ.eyes === 'closed' || PZ.eyes === 'wink') blink = PZ.eyes === 'closed' ? 1 : 0.6; if (PZ.eyes === 'wide') blink = 0; }
+  const fe = faceFx(face, PZ); const FB = fe.base; /* v1.54.15 the same face table as the flat characters */ if (fe.tilt) rotW(a, 'Head', F, fe.tilt * 0.3);
+  const mouth = Math.max(st.mouth || 0, fe.mouth && !(st.mouth > 0.02) ? fe.mouth * 0.6 : 0); const per = 3.1 + a.id.length * 0.29, q = (t + a.id.length * 1.7) % per; let blink = face === 'sleep' ? 1 : FB === 'happy' ? 0 : q < 0.16 ? 1 - Math.abs(q - 0.08) / 0.08 : 0;
+  if (fe.eyes === 'closed') blink = 1; else if (fe.eyes === 'wink') blink = 0.6; else if (fe.eyes === 'wide') blink = 0; else if (fe.eyes === 'half' || st.lookDir === 'side_eye') blink = Math.max(0.45, blink);
   if (a.vrm) { const em = a.vrm.expressionManager;
     if (em) { for (const v of VOW) em.setValue(v, 0);
       if (mouth > 0.02 && st.vw != null) { const wd = st.vw || 0, rd = st.vr || 0, o = Math.min(1, mouth * 1.1); em.setValue('aa', o * (1 - 0.6 * Math.max(wd, rd))); em.setValue('ee', o * wd * 0.8); em.setValue('ih', o * wd * 0.4); em.setValue('ou', o * rd * 0.8); em.setValue('oh', o * rd * 0.5); }
       else if (mouth > 0.02) em.setValue(VOW[Math.floor(t * 7.3 + a.id.length) % 5], Math.min(1, mouth * 1.1));
       em.setValue('blink', blink);
-      for (const e of ['happy', 'sad', 'angry', 'surprised']) em.setValue(e, 0);
-      const emo = { happy: 'happy', sad: 'sad', angry: 'angry', surprised: 'surprised', scared: 'surprised' }[face]; if (emo) em.setValue(emo, mouth > 0.05 ? 0.45 : 0.8); }
+      for (const e of ['happy', 'sad', 'angry', 'surprised', 'relaxed']) em.setValue(e, 0);
+      const mix = VRM_FACE[face] || VRM_FACE[FB] || {}; const sc_ = mouth > 0.05 ? 0.55 : 1; for (const [e, v] of Object.entries(mix)) em.setValue(e, v * sc_); }
     a.vrm.update(0); }
   for (const f of a.face) { const inf = f.m.morphTargetInfluences; const V = f.vis;
     if (V) { const o = Math.min(1, mouth), wd = st.vw || 0, rd = st.vr || 0; const set = (i, x) => { if (i !== undefined) inf[i] = Math.max(0, Math.min(1, x)); };
@@ -347,9 +358,10 @@ export function poseActor(a, t, st) {
       else if (st.mouth != null && st.vw != null) set(V.PP, 0.25); // lips together between words
       set(V.jaw, o * 0.45); }
     else if (f.mouth !== undefined) inf[f.mouth] = Math.min(1, mouth * 0.9);
-    if (f.smile !== undefined) inf[f.smile] = face === 'happy' ? 0.7 : 0.15; if (f.smile2 !== undefined) inf[f.smile2] = face === 'happy' ? 0.7 : 0.15; if (f.blink !== undefined) inf[f.blink] = blink; if (f.blink2 !== undefined) inf[f.blink2] = blink; }
+    if (f.smile !== undefined) inf[f.smile] = FB === 'happy' || FB === 'laugh' ? 0.7 : 0.15; if (f.smile2 !== undefined) inf[f.smile2] = FB === 'happy' || FB === 'laugh' ? 0.7 : 0.15; if (f.blink !== undefined) inf[f.blink] = blink; if (f.blink2 !== undefined) inf[f.blink2] = blink; }
   if (a.jaw && !a.face.some((f) => f.mouth !== undefined) && mouth > 0.02) { a.jaw.updateWorldMatrix(true, false); rotW({ bones: { J: a.jaw } }, 'J', R, 0.22 * mouth); }
   a.o.updateMatrixWorld(true);
+  { const mk_ = fe.marks; if (mk_.length || a._marks) { const hp = headPos(a); setMarks(a, a.o, mk_, a.o.worldToLocal(hp.clone()), (a.hipY || 0.9) * 0.16, t, 0); } } /* stickers: hearts, ?, !, zzz, tears, sweat, anger */
 }
 export const headPos = (a) => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode('head') : a.bones.Head; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };
 export const footPos = (a, side = 'Right') => { const n = a.vrm ? a.vrm.humanoid.getRawBoneNode(side.toLowerCase() + 'Foot') : a.bones[side + 'Foot']; n.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(n.matrixWorld); };

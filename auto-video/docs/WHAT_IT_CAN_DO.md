@@ -615,3 +615,15 @@ The story is written out like a screenplay: every scene with its place and time,
 - New emotion poses: angry fist, scared, shocked, sad (looking down), big laugh, proud, confused, in love, bored, excited, begging, disgust, embarrassed, determined, sleepy, worried.
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
+
+## v1.54.15 — more faces, looks and Indian poses; flat poses fixed
+
+- **Face** (Palette → Poses → Face): 24 faces. The 8 old ones plus laugh, cry, shy, love, proud, smirk, confused, disgust, shocked, nervous, embarrassed, sleepy, bored, excited, determined, furious.
+- Faces work on every character. Flat characters change their eyes, brows, mouth, blush and tears. 3D characters use their own face shapes where the model has them.
+- Every character also shows a sticker next to the head: ❤ hearts (love), ? (confused), ! (shocked), zzz (sleepy), ✨ (excited), anger mark, sweat drop, tears.
+- **Looks**: besides looking at a person, a character can look at the camera, up, down, left or right, look around, give a side-eye or roll their eyes.
+- **Body**: bow, pranam (touch feet), kneel, crouch, jump, head wobble ("haan ji"), hold the ears (sorry) and blessing are in the Body group. Gestures add aarti, slap, punch, kick, push and blow; "With things" adds chop, serve and cut.
+- New poses: pranam, blessing (aashirwad), hold the ears, head wobble, scold (finger up), shh, all good. 64 poses in all.
+- Flat characters:
+  - Bow, lean and sad poses bend at the waist; the feet stay on the floor (before, the whole body tipped over).
+  - Two-hand poses (namaste, arms crossed, worried, begging…) show both hands. Facing the camera, one arm goes on each side.
