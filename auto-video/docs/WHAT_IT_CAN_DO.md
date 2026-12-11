@@ -613,5 +613,5 @@ The story is written out like a screenplay: every scene with its place and time,
 - 57 poses in all (Palette → Poses, or words in the script).
 - New body poses: surrender (both hands up), hands on hips, arms crossed, namaste, stop hand, salute, cover face, call out, dance, stretch, kneel, hold belly.
 - New emotion poses: angry fist, scared, shocked, sad (looking down), big laugh, proud, confused, in love, bored, excited, begging, disgust, embarrassed, determined, sleepy, worried.
-- Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairan", "zor se hasa").
+- Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
