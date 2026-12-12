@@ -225,7 +225,7 @@ const swingW = (b, from, to, w) => { if (from.lengthSq() < 1e-9 || to.lengthSq()
 /* v1.54.25 palm direction: [fingers, palm] as [out, up, forward]; fingers null = keep the wrist straight, only turn the palm */
 const HANDDIR = { cover_face: [[0, 1, 0.1], [0, 0, -1]], ears: [[0, 1, 0], [-1, 0, 0]], cheeks: [[0, 1, 0], [-0.6, 0, -0.8]], chin: [[0, 1, 0], [0, 0, -1]], mouth: [[0, 1, 0], [-1, 0, 0]], brow: [[-0.7, 0, 0.3], [0, -1, 0]], head: [[-1, 0, 0], [0, -1, 0]],
   namaste: [[0, 1, 0.15], [-1, 0, 0]], heart: [[-0.5, 0.5, 0], [0, 0, -1]], clasp: [[0, 0.5, 0.8], [-1, 0, 0]], cross: [[-1, 0, 0], [0, 0, -1]], belly: [[-1, 0, 0], [0, 0, -1]], beg: [[0, 0, 1], [0, 1, 0]], palms_out: [[0, 1, 0], [0, 0, 1]],
-  raise: [null, [0, 0, 1]], hips: [[-0.7, -0.3, 0.6], [-1, 0, 0]], shrug: [null, [0, 1, 0]], knee: [[0.25, -0.35, 1], [0, -1, 0]], grip: [[-0.2, 0, 1], [-1, 0, 0]] };
+  raise: [null, [0, 0, 1]], hips: [[-0.7, -0.3, 0.6], [-1, 0, 0]], shrug: [null, [0, 1, 0]], knee: [[0.25, -0.35, 1], [0, -1, 0]], grip: [[-0.2, 0, 1], [-1, 0, 0]], feet: [[0, -0.4, 1], [0, -1, 0]], bless: [[0, -0.2, 1], [0, -1, 0]] };
 function handKids(a, side) { a._hk ??= {}; if (a._hk[side] !== undefined) return a._hk[side]; const h = a.bones[side + 'Hand']; let r = null;
   if (h) { const th = [], fi = []; for (const c of h.children) { const n = (c.name || '').toLowerCase(); if (/thumb/.test(n)) th.push(c); else if (/index|middle|ring|pinky|little|finger/.test(n)) fi.push(c); } if (th.length && fi.length) r = { th: th[0], fi }; }
   return (a._hk[side] = r); }
@@ -236,7 +236,7 @@ function orientHand(a, side, spec, out, F, dq, w) { const k = handKids(a, side),
   const f = fd(), t = k.th.getWorldPosition(V3()).sub(hp()), n = side === 'Right' ? t.clone().cross(f) : f.clone().cross(t), pw = vec(spec[1]);
   n.addScaledVector(f, -n.dot(f)); pw.addScaledVector(f, -pw.dot(f)); if (n.lengthSq() < 1e-9 || pw.lengthSq() < 1e-9) return; swingW(h, n, pw, w); }
 /* v1.54.26 finger shapes in 3D, the same names as the flat hands: how far each finger curls [thumb, index, middle, ring, little] */
-const CURL = { fist: [0.8, 1.15, 1.15, 1.15, 1.15], point: [0.75, 0, 1.1, 1.1, 1.1], thumb: [0, 1.15, 1.15, 1.15, 1.15], two: [0.85, 0, 0, 1, 1], three: [0.85, 0, 0, 0, 1], ok: [0.55, 0.62, 0.05, 0.1, 0.15], grip: [0.45, 0.95, 1.0, 1.0, 1.0], palm: [0, 0, 0, 0, 0], stop: [0, 0, 0, 0, 0] };
+const CURL = { fist: [0.9, 1.3, 1.3, 1.3, 1.3], point: [0.75, 0, 1.1, 1.1, 1.1], thumb: [0, 1.15, 1.15, 1.15, 1.15], two: [0.85, 0, 0, 1, 1], three: [0.85, 0, 0, 0, 1], ok: [1.0, 0.78, 0.05, 0.1, 0.15], grip: [0.45, 0.95, 1.0, 1.0, 1.0], palm: [0, 0, 0, 0, 0], stop: [0, 0, 0, 0, 0] };
 const SHAPE_DIR = { thumb: [[-0.3, 0, 1], [-1, 0, 0]], two: [[0, 1, 0.1], [0, 0, 1]], three: [[0, 1, 0.1], [0, 0, 1]], ok: [[0, 1, 0.1], [0, 0, 1]], stop: [[0, 1, 0.1], [0, 0, 1]] }; /* these always point up, as in 2D */
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'little'];
 function fingerChains(a, side) { a._fc ??= {}; if (a._fc[side] !== undefined) return a._fc[side]; const h = a.bones[side + 'Hand']; let r = null;
@@ -259,14 +259,14 @@ function reachFace(a, side, o, w, hq0, F) { const sb = a.bones[side + 'Arm'], eb
   const dq = hd.getWorldQuaternion(new THREE.Quaternion()).multiply(hq0.clone().invert());
   const rz = o.raise; /* raised arm: aim along the same angle as the flat arm, from the shoulder */
   const kb = o.knee && a.bones[side + 'Leg']; /* v1.54.26 floor sit: the hand rests on the same-side knee */
-  const T = kb ? kb.getWorldPosition(V3()).addScaledVector(F, -0.18 * L1).add(V3(0, 0.14 * L1, 0)) : rz ? S.clone().addScaledVector(rz.front ? F : out, Math.sin(rz.th) * (L1 + L2) * rz.e).addScaledVector(rz.front ? out : F, (rz.front ? 0.25 : 0.12) * L1).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0))
+  const T = o.at ? o.at.clone() : kb ? kb.getWorldPosition(V3()).addScaledVector(F, -0.18 * L1).add(V3(0, 0.14 * L1, 0)) : rz ? S.clone().addScaledVector(rz.front ? F : out, Math.sin(rz.th) * (L1 + L2) * rz.e).addScaledVector(rz.front ? out : F, (rz.front ? 0.25 : 0.12) * L1).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0))
     : hd.getWorldPosition(V3()).add(out.clone().multiplyScalar(o[0] * L1).add(V3(0, o[1] * L1, 0)).addScaledVector(F, o[2] * L1).applyQuaternion(dq));
   const st_ = T.clone().sub(S), d0 = st_.length(); if (d0 < 1e-6) return; const dir = st_.divideScalar(d0), d = Math.min((L1 + L2) * 0.995, Math.max(Math.abs(L1 - L2) + 1e-3, d0));
   const ax = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
-  const pole = kb ? out.clone().addScaledVector(F, -0.35) : rz ? (rz.front ? out.clone().multiplyScalar(0.6).add(V3(0, -1, 0)) : out.clone().addScaledVector(F, -0.4)) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
+  const pole = o.at ? out.clone().add(V3(0, o.hand === 'bless' ? -0.6 : 0.2, 0)) : kb ? out.clone().addScaledVector(F, -0.35) : rz ? (rz.front ? out.clone().multiplyScalar(0.6).add(V3(0, -1, 0)) : out.clone().addScaledVector(F, -0.4)) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
   const E2 = S.clone().addScaledVector(dir, ax).addScaledVector(pole, h); swingW(sb, E.clone().sub(S), E2.clone().sub(S), w);
   const E3 = eb.getWorldPosition(V3()), H3 = hb.getWorldPosition(V3()); swingW(eb, H3.sub(E3), T.clone().sub(E3), w);
-  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz || kb ? new THREE.Quaternion() : dq, w); }
+  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz || kb || o.at ? new THREE.Quaternion() : dq, w); }
 function rotW(a, bone, axis, ang) { const b = a.bones[bone]; if (!b || !ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); }
 export const dirs = (yaw) => ({ F: V3(Math.sin(yaw), 0, Math.cos(yaw)), R: V3(Math.sin(yaw), 0, Math.cos(yaw)).cross(UP).normalize() });
 const VOW = ['aa', 'ih', 'ou', 'ee', 'oh'];
@@ -367,8 +367,8 @@ export function poseActor(a, t, st) {
     if (n === 'give' || n === 'receive') arm('Right', 1.1 * k, 0.35 * k, 0.3 * k);
     if (n === 'handshake') { arm('Right', 1.0 * k, (0.4 + Math.sin(t * 12) * 0.08) * k, 0.3 * k); face = 'happy'; } /* v1.54.20 two-person moves */
     if (n === 'shoulder_hand') { arm('Right', 1.45 * k, 0.25 * k, 0.25 * k); face = 'happy'; }
-    if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, -0.6 * k); rotW(a, 'Spine1', R, -0.4 * k); a.o.position.y -= 0.12 * k; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 0.45 * k); rotW(a, sd + 'Leg', R, -0.75 * k); } face = 'happy'; } /* v1.54.26 bends forward, not back */
-    if (n === 'bless') { arm('Right', 1.6 * k, 0.6 * k, 0.2 * k); face = 'happy'; }
+    if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, -0.75 * k); rotW(a, 'Spine1', R, -0.5 * k); rotW(a, 'Spine2', R, -0.2 * k); a.o.position.y -= (a.hipY || 0.9) * 0.5 * k; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 1.55 * k); rotW(a, sd + 'Leg', R, -2.3 * k); rotW(a, sd + 'Foot', R, 0.6 * k); } /* v1.54.27 a deep squat, so the hand reaches the feet */ if (g.at) reachFace(a, 'Right', { at: g.at, hand: 'feet' }, k, new THREE.Quaternion(), F); face = 'happy'; } /* v1.54.26 bends forward, not back */
+    if (n === 'bless') { if (g.at) { rotW(a, 'Spine', R, -0.2 * k); rotW(a, 'Spine1', R, -0.25 * k); } if (g.at) reachFace(a, 'Right', { at: g.at, hand: 'bless' }, k, new THREE.Quaternion(), F); else arm('Right', 1.6 * k, 0.6 * k, 0.2 * k); face = 'happy'; }
     if (n === 'hold_cheek') { arm('Right', 0.9 * k, 2.3 * k, 0.55 * k); rotW(a, 'Head', F, 0.18 * k); face = 'sad'; }
     const ph = g.ph ?? ((t * 0.7) % 1);
     if (n === 'kick') { // back-swing → strike at ph 0.3 → follow-through

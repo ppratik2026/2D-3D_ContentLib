@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.27 — 3D fist, OK sign, real grip, touching the feet
+- **Fist** (angry fist, determined, etc.) closes tighter in 3D; **OK sign**: the thumb tip meets the index finger tip, making the ring.
+- **Things in the hand (3D):** the cup / phone picture now sits just behind the palm, so the curled fingers show in front of it — it looks held, not pasted on.
+- **Touching the feet (pranam_feet, 3D):** the person goes down in a low squat, bends forward and the hand reaches the other person's feet. The other person leans a little and the blessing hand comes down on the head.
+
 ## v1.54.26 — 3D fingers, leaning, two-person poses, things in the hand
 - **3D finger shapes:** thumbs up, pointing, V sign, OK, count 1-2-3, fist and open palm now bend the real finger bones of 3D characters (VRM, Ready Player Me, Mixamo). Arms held in front (thumbs up, OK, counting) come forward to the chest instead of hanging.
 - **Leaning in 3D fixed:** Pranam, bow and every pose with "lean" now bend forward; "lean back" bends back (before, 3D leaned the wrong way).
