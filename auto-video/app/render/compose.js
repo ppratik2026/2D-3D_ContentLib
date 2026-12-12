@@ -30,10 +30,13 @@ export function makeComposer(W, H) {
 
   // v1.45 editor preview of the subtitles that will be burned in (dialogue with your changes + your own subtitles)
   function subPreview(ctx, tl, t) { if (!SUBPREV.on || tl.edits?.subsOn === false) return; const lang = tl.bubbleLang || tl.buildOpts?.language || 'hinglish'; const txt = (l) => l.sub ?? (lang === 'hindi' ? l.hindi || l.hinglish : lang === 'english' ? l.english || l.hinglish : l.hinglish || l.hindi);
-    let s = null; for (const x of tl.edits?.subs || []) if (t >= x.t0 && t < x.t1) s = { text: x.text, a: Math.min(1, (t - x.t0) / 0.1, (x.t1 - t) / 0.1) };
-    if (!s) { const l = tl.lines.find((x) => t >= x.start && t < x.end + 0.15 && !x.subHide); if (l) s = { text: txt(l), name: l.char === 'narrator' ? '' : tl.story.characters.find((c) => c.id === l.char)?.name, a: 1 }; }
-    if (!s || !String(s.text || '').trim()) return; ctx.save(); ctx.globalAlpha = Math.max(0, s.a); ctx.font = `700 34px ${FONT}`; ctx.textAlign = 'center'; const lines = wrap(ctx, s.text, W * 0.84); const lh = 44, bottom = H * 0.92;
-    lines.forEach((ln, i) => { const y = bottom - (lines.length - 1 - i) * lh; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(ln, W / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(ln, W / 2, y); }); ctx.restore(); }
+    let s = null; for (const x of tl.edits?.subs || []) if (t >= x.t0 && t < x.t1) s = { text: x.text, a: Math.min(1, (t - x.t0) / 0.1, (x.t1 - t) / 0.1), v: x.var };
+    if (!s) { const l = tl.lines.find((x) => t >= x.start && t < x.end + 0.15 && !x.subHide); if (l) s = { text: txt(l), name: l.char === 'narrator' ? '' : tl.story.characters.find((c) => c.id === l.char)?.name, a: 1, v: l.subVar }; }
+    if (!s || !String(s.text || '').trim()) return; const v = s.v || {}; const P = SUBLOOK[v.preset] || {}; const col = v.color || P.color || '#fff'; const sz = 34 * (P.size || 1); const lh = sz * 1.3; let text = String(s.text); if (P.upper) text = text.toUpperCase(); if (P.pop) text = text.split(/\s+/).slice(0, 4).join(' ');
+    ctx.save(); ctx.globalAlpha = Math.max(0, s.a); ctx.font = `${P.italic ? 'italic ' : ''}700 ${Math.round(sz)}px ${P.font ? `"${P.font}",` : ''}${FONT}`; ctx.textAlign = 'center'; const lines = wrap(ctx, text, W * 0.84); const pos = v.position || 'bottom';
+    const bottom = pos === 'top' ? H * 0.08 + lh * lines.length : pos === 'middle' ? H * 0.5 + (lh * (lines.length - 1)) / 2 : H * 0.92 - (P.pop ? H * 0.06 : 0);
+    lines.forEach((ln, i) => { const y = bottom - (lines.length - 1 - i) * lh; if (P.box) { const w = ctx.measureText(ln).width; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W / 2 - w / 2 - 12, y - sz, w + 24, lh); } else { ctx.lineWidth = P.thin ? 3 : 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(ln, W / 2, y); } ctx.fillStyle = col; ctx.fillText(ln, W / 2, y); }); ctx.restore(); }
+  const SUBLOOK = { classic: { box: true }, youtube: { size: 1.25, color: '#fff' }, karaoke: { box: true, color: '#ffd400' }, pop: { size: 1.4, upper: true, pop: true, color: '#ffd400' }, cinematic: { size: 0.85, italic: true, thin: true, color: '#f3efe6' }, kids: { size: 1.2, font: 'Kalam', color: '#fff7c2' }, hindi: { size: 1.1, font: 'Mukta', box: true } };
   function subtitle(ctx, tl, t) {
     const style = tl.subs; if (style === 'none') return;
     const l = tl.lines.find((x) => t >= x.start - 0.05 && t < x.end + 0.25); if (!l) return;
@@ -74,6 +77,7 @@ export function makeComposer(W, H) {
     MOODC.set(sc.index, { key, tl, g }); return g; }
   // between scenes: fade through black (default), white flash, wipe, or a hard cut (Timeline editor → scene → "Into this scene")
   function transition(ctx, tl, t) { const D = 0.35;
+    for (const sp of tl.edits?.splits || []) { const kind = sp.kind || 'fade'; if (kind === 'cut') continue; const s0 = Number(sp.t); const DD = Math.max(0.15, (Number(sp.dur) || 0.8) / 2); if (!(Math.abs(t - s0) < DD)) continue; paintTrans(ctx, kind, t, s0, DD); return; } /* v1.54.30 split inside a scene */
     for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; const kind = transIn(tl, i);
       if (kind === 'dream') { const DD = 0.9; if (Math.abs(t - s0) >= DD) continue; const k = 1 - Math.abs(t - s0) / DD; const e = k * k * (3 - 2 * k); /* v1.54.17 dream / flashback: the picture ripples and melts into white */
         try { const rows = 36, rh = Math.ceil(H / rows); const snap = ctx.getImageData(0, 0, W, H); const tmp = (transition._c ||= document.createElement('canvas')); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(snap, 0, 0);
@@ -84,6 +88,12 @@ export function makeComposer(W, H) {
       if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
       else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       ctx.restore(); return; } }
+  function paintTrans(ctx, kind, t, s0, D) { const k = 1 - Math.abs(t - s0) / D; const e = k * k * (3 - 2 * k);
+    if (kind === 'dream') { try { const rows = 36, rh = Math.ceil(H / rows); const snap = ctx.getImageData(0, 0, W, H); const tmp = (transition._c ||= document.createElement('canvas')); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(snap, 0, 0);
+        for (let r = 0; r < rows; r++) { const dx = Math.sin(r * 0.55 + t * 9) * 38 * e; ctx.drawImage(tmp, 0, r * rh, W, rh, dx, r * rh, W, rh); } } catch {}
+      ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, e * 1.1); ctx.fillStyle = '#eef2ff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+    ctx.save(); if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
+    else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); } ctx.restore(); }
   // v1.54.7 start / end screens: text, font, colours, size and background from the editor (tl.edits.cards); length / removal from buildOpts
   const cardFont = (C) => (C.font && FONTS[C.font] ? `"${FONTS[C.font]}",${FONT}` : FONT);
   const spaced = (x) => String(x || '').toUpperCase().split('').join(' ');

@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.30 — Split a scene, sound effects on Play, subtitle styles per line
+
+- **✂ Split scene** (bottom bar of the editor, next to Add time): splits the scene at the playhead. The same scene goes on; at the split there is a fade out → fade in (or white flash, wipe, dream ripple, or a plain cut). A ✂ shows on the Scenes row — **drag it with the mouse** to move the split earlier / later, or click it to change the effect, its length (0.3–3 s) and the exact time. Splits move with Add time / Remove time / scene changes.
+- **Sound effects are heard on ▶ Play**: the main Play button (and Space) now makes the new sound first when something changed (sound effects, music, volumes). Before, only "Update sound" did it, so new effects like door / slap were silent in the preview.
+- **Subtitle styles per line**: click a subtitle (Subtitles row, or a line's subtitle) → "🎨 Style of this subtitle": style (classic, YouTube, karaoke, pop, cinematic, kids, Hindi), where (bottom / middle / top) and its own colour. "Use for all lines of <person>" gives one person their own style; "Use for every subtitle" for all. Shows in the preview and is burned into the final video.
+
 ## v1.54.29 — Delete prop pictures, pants colour + patterns, sitting sliders
 
 - **Objects → delete a picture**: every prop picture chip has a small ✕. It asks first, removes the picture from the library and from this video (props and hand-holds that used it).

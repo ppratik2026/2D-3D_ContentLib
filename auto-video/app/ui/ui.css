@@ -347,3 +347,5 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .chip.posechip{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:4px 6px;border-radius:10px;width:84px;font-size:11px;text-align:center;line-height:1.15}.chip.posechip img{width:56px;height:77px;border-radius:6px;object-fit:cover;pointer-events:none}
 .propdel{margin:0 6px 0 -2px;opacity:.65;text-decoration:none}.propdel:hover{opacity:1;color:#ff6b6b}
 .seatadj{border:1px dashed rgba(255,200,60,.45);border-radius:8px;padding:6px 8px;margin:4px 0}.seatadj label{display:block}
+
+.splmk{position:absolute;top:2px;width:22px;height:24px;line-height:24px;text-align:center;z-index:5;color:#7fe0ff;font-size:15px;cursor:ew-resize;text-shadow:0 0 4px #000;border-left:2px dashed #7fe0ff;border-right:0;box-sizing:border-box}.splmk:hover,.splmk.sel{color:#fff;border-left-color:#fff;transform:scale(1.2)}
