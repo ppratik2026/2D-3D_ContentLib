@@ -8,6 +8,7 @@ const SEL = { gender: [['male', 'Male'], ['female', 'Female']], age: [['child', 
   hat: [['none', 'None'], ['cap', 'Cap'], ['beanie', 'Woollen cap'], ['turban', 'Turban / pagdi'], ['topi', 'Gandhi topi'], ['fedora', 'Hat (fedora)']],
   glasses: [['none', 'None'], ['round', 'Round glasses'], ['square', 'Square glasses'], ['sunglasses', 'Sunglasses']],
   beard: [['auto', 'Auto'], ['none', 'None'], ['mustache', 'Moustache'], ['stubble', 'Stubble'], ['beard', 'Full beard']],
+  top_pattern: [['none', 'Plain'], ['stripes', 'Stripes (up-down)'], ['hstripes', 'Stripes (across)'], ['checks', 'Checks'], ['dots', 'Dots'], ['jeans', 'Denim (jeans)']], bottom_pattern: [['none', 'Plain'], ['jeans', 'Denim (jeans)'], ['stripes', 'Stripes (up-down)'], ['hstripes', 'Stripes (across)'], ['checks', 'Checks'], ['dots', 'Dots']], /* v1.54.29 */
   bag: [['none', 'None'], ['backpack', 'Backpack'], ['sling', 'Sling bag'], ['purse', 'Purse (in hand)']], tie: [['none', 'None'], ['tie', 'Tie'], ['bow', 'Bow tie']], look_style: [['', 'Normal (follows the video style)'], ['bean', '🫘 Always a Bean (in every video style)']], bean_clothes: [['none', 'Plain bean (no clothes)'], ['clothes', 'Shirt + pants (Top / Pants / Shoes colours)']] };
 const SKIN = ['#f6d2b0', '#f1c79a', '#eab98c', '#e5b07e', '#d79d6c', '#c98d5e', '#b97a4a', '#8d5a36'];
 const COLORS = [['skin_color', 'Skin'], ['hair_color', 'Hair'], ['top_color', 'Top / shirt'], ['coat_color', 'Jacket / coat / vest'], ['bottom_color', 'Pants / skirt'], ['shoes_color', 'Shoes'], ['hat_color', 'Hat'], ['bag_color', 'Bag'], ['tie_color', 'Tie']];
@@ -20,6 +21,7 @@ function form() { const c = D.c; const sel = (k, lab) => `<label>${lab}<select d
     <div class="row">${sel('hair_style', 'Hair style')}${sel('outfit', 'Outfit')}${sel('hat', 'Hat')}</div>
     <div class="row">${sel('look_style', '🫘 Draw this character as')}${sel('bean_clothes', '🫘 Bean Night clothes')}</div>
     <div class="row">${sel('glasses', 'Glasses')}${sel('beard', 'Beard / moustache')}${sel('bag', 'Bag')}${sel('tie', 'Tie')}</div>
+    <div class="row">${sel('top_pattern', 'Top / shirt pattern')}${sel('bottom_pattern', 'Pants / skirt pattern')}</div>
     <div class="dzcolors">${COLORS.map(([k, l]) => `<label>${l}<input type="color" data-k="${k}" value="${esc(c[k] || DEF[k])}"></label>`).join('')}</div>
     <div class="chips dzskin">${SKIN.map((s) => `<span class="chip" data-skin="${s}" style="background:${s};color:#222">skin</span>`).join('')}</div>
     <label>How they act (personality)<select data-k="acting"><option value="">Auto (from age / personality)</option>${Object.entries(window.AVDesigner?.acting || {}).map(([k, v]) => `<option value="${k}"${c.acting === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>

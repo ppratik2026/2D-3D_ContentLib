@@ -20,6 +20,15 @@ function rrect(w, h, r) { const s = new THREE.Shape(); const x = -w / 2, y = -h 
 function outlined(geoFill, geoLine, color, z = 0) { const g = new THREE.Group(); const line = new THREE.Mesh(geoLine, mat(INK)); line.position.z = z - 0.002; const fill = new THREE.Mesh(geoFill, mat(color)); fill.position.z = z; g.add(line, fill); g.userData.fill = fill; return g; }
 const circle = (r, color, ow = 0.018, z = 0) => outlined(new THREE.CircleGeometry(r, 40), new THREE.CircleGeometry(r + ow, 40), color, z);
 const pill = (w, h, color, ow = 0.018, z = 0, r = null) => outlined(new THREE.ShapeGeometry(rrect(w, h, r ?? Math.min(w, h) / 2), 10), new THREE.ShapeGeometry(rrect(w + ow * 2, h + ow * 2, (r ?? Math.min(w, h) / 2) + ow), 10), color, z);
+const PAT = {}; /* v1.54.29 cloth patterns: a small tile multiplied with the cloth colour; UVs of the shapes are in world units */
+function patTex(p) { if (PAT[p] !== undefined) return PAT[p]; if (typeof document === 'undefined') return (PAT[p] = null); const N = 64, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.fillStyle = 'rgba(0,0,0,0.32)';
+  if (p === 'stripes') x.fillRect(0, 0, N * 0.35, N); else if (p === 'hstripes') x.fillRect(0, 0, N, N * 0.35);
+  else if (p === 'checks') { x.fillRect(0, 0, N * 0.5, N); x.fillRect(0, 0, N, N * 0.5); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, 0, N * 0.5, N * 0.5); }
+  else if (p === 'dots') { x.beginPath(); x.arc(N * 0.25, N * 0.25, N * 0.13, 0, 7); x.arc(N * 0.75, N * 0.75, N * 0.13, 0, 7); x.fill(); }
+  else if (p === 'jeans') { x.fillStyle = 'rgba(255,255,255,0)'; for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(0,0,0,${0.05 + ((i * 37) % 11) / 90})`; x.fillRect((i * 29) % N, (i * 53) % N, 2, 5); } x.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < N; i += 6) x.fillRect(i, 0, 1, N); }
+  else return (PAT[p] = null);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return (PAT[p] = t); }
+function addPattern(root, p, per, skip) { const t = p && p !== 'none' ? patTex(p) : null; if (!t) return; root.traverse((m) => { if (!m.isMesh || !m.material || (skip && skip(m))) return; const tt = t.clone(); tt.needsUpdate = true; tt.repeat.set(1 / per, 1 / per); m.material.map = tt; m.material.needsUpdate = true; }); }
 const bar = (w, h, color, z = 0) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(rrect(w, h, Math.min(w, h) / 2), 6), mat(color)); m.position.z = z; return m; };
 
 function outfit(ch) { // colours and extras from the role
@@ -75,9 +84,11 @@ export function createFlatActor(scene, ch, tex) {
     const knee = new THREE.Group(); knee.position.y = -len1; top.add(knee); const lo = bar(w, len2 + w, color); lo.position.y = -len2 / 2; knee.add(lo); const end = new THREE.Group(); end.position.y = -len2; knee.add(end);
     if (foot) { const f = pill(0.13 * k, 0.07 * k, ch.shoes_color || INK, 0.0, 0.001, 0.03 * k); f.position.set(0.035 * k, -0.015, 0); end.add(f); } else { const hnd = circle(0.045 * k, handColor, 0.014, 0.002); end.add(hnd); }
     return { top, knee, end }; };
-  const legColor = O.robe ? INK : O.legs !== INK ? O.legs : fem ? '#3b3b48' : ch.bottom_color || '#2f3a4f'; const lw = 0.068 * k;
+  const userLeg = /^#[0-9a-f]{6}$/i.test(ch.bottom_color || '') && !/^#(2f3a4f|2b2b30)$/i.test(ch.bottom_color); /* v1.54.29 a pants colour picked in the designer always wins (it was ignored for women and outfits) */
+  const legColor = O.robe ? INK : userLeg ? ch.bottom_color : O.legs !== INK ? O.legs : fem ? '#3b3b48' : ch.bottom_color || '#2f3a4f'; const lw = 0.068 * k;
   const legB = mkLimb(thigh, shin, lw, shade(legColor, 0.68), -0.03, null, true), legF = mkLimb(thigh, shin, lw, legColor, 0.03, null, true);
   legB.top.position.set(-0.05 * k, hipY, -0.03); legF.top.position.set(0.05 * k, hipY, 0.03); body.add(legB.top, legF.top);
+  if (!O.robe && ch.bottom_pattern && ch.bottom_pattern !== 'none') { const sc = new THREE.Color(ch.shoes_color || INK); for (const L of [legB, legF]) addPattern(L.top, ch.bottom_pattern, 0.055 * k, (m) => m.material.color.equals(sc)); } /* v1.54.29 pants pattern */
   const armW = 0.056 * k; const sleeve = O.coat || O.top;
   const armB = mkLimb(armU, armL, armW, O.robe ? INK : INK, -0.05, skin, false), armF = mkLimb(armU, armL, armW, INK, 0.06, skin, false);
   for (const arm of [armB, armF]) { arm.hand = arm.end.children[0]; arm.hands = {}; const fing = (len, ang, x = 0, wd = 0.024) => { const g = new THREE.Group(); g.rotation.z = ang; const f = pill(wd * k, len, skin, 0.012, -0.001); f.position.set(x, -len / 2 - 0.02 * k, 0); g.add(f); return g; }; /* v1.54.16 hand shapes */
@@ -94,7 +105,7 @@ export function createFlatActor(scene, ch, tex) {
   // torso
   const torso = new THREE.Group(); torso.position.set(0, hipY + torsoH / 2 - 0.01, 0); body.add(torso);
   const tH = O.robe ? torsoH + legLen * 0.55 : O.kurta ? torsoH + legLen * 0.32 : torsoH; const tY = O.robe ? -legLen * 0.27 : O.kurta ? -legLen * 0.16 : 0;
-  const t0 = pill(torsoW, tH, O.coat || O.top, 0.02, 0, torsoW * 0.45); t0.position.y = tY; torso.add(t0);
+  const t0 = pill(torsoW, tH, O.coat || O.top, 0.02, 0, torsoW * 0.45); t0.position.y = tY; torso.add(t0); if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(t0, ch.top_pattern, 0.07 * k, (m) => m.material.color.equals(new THREE.Color(INK))); /* v1.54.29 shirt pattern */
   const deco = new THREE.Group(); torso.add(deco); const torsoMain = torso; { const torso = deco; // front details (hidden in back view)
   if (O.stripes) for (let i = 0; i < 5; i++) { const s = bar(torsoW * 0.92, 0.035 * k, O.stripes, 0.004); s.position.y = -tH / 2 + 0.08 * k + i * 0.08 * k; torso.add(s); }
   if (O.coat) { const inner = pill(torsoW * 0.36, tH * 0.92, O.top, 0.01, 0.005, 0.05); inner.position.y = 0.01; torso.add(inner); }
@@ -336,7 +347,7 @@ export function poseFlat(a, t, st) {
       if (an_ === 'jump') a.o.position.y += Math.abs(Math.sin(t * 5.5)) * 0.2 * k * w_;
       if (an_ === 'stomp') { const u1 = Math.max(0, Math.sin(t * 7)) * w_, u2 = Math.max(0, Math.sin(t * 7 + Math.PI)) * w_; P.legF.top.rotation.z += 0.55 * u1; P.legF.knee.rotation.z -= 0.9 * u1; P.legB.top.rotation.z += 0.55 * u2; P.legB.knee.rotation.z -= 0.9 * u2; P.body.position.y += (u1 + u2) * 0.012 * k; }
       if (an_ === 'sway') { P.body.rotation.z += Math.sin(t * 3) * 0.12 * w_; P.body.position.x += Math.sin(t * 3) * 0.02 * k * w_; } } }
-  { const xb = (AC.hunch || 0) * (seat > 0.5 || st.lie ? 0 : 1) + (AC.lean || 0) - (st.startle || 0) * 0.22; if (xb && !st.lie) { /* v1.54.16 personality (elder bends, proud leans back) + startle jolt, bent at the waist */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - xb;
+  { const xb = (AC.hunch || 0) * (seat > 0.5 || st.lie ? 0 : 1) + (AC.lean || 0) - (st.startle || 0) * 0.22 - (seat > 0.5 ? (st.seatLean || 0) * 0.35 : 0); /* v1.54.29 leaning back on the seat */ if (xb && !st.lie) { /* v1.54.16 personality (elder bends, proud leans back) + startle jolt, bent at the waist */ const h = P.legF.top.position.y, r0 = P.body.rotation.z, r1 = r0 - xb;
     P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += xb; P.legB.top.rotation.z += xb; } }
   if (st.startle) { P.body.position.y += st.startle * 0.018 * k; if (!F) F = { x: 0.16 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; if (!B) B = { x: 0.2 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; }
   if (AC.bounce && still && !st.talk) P.body.position.y += Math.abs(Math.sin(t * 4.2 + seed)) * 0.012 * k * AC.bounce;

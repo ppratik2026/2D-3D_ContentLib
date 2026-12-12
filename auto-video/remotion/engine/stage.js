@@ -659,7 +659,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         else if (m.open) { // riders sit on top: no clipping; hips on the seat, ride pose
           const hip = a.hipY * (s * 1.7 * (a.height / 1.7) / a.height) * 0.94; py = 1 - fy + lerp(0, seat[1] * s - hip, c.inK) + (v.bob ? Math.abs(Math.sin(t * 17)) * 0.004 : 0); pz = zOf(fy) - 0.4 + lerp(0.6, 0.05, c.inK) * s; c.sit = 0; c.ride = c.inK; c.pillion = c.inV.seat > 0; c.rideType = m.type;
         } else clip.constant = -(1 - fy + (v.alt || 0) + (m.floor ?? 0.36) * s); }
-      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? ((c.anchor.w || 0.3) * AR * 0.8) / 1.7 : heightAt(b, fy) / 1.7; px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; }
+      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? ((c.anchor.w || 0.3) * AR * 0.8) / 1.7 : heightAt(b, fy) / 1.7; px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa && c.sit > 0.05 && !c.lie) { const u = sc_ * 1.7 * Math.min(1, c.sit); px += (Number(pa.sdx) || 0) * u * (c.face || 1); py += (Number(pa.sdy) || 0) * u; } } /* v1.54.29 seat adjust: forward / back, up / down */
       if (c.swim && !c.inV) { py -= 0.02 * sc_ * 1.7; if (sc.weather !== 'underwater') clip.constant = -(py + 0.13 * sc_); else py += 0.12; }
       if (c.jump) py += c.jump * 0.05 * sc_ * 1.7; if (S.FX.moving && !c.walk) py += Math.abs(Math.sin(t * 9 + px * 7)) * 0.0025;
       if (sc.weather === 'underwater' && !c.inV) { py += 0.01 + Math.sin(t * 1.3 + px * 5) * 0.006; }
@@ -731,6 +731,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         if (together && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { pp.back = false; pp.yaw = 0; }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = 0; } else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
       if (pp.pose?.gaze && pp.pose.w > 0.3 && actors[pp.pose.gaze] && vis.includes(pp.pose.gaze)) { pp.look = headPos(actors[pp.pose.gaze]).clone(); if (!c.walk && !c.run && poseTurn(pp.pose, sc, t) == null && !pp.pose.facing) { pp.back = false; pp.yaw = (st[pp.pose.gaze].x > c.x ? 1 : -1) * Math.abs(pp.yaw || FACE); } } /* v1.26 eyes follow a person */
+      { const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa?.slean && c.sit > 0.05) pp.seatLean = Number(pa.slean) * Math.min(1, c.sit); } /* v1.54.29 leaning back on the seat */
       for (const h_ of holdsNow(sc, t)) { if (h_.who === id) { if (h_.hand === 'B') pp.carryB = h_.reach || 1; else pp.carryF = h_.reach || 1; } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }

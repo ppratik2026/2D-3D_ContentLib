@@ -408,6 +408,7 @@ export function poseActor(a, t, st) {
     ang *= 1 - 0.75 * mk; rotW(a, 'Neck', UP, ang * 0.45); rotW(a, 'Head', UP, ang * 0.55);
     if (LD === 'up' || LD === 'roll_eyes') rotW(a, 'Head', R, -0.32 * (1 - mk)); else if (LD === 'down') rotW(a, 'Head', R, 0.42 * (1 - mk)); }
   if (st.talk) rotW(a, 'Head', R, Math.sin(t * 4.1 * AC.speed) * 0.04 * st.talk + em * 0.09 * AC.gest); if (AC.chin) rotW(a, 'Head', R, -AC.chin * 0.9);
+  if (st.seatLean && (st.sit || 0) > 0.5) { rotW(a, 'Spine', R, st.seatLean * 0.3); rotW(a, 'Head', R, -st.seatLean * 0.15); } /* v1.54.29 leaning back on the seat */
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
   const RAISE = []; const FS = PZ ? { Right: FACE3[PZ.spotF] ? PZ.spotF : FACE3[PZ.hands] ? PZ.hands : null, Left: FACE3[PZ.hands] ? PZ.hands : null } : null; const hq0 = FS && (FS.Right || FS.Left) && a.bones.Head ? a.bones.Head.getWorldQuaternion(new THREE.Quaternion()) : null;
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;

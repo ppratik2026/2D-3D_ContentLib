@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.29 — Delete prop pictures, pants colour + patterns, sitting sliders
+
+- **Objects → delete a picture**: every prop picture chip has a small ✕. It asks first, removes the picture from the library and from this video (props and hand-holds that used it).
+- **Pants colour works** on flat characters: the "Pants / skirt colour" from the designer is now used (before, the role's default dark colour won).
+- **Patterns**: in the designer, "Top / shirt pattern" and "Pants / skirt pattern" — plain, stripes, horizontal stripes, checks, dots, jeans.
+- **🪑 Sitting sliders** (Place panel, under hidden / Height / Width, shown when a person sits on a seat): *Back ↔ forward*, *Down ↕ up* and *Lean back (rest on the back)*. "reset" puts them back to 0. Works in the preview and the final video (flat 2D; lean also on 3D).
+
 ## v1.54.28 — Gemini key seen everywhere
 - **Dashboard → Studio health** showed "AI connection — no key" even with a Gemini key saved in Settings → Story AI. It now sees that key (7/7 OK).
 - **AI Character Maker** (Gemini picture engine) also uses the Gemini key saved in Settings → Story AI.
