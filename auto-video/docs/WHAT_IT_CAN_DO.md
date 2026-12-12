@@ -616,6 +616,10 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.28 — Gemini key seen everywhere
+- **Dashboard → Studio health** showed "AI connection — no key" even with a Gemini key saved in Settings → Story AI. It now sees that key (7/7 OK).
+- **AI Character Maker** (Gemini picture engine) also uses the Gemini key saved in Settings → Story AI.
+
 ## v1.54.27 — 3D fist, OK sign, real grip, touching the feet
 - **Fist** (angry fist, determined, etc.) closes tighter in 3D; **OK sign**: the thumb tip meets the index finger tip, making the ring.
 - **Things in the hand (3D):** the cup / phone picture now sits just behind the palm, so the curled fingers show in front of it — it looks held, not pasted on.
