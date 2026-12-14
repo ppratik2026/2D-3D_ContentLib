@@ -260,10 +260,10 @@ export function parseDetailed(text, { minutes = 0, backgrounds = [], language = 
   for (let i = 0; i < L.length; i++) { const l = L[i].trim(); if (!l) { if (mode === 'line') mode = null; field = null; continue; }
     const sm = DT_SCENE.exec(l); if (sm && !DT_DLG.test(l)) { scene(+sm[1], sm[2].replace(/^[—–\-:.\s]+/, '').trim()); continue; }
     if (!cur) continue;
-    const f = DT_FIELD.exec(l); if (f) { field = /back|set|पृष्ठ|prishth|jagah/i.test(f[1]) ? 'background' : /sound|sfx|awaaz|आवाज़/i.test(f[1]) ? 'sound' : 'movement'; cur[field] = (cur[field] ? cur[field] + ' ' : '') + hi(f[2].trim()); mode = null; continue; }
+    const f = DT_FIELD.exec(l); if (f) { field = /back|set|पृष्ठ|prishth|jagah/i.test(f[1]) ? 'background' : /sound|sfx|awaaz|आवाज़/i.test(f[1]) ? 'sound' : 'movement'; cur[field] = (cur[field] ? cur[field] + ' ' : '') + hi(f[2].trim()); cur['raw_' + field] = (cur['raw_' + field] ? cur['raw_' + field] + ' ' : '') + f[2].trim(); mode = null; continue; }
     const d = DT_DLG.exec(l); if (d) { dlg = { who: addChar(d[2]), text: d[3] ? d[3].trim() : '', react: [], cam: {} }; cur.dlgs.push(dlg); mode = d[3] ? null : 'line'; field = null; continue; }
     if (DT_REACT.test(l)) { mode = 'react'; field = null; continue; } if (DT_CAMH.test(l)) { mode = 'cam'; field = null; continue; }
-    if (field && !dlg) { cur[field] += ' ' + hi(l); continue; }
+    if (field && !dlg) { cur[field] += ' ' + hi(l); cur['raw_' + field] += ' ' + l; continue; }
     if (!dlg) continue;
     if (mode === 'line') { dlg.text = (dlg.text ? dlg.text + ' ' : '') + l.replace(/^["“]+|["”]+$/g, '').trim(); continue; }
     const b = l.replace(DT_BUL, ''); const kv = /^([^:：]{1,40})[:：]\s*(.+)$/.exec(b);
@@ -322,7 +322,7 @@ export function parseDetailed(text, { minutes = 0, backgrounds = [], language = 
     const sec0 = beats.reduce((a, b) => a + (b.type === 'line' || b.type === 'narration' ? est(b.hinglish) + 0.4 : b.type === 'action' && ['enter', 'exit', 'walk_to'].includes(b.action) ? 3 : b.type === 'text' ? 0 : 0), 4); if (ambBeat) { ambBeat.dur = Math.min(240, Math.round(sec0 * 1.6)); delete ambBeat.auto; }
     const sec = beats.reduce((a, b) => a + (b.type === 'line' || b.type === 'narration' ? est(b.hinglish) : b.type === 'action' && ['enter', 'exit'].includes(b.action) ? 3 : b.type === 'black' ? 2 : 0), 2);
     return { ...(stage ? { background } : { location: place }), time_of_day: time, weather: /rain|storm/i.test(s.background) ? 'rain' : 'none', present: present.filter((id) => !beats.some((b) => b.type === 'action' && b.action === 'enter' && b.char === id)).slice(0, 6), ...(standing.length ? { standing } : {}), summary: [s.title, loc].filter(Boolean).join(' — ').slice(0, 160) || `Scene ${s.n}`, seconds: Math.round(sec), beats,
-      details: { n: s.n, head: s.title, io: '', time, location: loc, visual: s.background, property: '', artists: [...new Set([...present])], bgm: [], sfx: [], shots: s.dlgs.map((d) => [d.cam.size, d.cam.angle, d.cam.movement].filter(Boolean).join(' · ')).filter(Boolean), notes: [s.movement].filter(Boolean), unread, objects: propsOf(s.background, si).map((p) => p.name), place, weather: 'none' } }; });
+      details: { n: s.n, head: s.title, io: '', time, location: loc, visual: s.raw_background || s.background, property: '', artists: [...new Set([...present])], bgm: [], sfx: [], shots: s.dlgs.map((d) => [d.cam.size, d.cam.angle, d.cam.movement].filter(Boolean).join(' · ')).filter(Boolean), notes: [s.raw_movement || s.movement].filter(Boolean), unread, objects: propsOf(s.background, si).map((p) => p.name), place, weather: 'none' } }; });
   const cl = [...chars.values()].filter((c) => c.id !== 'narrator' && speaks.has(c.id)).map(({ id, name, gender, role }) => ({ id, name, gender, age: 'adult', role })); const total = out.reduce((a, s) => a + s.seconds, 0); const mins = minutes > 0 ? Math.max(Number(minutes), total / 60) : total / 60;
   const title = meta.title || (meta.victim ? `The ${plain(meta.victim)} Case` : scenes[0]?.title) || 'My film';
   const details = out.map((s) => s.details); const j = storyFromObject({ title, logline: [meta.location, meta.victim ? 'Victim: ' + meta.victim : ''].filter(Boolean).join(' · '), moral: '', characters: cl, scenes: out }, Math.round(mins * 2) / 2 || 1);
