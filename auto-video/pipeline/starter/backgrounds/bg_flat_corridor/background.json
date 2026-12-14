@@ -1,0 +1,21 @@
+{
+  "id": "bg_flat_corridor",
+  "file": "backgrounds/bg_flat_corridor/image.jpg",
+  "name": "Flat: corridor",
+  "place": "corridor",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "corridor",
+    "hallway",
+    "passage",
+    "maintenance",
+    "gallery"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.68,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

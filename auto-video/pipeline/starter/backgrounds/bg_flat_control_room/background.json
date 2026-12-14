@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_control_room",
+  "file": "backgrounds/bg_flat_control_room/image.jpg",
+  "name": "Flat: control room",
+  "place": "control_room",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "control room",
+    "monitor",
+    "screens",
+    "cctv",
+    "security",
+    "factory"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

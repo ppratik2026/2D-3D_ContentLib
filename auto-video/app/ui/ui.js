@@ -43,6 +43,8 @@ function storyInfo() { const t = $('#myStory').value.trim(); clearTimeout(chkT);
   $('#storyInfo').className = 'small muted'; $('#storyInfo').textContent = `${words} words · about ${min} min of video`; $('#min').max = Math.max(120, min); $('#min').value = min; est(); }
 $('#myStory').oninput = storyInfo;
 $('#loadStory').onclick = () => $('#storyFile').click();
+const putSample = async (k) => { const m = await import('./samples.js'); const ta = $('#myStory'); if (ta.value.trim() && !confirm('Replace the text in the box with the sample script?')) return; ta.value = m[k]; const sc = document.querySelector('#myMode .chip[data-v="script"]'); if (sc && !sc.classList.contains('on')) sc.click(); storyInfo(); ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; };
+$('#sampleEn').onclick = () => putSample('SAMPLE_EN'); $('#sampleHi').onclick = () => putSample('SAMPLE_HI');
 $('#storyFile').onchange = () => { const f = $('#storyFile').files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#myStory').value = String(r.result || ''); storyInfo(); }; r.readAsText(f, 'utf-8'); $('#storyFile').value = ''; };
 const src = () => { const v = $('#storySrc').value || 'auto'; return v === 'paste' || v === 'demo' ? v : 'api'; };
 $('#storySrc').onchange = () => { $('#pasteBox').hidden = src() !== 'paste'; $('#demo').checked = src() === 'demo'; $('#keyWarn').hidden = src() !== 'api' || S?.hasKey; };

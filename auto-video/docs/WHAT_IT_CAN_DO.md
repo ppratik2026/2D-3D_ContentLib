@@ -616,6 +616,17 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.32 — Detailed script v2 + sample scripts
+
+- **Sample scripts in the app:** next to "Load .txt" there are two buttons, "📄 Sample script (English)" and "📄 Sample script (Hinglish)". They fill the box with a ready example of the detailed pattern, so you can see how to write yours. A help block "🎬 Detailed film script pattern (best result)" explains every heading.
+- **Objects from the Background line:** a body, a paper roll, an evidence bag, monitors, tools, glove pieces, police tape and evidence markers are placed in the scene by themselves. You can move or delete them in Objects.
+- **Look → colour:** the camera "Look" (tense, forensic, suspense, emotional, dramatic, night, flashback…) sets the colour of that line.
+- **Sounds from the script:** factory/machine hum, alarm for warning lights, paper sound when someone handles papers, a hit on dramatic or crash-zoom shots, and handcuff click + hit on "under arrest". You can also write a `Sound:` line in a scene or in a Camera block.
+- **Two camera moves per line:** "Tracking … ending in close-up", "Pan from Noah to Leon", "… then close-up" make two shots in one line.
+- **New flat backgrounds:** control room, corridor, interrogation room, warehouse, lab, parking.
+- **Check card:** "Check script" shows the objects that will be placed, the Look of each line, both camera moves, and a red list "⚠ Not understood — skipped" for anything the reader could not use.
+- **Hindi / Hinglish headings and reactions:** Seen/सीन, Samvad/डायलॉग, Pratikriya/प्रतिक्रिया, कैमरा, Awaaz/Sound, and common Hinglish reactions (ishara karta hai, sar hilata hai, chaunk jaati hai, darr jaata hai…).
+
 ## v1.54.31 — Detailed film script → full video
 
 Paste a script in this pattern into **My story** (mode: script / no AI) and the whole video is made from it:

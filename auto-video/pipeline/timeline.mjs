@@ -42,7 +42,7 @@ export function buildTimeline(story, opts) { MVC = null;
     let lineInScene = 0; let bi_ = -1, mark_ = 0; const tag_ = () => { for (; mark_ < events.length; mark_++) if (events[mark_].bi == null) events[mark_].bi = bi_; }; // editor: which story beat each event comes from (to place new lines at the playhead)
     for (const b of sc.beats) { tag_(); bi_++;
       if (b.type === 'line') {
-        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}), ...(b.rec ? { rec: b.rec } : {}), ...(b.sub != null ? { sub: b.sub } : {}), ...(b.subHide ? { subHide: true } : {}) };
+        const l = { id: lineId++, scene: si, char: b.char, emotion: b.emotion, hindi: b.hindi, hinglish: b.hinglish, english: b.english, start: t, ...(b.look ? { look: String(b.look).slice(0, 60) } : {}), ...(b.tune ? { tune: b.tune } : {}), ...(b.pause ? { pause: b.pause } : {}), ...(b.key ? { key: b.key } : {}), ...(b.rec ? { rec: b.rec } : {}), ...(b.sub != null ? { sub: b.sub } : {}), ...(b.subHide ? { subHide: true } : {}) };
         lines.push(l); l._beat = b;
         // camera: first line of a scene = two-shot, then mostly the speaker, a wide every 5th line
         const type = b.char === 'narrator' ? 'wide' : lineInScene === 0 ? 'two' : lineInScene % 5 === 4 ? 'wide' : 'speaker';
@@ -72,7 +72,7 @@ export function buildTimeline(story, opts) { MVC = null;
         events.push({ kind: 'hold', d: b.eat || b.raw ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
       } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)), ...(b.emotion ? { emotion: String(b.emotion) } : {}) });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
-      } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });
+      } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || ''), ...(b.dur ? { dur: Number(b.dur) } : {}), ...(b.gain ? { gain: Number(b.gain) } : {}) });
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
       } else if (b.action in DUR) {
         let act = b.action;
@@ -160,7 +160,7 @@ export function finalize(tl) {
   tl.cards = []; tl.blacks = []; tl.texts = []; tl.poses = [];
   let t = titleSecOf(tl.buildOpts); const shots = []; const cues = [];
   for (const sc of tl.scenes) {
-    sc.start = t; cues.push({ t, kind: 'scene', location: sc.location });
+    sc.start = t; const cue0 = cues.length; cues.push({ t, kind: 'scene', location: sc.location });
     const est = sc.index === 0 ? 1.8 : 1.4; shots.push({ t0: t, t1: t + est, type: 'wide' }); t += est;
     sc.events = []; const busy = {}; let lineN = 0, prevSpeaker = null; // a character finishes one gesture before the next action / gesture
     sc.bt = []; let span_ = 0, owe_ = 0; for (const e of sc._events) { const lastSpan = span_; span_ = 0; const t_in = t; if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
@@ -169,7 +169,7 @@ export function finalize(tl) {
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
         const dir = director(sc, l, lineN++, prevSpeaker, tl.story);
         if (dir.react && l.duration > 3.6 && !(l._beat?.camera && l.char !== 'narrator')) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }
-        else if (l._beat?.camera && l.char !== 'narrator') shots.push({ t0: l.start - 0.15, t1: t, type: l._beat.camera, char: l._beat.camChar && sc.cast.includes(l._beat.camChar) ? l._beat.camChar : l.char, listener: l._beat.camChar && l._beat.camChar !== l.char ? l.char : dir.listener, script: 1 }); // the script's own camera for this line
+        else if (l._beat?.camera && l.char !== 'narrator') { const B = l._beat; const c1 = B.camChar && sc.cast.includes(B.camChar) ? B.camChar : l.char; const mid = B.camera2 ? l.start + l.duration * (B.at || 0.55) : t; shots.push({ t0: l.start - 0.15, t1: mid, type: B.camera, char: c1, listener: B.camChar && B.camChar !== l.char ? l.char : dir.listener, script: 1 }); if (B.camera2) { const c2 = B.camChar2 && sc.cast.includes(B.camChar2) ? B.camChar2 : c1; shots.push({ t0: mid, t1: t, type: B.camera2, char: c2, listener: c2 !== l.char ? l.char : dir.listener, script: 1 }); } } // the script's own camera for this line
         else shots.push({ t0: l.start - 0.15, t1: t, type: dir.type, char: l.char, listener: dir.listener });
         if (l.char !== 'narrator') prevSpeaker = l.char;
       } else if (['eid', 'christmas', 'moving_view'].includes(e.kind)) {
@@ -194,7 +194,7 @@ export function finalize(tl) {
         shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined, ...(e.speed ? { speed: e.speed } : {}) }); t += e.d;
       } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; tl.poses.push({ scene: sc.index, char: e.char, at: +(t - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)), ...(e.emotion ? { emotion: e.emotion } : {}) });
       } else if (e.kind === 'text') { tl.texts.push({ scene: sc.index, at: +(t - sc.start).toFixed(2), dur: e.dur, text: e.text, sub: e.sub, style: e.style, anim: 'auto' });
-      } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen });
+      } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen, ...(e.dur ? { dur: e.dur } : {}), ...(e.gain ? { gain: e.gain } : {}) });
       } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'gesture') {
         const g0 = Math.max(t, busy[e.char] || 0); sc.events.push({ kind: 'gesture', name: e.name, char: e.char, t0: g0, t1: g0 + e.d, ...(e.target ? { target: e.target } : {}) }); busy[e.char] = g0 + e.d; t = Math.max(t + 0.25, g0 + 0.25);
@@ -207,7 +207,7 @@ export function finalize(tl) {
         if (!['car_chase', 'foot_chase', 'handcuff', 'catch', 'baraat', 'explosion', 'game', 'birthday', 'rakhi', 'garba', 'pickpocket', 'beat', 'escort', 'hold_hands', 'let_go', 'thoughts', 'dream'].includes(e.kind)) shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       }
     }
-    sc.btEnd = +t.toFixed(3); t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
+    sc.btEnd = +t.toFixed(3); t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; for (let ci = cue0; ci < cues.length; ci++) { const c = cues[ci]; if (c.kind === 'gen' && c.dur && c.t + c.dur > sc.end) c.dur = Math.max(0.5, sc.end - c.t); } /* a long sound (machine hum) ends with its scene */ shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
     for (const c of cues) if (['holi', 'diwali', 'jingle', 'eidcheer', 'ride'].includes(c.kind) && c.scene === sc.index && c.t1 == null) c.t1 = sc.end;
     for (const c of cues) if (c.kind === 'fire' && c.scene === sc.index && c.t1 == null) { const out = cues.find((x) => x.kind === 'fire_out' && x.scene === sc.index && x.t > c.t); c.t1 = out ? out.t + 2 : sc.end; }
     for (const e of sc.events) if (e.kind === 'garba') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && !['gesture', 'animal', 'crowd', 'fire', 'fire_out', 'holi', 'diwali', 'cracker', 'fly_by', 'eid', 'christmas', 'moving_view'].includes(x.kind)); const until = Math.max(e.t1, nx ? nx.t0 : sc.end - 0.4); cues.push({ t: e.t0, t1: until, kind: 'garba' }); shots.push({ t0: e.t0, t1: until, type: 'wide' }); }

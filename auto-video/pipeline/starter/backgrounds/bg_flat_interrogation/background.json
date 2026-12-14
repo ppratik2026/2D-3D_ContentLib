@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_interrogation",
+  "file": "backgrounds/bg_flat_interrogation/image.jpg",
+  "name": "Flat: interrogation room",
+  "place": "interrogation",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "interrogation",
+    "questioning",
+    "police",
+    "crime",
+    "investigation room",
+    "cell"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

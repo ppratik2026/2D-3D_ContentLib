@@ -134,7 +134,7 @@ export function normalizeBeats(beats, chars, sc) {
     if (b.type === 'line' || b.hindi || b.hinglish) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim();
       if (!hindi) continue;
-      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.camChar && matchId(b.camChar, chars) ? { camChar: matchId(b.camChar, chars) } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}) });
+      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.camChar && matchId(b.camChar, chars) ? { camChar: matchId(b.camChar, chars) } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}), ...(b.look ? { look: String(b.look).slice(0, 60) } : {}), ...(b.camera2 ? { camera2: String(b.camera2), at: Math.min(0.85, Math.max(0.2, Number(b.at) || 0.55)) } : {}), ...(b.camChar2 && matchId(b.camChar2, chars) ? { camChar2: matchId(b.camChar2, chars) } : {}) });
     } else if (ACTIONS.includes(b.action)) {
       const a = { type: 'action', char, action: b.action, target: matchId(b.target, chars) || null };
       if (b.vehicle) a.vehicle = VEHICLES.includes(b.vehicle) ? b.vehicle : 'car';

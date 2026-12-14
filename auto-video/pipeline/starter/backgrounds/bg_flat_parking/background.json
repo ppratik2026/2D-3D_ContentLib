@@ -1,0 +1,21 @@
+{
+  "id": "bg_flat_parking",
+  "file": "backgrounds/bg_flat_parking/image.jpg",
+  "name": "Flat: parking lot",
+  "place": "parking",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "parking",
+    "car park",
+    "lot",
+    "outside",
+    "street"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

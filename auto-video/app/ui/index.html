@@ -65,6 +65,16 @@
         <div id="mineBox" hidden>
           <div class="chips" id="myMode"><span class="chip on" data-v="auto">Auto</span><span class="chip" data-v="script">📝 Use my script as written — no AI needed</span><span class="chip" data-v="ai">🤖 AI turns my story into scenes</span></div>
           <div class="muted small" id="myModeHelp"></div>
+          <details class="small"><summary>🎬 Detailed film script pattern (best result) — how each part is used</summary><div class="scripthelp2">
+<b>Header</b> (optional): Title · Total Scenes · Main Detective · Victim · Criminal · Location → characters and roles (detective, police officer, suspect). The victim does not speak.<br>
+<b>SCENE 1 — TITLE</b> → a chapter title on screen.<br>
+<b>Background:</b> first sentence = the place (factory, control room, corridor, warehouse, lab, interrogation room, investigation room / police station, office, court, hospital, home, cafe, market, road, parking, school, park, railway, village). Things in it are placed in the scene: body, paper roll, evidence bag, monitors / screens, tools, glove, police tape, evidence markers. "Name stands / waits / remains" = in the scene at the start, standing.<br>
+<b>Character Movement:</b> enters · walks toward Name · approaches · follows · is brought into the room · stands near …<br>
+<b>Sound:</b> (scene or inside Camera) alarm, siren, machine hum, footsteps, door, knock, paper, heartbeat, thunder, handcuff, dramatic hit. Factory machine hum, flashing alarm, papers, "under arrest" are added by themselves.<br>
+<b>Dialogue N — Name:</b> then the line in quotes.<br>
+<b>Character Reaction:</b> • Name: points · raises hand to stop · bends down and points · leans closer · steps back · shakes head · nods · looks down · lowers head · crosses arms · hands on hips · nervous / scared / shocked / angry / sad / serious / suspicious / smiles confidently · picks up / reads the papers · puts the papers down · walks toward the exit · take him away.<br>
+<b>Camera:</b> • Size (Close-Up, Medium, Two-Shot, Over-the-Shoulder, Wide) • Look (Tense, Forensic, Suspense, Emotional, Dramatic, Night, Flashback… → colour of that line) • Angle (Low, High, Dutch) • Movement (Push-In, Pull-Back, Pan, Tilt Down/Up, Tracking, Handheld, Crash Zoom, Orbit, Crane; two moves: "Pan from Clara to Noah", "Tracking ending in a static frame") • Special (Fade Out, Dramatic pause / reveal → a hit sound) • For: the person the camera is on.<br>
+Hinglish works too: "andar aata hai", "Leon ki taraf jaata hai", "khada hai", "ishara karta hai", "ghabra jaata hai", "naa mein sir hilata hai", "kaagaz uthata hai", "le jao". After you paste, the <b>Scene breakdown</b> below shows what was understood and lists anything <b>not understood</b>.</div></details>
           <details class="small"><summary>How to write a script that works without AI</summary><pre class="scripthelp">Title: Chai Wali Shaam
 Scene 1: Cafe, evening
 (Ravi sits)
@@ -78,7 +88,7 @@ Dadi: Beta, khana kha lo.
 (Dadi hugs Meera)</pre>
           <div><b>Scene …</b> (or # …, INT. / EXT.) starts a new scene — words like cafe, ghar, office, police, school, park, gali and night / raat / shaam / subah pick the background and the light. <b>Name: text</b> is dialogue; <b>Name (angry): …</b> sets the emotion. Lines in ( ) or [ ] are actions: enters, exits, sits, stands, waves, laughs, cries, phone, drinks, points, claps, namaste, hugs, slaps… Any other sentence is read by the narrator. On the Plan board you can still swap characters, backgrounds and voices.</div></details>
           <textarea id="myStory" rows="12" placeholder="Paste your story here…"></textarea>
-          <div class="btns"><button id="loadStory" class="ghost" type="button">Load .txt file</button><input type="file" id="storyFile" accept=".txt,text/plain" hidden><span id="storyInfo" class="small muted"></span></div>
+          <div class="btns"><button id="loadStory" class="ghost" type="button">Load .txt file</button><button id="sampleEn" class="ghost" type="button" title="Fill the box with a sample detective script in the detailed film pattern (English)">📄 Sample script (English)</button><button id="sampleHi" class="ghost" type="button" title="Same pattern with Hinglish dialogue, reactions and movement">📄 Sample script (Hinglish)</button><input type="file" id="storyFile" accept=".txt,text/plain" hidden><span id="storyInfo" class="small muted"></span></div>
         </div>
         <div class="row">
           <div><h3>3. Minutes</h3><div class="range"><input type="range" id="min" min="0.5" max="120" step="0.5" value="2"><b id="minv">2 min</b></div></div>

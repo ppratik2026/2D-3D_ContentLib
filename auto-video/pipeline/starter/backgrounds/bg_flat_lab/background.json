@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_lab",
+  "file": "backgrounds/bg_flat_lab/image.jpg",
+  "name": "Flat: forensic lab",
+  "place": "lab",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "lab",
+    "laboratory",
+    "forensic",
+    "test",
+    "science",
+    "hospital lab"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

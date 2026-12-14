@@ -11,7 +11,7 @@ export const PLACES = {
   village_street: 'village lane / chaupal / outside huts', village_house_out: 'outside a village house (courtyard, charpai)', house_inside: 'inside a simple house / kitchen',
   rich_house: 'haveli / rich house / living room', field: 'farm field / khet', forest: 'forest / jungle', river: 'river / pond / ghat', temple: 'temple / mandir',
   market: 'market / bazaar / shop', city_street: 'city road / street', school: 'school / classroom', hospital: 'hospital', police: 'police station',
-  office: 'office', factory: 'factory / mill / warehouse', cafe: 'tea stall / cafe / dhaba', haunted: 'old haunted house / ruins', graveyard: 'cremation ground / graveyard', road_night: 'lonely road at night',
+  office: 'office', factory: 'factory / mill', control_room: 'control room / CCTV room', corridor: 'corridor / hallway', interrogation: 'interrogation room', warehouse: 'warehouse / godown', lab: 'laboratory / forensic lab', parking: 'parking lot', cafe: 'tea stall / cafe / dhaba', haunted: 'old haunted house / ruins', graveyard: 'cremation ground / graveyard', road_night: 'lonely road at night',
   railway: 'railway station / train', palace: 'palace / court (king story)',
   jail: 'jail / lock-up', court: 'court room', lab: 'laboratory / forensic lab', bank: 'bank', restaurant: 'restaurant / dhaba inside', hotel: 'hotel room', shop: 'shop inside',
   highway: 'highway / long road (chases)', lane: 'narrow lane / galli (foot chases)', bus_stand: 'bus stand', college: 'college / hostel', other: 'other',
@@ -24,6 +24,10 @@ export function seedStarter() { const src = path.join(path.dirname(fileURLToPath
       if (seen.includes(id)) continue; if (!fs.existsSync(path.join(BG_DIR, id))) fs.cpSync(path.join(src, id), path.join(BG_DIR, id), { recursive: true }); seen.push(id); changed = true; }
     if (changed) fs.writeFileSync(done, JSON.stringify(seen)); } catch (e) { console.warn('starter backgrounds:', e.message); } }
 seedStarter();
+// v1.54.32 ready-made scene objects for scripts (covered body, paper roll, evidence bag, monitors…): copied into Props once each
+export function seedProps() { try { const src = path.join(path.dirname(fileURLToPath(import.meta.url)), 'starter', 'props'); const dst = path.join(PUBLIC, 'props'); fs.mkdirSync(dst, { recursive: true }); const done = path.join(dst, '.starter.json'); const seen = fs.existsSync(done) ? JSON.parse(fs.readFileSync(done, 'utf8')) : []; let ch = false;
+  for (const f of fs.existsSync(src) ? fs.readdirSync(src) : []) { if (seen.includes(f)) continue; if (!fs.existsSync(path.join(dst, f))) fs.copyFileSync(path.join(src, f), path.join(dst, f)); seen.push(f); ch = true; } if (ch) fs.writeFileSync(done, JSON.stringify(seen)); } catch (e) { console.warn('starter props:', e.message); } }
+seedProps();
 export function listBackgrounds() {
   if (!fs.readdirSync(BG_DIR).some((d) => d.startsWith('bg_'))) seedStarter(); /* nothing yet: copy the ready-made set */
   const out = [];

@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_warehouse",
+  "file": "backgrounds/bg_flat_warehouse/image.jpg",
+  "name": "Flat: warehouse",
+  "place": "warehouse",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "warehouse",
+    "godown",
+    "storage",
+    "store room",
+    "crates",
+    "dock"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

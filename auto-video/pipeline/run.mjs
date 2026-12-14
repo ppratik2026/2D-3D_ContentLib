@@ -16,7 +16,7 @@ import { WIDTH, HEIGHT } from './config.mjs';
 import { mixAll, mixAuto } from './audio.mjs';
 import { estimate, fmt } from './estimate.mjs';
 import { actorsFor, assignActors, listCharacters } from './library.mjs';
-import { listBackgrounds, pickBackground } from './backgrounds.mjs';
+import { listBackgrounds, pickBackground, seedProps } from './backgrounds.mjs';
 import { getCast, toStoryChar, saveFromStory } from './cast.mjs';
 import { seriesContext, addEpisode } from './series.mjs';
 import { makeStoryBackground } from './bgmake.mjs';
@@ -133,6 +133,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   finalize(tl); check();
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
+  if (tl.story?.sceneProps?.length && !opts.restore) { seedProps(); tl.edits = { ...(tl.edits || {}), props: [...(tl.edits?.props || []), ...tl.story.sceneProps.map(({ auto, ...p }) => p)] }; step('voice', `Scene objects from the script: ${[...new Set(tl.story.sceneProps.map((p) => p.name))].join(', ')}`); } /* v1.54.32 */
   if (opts.autoCamOff) tl.edits = { ...(tl.edits || {}), autoCam: false }; /* v1.53 Make it yourself: no automatic zooms — only the camera you add */
   tl.mix = { ...(tl.mix || {}), bgOn: opts.bgMusic === 'auto' || opts.bgMusic === 'lib' || !!opts.musicLib }; /* v1.50 no background music unless you chose it */
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
