@@ -327,7 +327,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     // markers taken by role at the start (only for people standing in the scene at the start)
     const anchor = {}; const used = new Set();
     for (const [type, re] of ROLE) for (const m of ms.filter((x) => x.type === type)) {
-      if (used.has(m.i)) continue; const id = sc.initial.find((c) => !anchor[c] && !(c in inside) && re.test(roleOf[c] || '')); if (id) { anchor[id] = m; used.add(m.i); }
+      if (used.has(m.i)) continue; const id = sc.initial.find((c) => !anchor[c] && !(c in inside) && !(sc.standing || []).includes(c) && re.test(roleOf[c] || '')); if (id) { anchor[id] = m; used.add(m.i); }
     }
     const parked = vkeys.some((k) => { const f = ev.find((e) => e.vehicle === k || e.chaser === k); return f && f.kind !== 'drive_in' && f.kind !== 'car_chase'; });
     const free = sc.cast.filter((c) => !anchor[c]); const busy = [...new Set([...Object.values(anchor), ...ms.filter((m) => ['counter', 'desk', 'judge', 'witness', 'bed', 'cell'].includes(m.type))])].map((m) => { const w = m.w || 0.12; return [m.x - w / 2, m.x + w / 2]; }); /* nobody stands inside a counter / desk / bench painting */ const sp = spots(free, parked, busy);
@@ -626,7 +626,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   function camOf(s, vis, st, t, sc) { let zoom = 1 + 0.04 * sm(sc.start, sc.end ?? sc.start + 20, t), cx = AR / 2, cy = 0.5;
     if (s.char && vis.includes(s.char)) { const hp = headPos(actors[s.char]);
       if (s.type === 'speaker') { zoom = 1.75; cx = hp.x; cy = hp.y - 0.12; }
-      else if (s.type === 'two') { const o = vis.filter((x) => x !== s.char).sort((p_, q) => Math.abs(st[p_].x - st[s.char].x) - Math.abs(st[q].x - st[s.char].x))[0]; const ho = o ? headPos(actors[o]) : hp; zoom = 1.35; cx = (hp.x + ho.x) / 2; cy = (hp.y + ho.y) / 2 - 0.15; }
+      else if (s.type === 'two') { const o = s.listener && s.listener !== s.char && vis.includes(s.listener) ? s.listener : vis.filter((x) => x !== s.char).sort((p_, q) => Math.abs(st[p_].x - st[s.char].x) - Math.abs(st[q].x - st[s.char].x))[0]; const ho = o ? headPos(actors[o]) : hp; zoom = 1.35; cx = (hp.x + ho.x) / 2; cy = (hp.y + ho.y) / 2 - 0.15; }
       else if (['ots', 'cu', 'react'].includes(s.type)) { const lid = s.listener && vis.includes(s.listener) && Math.abs(st[s.listener].x - st[s.char].x) <= 0.36 ? s.listener : null;
         if (s.type === 'ots' && lid) { const ho = headPos(actors[lid]); zoom = 1.75; cx = hp.x * 0.62 + ho.x * 0.38; cy = Math.max(hp.y, ho.y) - 0.13; } else { zoom = 2.3; cx = hp.x; cy = hp.y - 0.07; } } }
     const ex = extraCam(s, vis, st, t, sc); if (ex) return ex;

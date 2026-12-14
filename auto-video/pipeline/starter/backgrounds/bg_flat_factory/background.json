@@ -1,0 +1,24 @@
+{
+  "id": "bg_flat_factory",
+  "file": "backgrounds/bg_flat_factory/image.jpg",
+  "name": "Flat: factory floor",
+  "place": "factory",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "factory",
+    "mill",
+    "machine",
+    "industrial",
+    "warehouse",
+    "corridor",
+    "maintenance",
+    "production"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "rev": 1
+}

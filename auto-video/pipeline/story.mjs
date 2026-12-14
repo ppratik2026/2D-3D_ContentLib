@@ -134,7 +134,7 @@ export function normalizeBeats(beats, chars, sc) {
     if (b.type === 'line' || b.hindi || b.hinglish) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim();
       if (!hindi) continue;
-      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}) });
+      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.camChar && matchId(b.camChar, chars) ? { camChar: matchId(b.camChar, chars) } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}) });
     } else if (ACTIONS.includes(b.action)) {
       const a = { type: 'action', char, action: b.action, target: matchId(b.target, chars) || null };
       if (b.vehicle) a.vehicle = VEHICLES.includes(b.vehicle) ? b.vehicle : 'car';
@@ -247,7 +247,7 @@ function keepPicked(st, fixed) { if (!st?.characters || !fixed?.length) return; 
 function keepCast0(st, fixed = []) { for (const f of fixed) { const c = st.characters.find((x) => x.id === f.id || (x.name || '').toLowerCase() === (f.name || '').toLowerCase()); if (!c) continue; for (const [k, v] of Object.entries(f)) if (k !== 'id' && v != null && v !== '') c[k] = v; } return st; }
 export function storyFromObject(j, minutes = 1) {
   const src = JSON.parse(JSON.stringify(j)); normalizeOutline(j, Math.round(minutes * 60));
-  j.scenes = j.scenes.map((sc, i) => { const beats = normalizeBeats(src.scenes?.[i]?.beats || [], j.characters, sc); return { ...sc, beats }; });
+  j.scenes = j.scenes.map((sc, i) => { const beats = normalizeBeats(src.scenes?.[i]?.beats || [], j.characters, sc); const st = (src.scenes?.[i]?.standing || []).map((x) => matchId(x, j.characters)).filter(Boolean); return { ...sc, ...(st.length ? { standing: st } : {}), beats }; });
   if (!j.scenes.some((sc) => sc.beats.some((b) => b.type === 'line'))) throw new Error('The story has no dialogue lines.');
   finishStory(j); return j;
 }

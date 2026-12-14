@@ -11,7 +11,7 @@ export const PLACES = {
   village_street: 'village lane / chaupal / outside huts', village_house_out: 'outside a village house (courtyard, charpai)', house_inside: 'inside a simple house / kitchen',
   rich_house: 'haveli / rich house / living room', field: 'farm field / khet', forest: 'forest / jungle', river: 'river / pond / ghat', temple: 'temple / mandir',
   market: 'market / bazaar / shop', city_street: 'city road / street', school: 'school / classroom', hospital: 'hospital', police: 'police station',
-  office: 'office', cafe: 'tea stall / cafe / dhaba', haunted: 'old haunted house / ruins', graveyard: 'cremation ground / graveyard', road_night: 'lonely road at night',
+  office: 'office', factory: 'factory / mill / warehouse', cafe: 'tea stall / cafe / dhaba', haunted: 'old haunted house / ruins', graveyard: 'cremation ground / graveyard', road_night: 'lonely road at night',
   railway: 'railway station / train', palace: 'palace / court (king story)',
   jail: 'jail / lock-up', court: 'court room', lab: 'laboratory / forensic lab', bank: 'bank', restaurant: 'restaurant / dhaba inside', hotel: 'hotel room', shop: 'shop inside',
   highway: 'highway / long road (chases)', lane: 'narrow lane / galli (foot chases)', bus_stand: 'bus stand', college: 'college / hostel', other: 'other',

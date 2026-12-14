@@ -616,6 +616,47 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.31 — Detailed film script → full video
+
+Paste a script in this pattern into **My story** (mode: script / no AI) and the whole video is made from it:
+
+```
+Total Scenes: 4
+Main Detective: Detective Noah Grant
+Victim: Edwin Marsh
+Criminal: Leon Brooks
+Location: Meridian Security Paper Mill
+
+SCENE 1 — THE BODY IN THE FACTORY
+Background: A large industrial paper mill ...
+Character Movement: Detective Noah Grant enters ... Officer Clara Hayes follows him.
+
+Dialogue 1 — Officer Clara Hayes:
+"Detective, we found Edwin Marsh ..."
+Character Reaction:
+• Clara Hayes: points toward the damaged machine.
+• Noah Grant: looks down at the body.
+Camera:
+• Size: Medium Shot
+• Angle: Eye Level
+• Movement: Tracking Shot following Noah
+• Special: ...
+• For: ...
+```
+
+How each part is used:
+- **Header**: characters and roles (detective, police officer, suspect). The victim is not a speaking character.
+- **SCENE N — TITLE**: a chapter title on screen ("The Body In The Factory", Scene 1); scene 1 also shows the Location.
+- **Background**: picks the background. New ready-made **Flat: factory floor** background (machine, paper rolls, warning light) for factory / mill / warehouse / corridor scenes; control room → office; investigation room → police station (evidence board). With "new backgrounds" mode the sentence is sent to make a new picture.
+- **Who is there at the start**: people the Background says "stands / waits / remains" are in the scene, and stay standing (no auto-sitting at a desk).
+- **Character Movement**: "enters / walks / follows / is brought in" → walks in; "walks toward Leon" / "approaches" → walks up to that person; "is brought into the room" → walks up to the detective.
+- **Character Reaction** bullets → poses and faces during that line: points, raises hand to stop, bends and points, leans in, steps back, shakes head, looks down, nervous, scared, shocked, arms crossed, serious / suspicious face; papers / records → holds a file; nods.
+- **Camera** → the camera for that line: tracking/follow, push-in, pull-back, pan, tilt down, over-the-shoulder, two-shot (both people framed), handheld, crash zoom, close-up and more. "For: Noah" puts the camera on Noah.
+- Exits after a line ("walks toward the exit", "take him away"); **Special: Fade Out** → fade to black at the end.
+- Other fixes: a script camera on a very short line is no longer replaced; a two-shot frames the two people of that line.
+
+Limits: the "Look" camera field is not used yet; the victim's body is not drawn; one camera move per line; the file / papers prop is a simple folder.
+
 ## v1.54.30 — Split a scene, sound effects on Play, subtitle styles per line
 
 - **✂ Split scene** (bottom bar of the editor, next to Add time): splits the scene at the playhead. The same scene goes on; at the split there is a fade out → fade in (or white flash, wipe, dream ripple, or a plain cut). A ✂ shows on the Scenes row — **drag it with the mouse** to move the split earlier / later, or click it to change the effect, its length (0.3–3 s) and the exact time. Splits move with Add time / Remove time / scene changes.

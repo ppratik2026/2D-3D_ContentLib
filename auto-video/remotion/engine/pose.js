@@ -97,6 +97,13 @@ export const POSE_PRESETS = {
   // v1.54.20 face details
   tongue_out: { label: '😛 Tongue out (tease)', emotion: 'tongue_out', tilt: 0.2 },
   puff_cheeks: { label: '😤 Puffed cheeks (sulking)', emotion: 'puff_cheeks', armF: { ang: 88, ext: 0.3 }, armB: { ang: 88, ext: 0.3 }, hands: 'cross' },
+  // v1.54.31 detailed scripts: bend and point, lean in, shake the head, serious, look down, watch (face only)
+  bend_point: { label: '🔍 Bend down and point', lean: 0.9, crouch: 0.55, nod: 0.35, armF: { ang: 45, ext: 1 }, handF: 'point', emotion: 'serious' },
+  lean_in: { label: '🧐 Lean in, look closely', lean: 0.45, nod: 0.25, browTilt: 0.4, emotion: 'serious' },
+  head_shake: { label: '🙅 Shake the head (no)', wobble: 1, emotion: 'worried', browTilt: -0.3 },
+  serious: { label: '😐 Serious, standing tall', lean: -0.08, browTilt: 0.5, emotion: 'serious' },
+  look_down: { label: '👇 Look down', nod: 0.45, emotion: 'neutral' },
+  watch: { label: '👀 Watch / react (face only)' },
   lip_bite: { label: '😬 Biting the lip (nervous)', emotion: 'lip_bite', sweat: 1, hands: 'clasp', armF: { ang: 100, ext: 0.32 }, armB: { ang: 100, ext: 0.32 } } };
 // v1.54.16 hand shapes of the presets ('' = round hand): palm, point, fist, thumb
 { const HS = { hands_up: ['palm', 'palm'], wave_high: ['palm'], point: ['point'], victory: ['fist', 'fist'], shrug: ['palm', 'palm'], arms_open: ['palm', 'palm'], jump: ['palm', 'palm'], surrender: ['palm', 'palm'], namaste: ['palm', 'palm'], stop_hand: ['stop'], salute: ['palm'],
@@ -106,6 +113,7 @@ export const POSE_PRESETS = {
 // v1.54.15 faces for every kind of character: an emotion name → the base face + extras (eyes, brows, blush, tears, sweat, marks above the head)
 // eyes: ''|'closed'|'wide'|'wink'|'half' · marks: hearts, question, exclaim, zzz, sparkle, anger, sweat, tears (drawn as stickers, so 3D / picture characters show them too)
 export const FACE_FX = {
+  serious: { base: 'neutral', browTilt: 0.5 }, suspicious: { base: 'neutral', browOne: 1, eyes: 'half', browTilt: 0.3 },
   happy: { base: 'happy' }, sad: { base: 'sad' }, angry: { base: 'angry' }, surprised: { base: 'surprised', eyes: 'wide' }, /* the 8 old faces look as before (no stickers): story lines use them all the time */
   scared: { base: 'scared', eyes: 'wide' }, worried: { base: 'worried' }, tired: { base: 'tired', eyes: 'half' }, neutral: { base: 'neutral' },
   laugh: { base: 'laugh', mouth: 0.75, eyes: 'closed', blush: 0.3 }, cry: { base: 'sad', tears: 1, browTilt: -0.9, mouth: 0.3, marks: ['tears'] },
@@ -115,7 +123,7 @@ export const FACE_FX = {
   shocked: { base: 'surprised', eyes: 'wide', mouth: 0.9, browUp: 1, marks: ['exclaim'] }, nervous: { base: 'worried', sweat: 1, browTilt: -0.5, marks: ['sweat'] },
   embarrassed: { base: 'happy', blush: 1, sweat: 1, marks: ['sweat'] }, sleepy: { base: 'sleepy', eyes: 'half', marks: ['zzz'] }, bored: { base: 'bored', eyes: 'half', browUp: -0.3 },
   excited: { base: 'happy', eyes: 'wide', mouth: 0.6, marks: ['sparkle'] }, tongue_out: { base: 'happy', tongue: 1, eyes: 'wink' }, puff_cheeks: { base: 'angry', puff: 1, browTilt: 0.5 }, lip_bite: { base: 'worried', bite: 1, browTilt: -0.4, eyes: 'half' }, determined: { base: 'angry', browTilt: 0.6 }, furious: { base: 'angry', anger: 1, browTilt: 1, mouth: 0.5, marks: ['anger'] } };
-export const FACE_LIST = ['happy', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral', 'laugh', 'cry', 'shy', 'love', 'proud', 'smirk', 'confused', 'disgust', 'shocked', 'nervous', 'embarrassed', 'sleepy', 'bored', 'excited', 'determined', 'furious', 'tongue_out', 'puff_cheeks', 'lip_bite'];
+export const FACE_LIST = ['happy', 'serious', 'suspicious', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral', 'laugh', 'cry', 'shy', 'love', 'proud', 'smirk', 'confused', 'disgust', 'shocked', 'nervous', 'embarrassed', 'sleepy', 'bored', 'excited', 'determined', 'furious', 'tongue_out', 'puff_cheeks', 'lip_bite'];
 // look directions for the Faces / looks track (besides looking at a person)
 export const LOOK_DIRS = { camera: '📷 At the camera', up: '⬆ Up (sky / thinking)', down: '⬇ Down (sad / shy)', left: '⬅ Left', right: '➡ Right', around: '🔄 Look around', side_eye: '😒 Side-eye', roll_eyes: '🙄 Roll the eyes' };
 // the face extras of an emotion at weight w, with a pose's own face settings on top

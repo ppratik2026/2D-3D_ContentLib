@@ -70,7 +70,7 @@ export function buildTimeline(story, opts) { MVC = null;
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
         events.push({ kind: 'hold', d: b.eat || b.raw ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
-      } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)) });
+      } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)), ...(b.emotion ? { emotion: String(b.emotion) } : {}) });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || '') });
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
@@ -99,7 +99,7 @@ export function buildTimeline(story, opts) { MVC = null;
       }
     }
     tag_();
-    scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, summary: sc.summary, initial, cast: all, start, _events: events });
+    scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), ...(sc.standing?.length ? { standing: sc.standing } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, summary: sc.summary, initial, cast: all, start, _events: events });
   });
   return { story, style, look, subs, scenes, lines, shots, cues, vehicles, animals, crowdMax, _tStart: t };
 }
@@ -169,7 +169,7 @@ export function finalize(tl) {
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
         const dir = director(sc, l, lineN++, prevSpeaker, tl.story);
         if (dir.react && l.duration > 3.6 && !(l._beat?.camera && l.char !== 'narrator')) { const cut = l.start + l.duration * 0.62; shots.push({ t0: l.start - 0.15, t1: cut, type: dir.type, char: l.char, listener: dir.listener }); shots.push({ t0: cut, t1: t, type: 'react', char: dir.listener, listener: l.char }); }
-        else if (l._beat?.camera && l.char !== 'narrator') shots.push({ t0: l.start - 0.15, t1: t, type: l._beat.camera, char: l.char, listener: dir.listener }); // the script's own camera for this line
+        else if (l._beat?.camera && l.char !== 'narrator') shots.push({ t0: l.start - 0.15, t1: t, type: l._beat.camera, char: l._beat.camChar && sc.cast.includes(l._beat.camChar) ? l._beat.camChar : l.char, listener: l._beat.camChar && l._beat.camChar !== l.char ? l.char : dir.listener, script: 1 }); // the script's own camera for this line
         else shots.push({ t0: l.start - 0.15, t1: t, type: dir.type, char: l.char, listener: dir.listener });
         if (l.char !== 'narrator') prevSpeaker = l.char;
       } else if (['eid', 'christmas', 'moving_view'].includes(e.kind)) {
@@ -192,7 +192,7 @@ export function finalize(tl) {
         (tl.cards ||= []).push({ text: e.text, t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'hold') { if (e.eat) { const left = e.d - lastSpan - owe_; owe_ = Math.max(0, -left); e.d = Math.max(0, left); } /* a long line that runs over: the next empty time gives the rest back */ /* editor: a line dropped into empty time uses that time (what comes after keeps its time) */ if (e.d < 0.05) continue;
         shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined, ...(e.speed ? { speed: e.speed } : {}) }); t += e.d;
-      } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; tl.poses.push({ scene: sc.index, char: e.char, at: +(t - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)) });
+      } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; tl.poses.push({ scene: sc.index, char: e.char, at: +(t - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)), ...(e.emotion ? { emotion: e.emotion } : {}) });
       } else if (e.kind === 'text') { tl.texts.push({ scene: sc.index, at: +(t - sc.start).toFixed(2), dur: e.dur, text: e.text, sub: e.sub, style: e.style, anim: 'auto' });
       } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen });
       } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
@@ -244,8 +244,8 @@ export function finalize(tl) {
     if (prev && prev.type === s.type && prev.char === s.char && (prev.speed || '') === (s.speed || '') && (prev.dir || '') === (s.dir || '') && !['push', 'pull', 'pan', 'yoyo', 'tilt_up', 'tilt_down', 'crane_up', 'crane_down', 'orbit', 'arc', 'spiral', 'truck', 'crash_zoom', 'snap_zoom_out', 'whip_pan', 'focus_pull', 'dolly_zoom', 'fpv', 'bullet_time', 'aerial_orbit'].includes(s.type) && s.t0 - prev.t1 < 0.05) { prev.t1 = s.t1; continue; }
     clean.push({ ...s });
   }
-  for (let i = 1; i < clean.length; i++) if (clean[i].t1 - clean[i].t0 < 1.0 && !['wide', 'vehicle', 'hands', 'drone', 'front', 'wheels', 'react', 'cake'].includes(clean[i].type)) clean[i].type = clean[i - 1].type, clean[i].char = clean[i - 1].char;
-  tl.shots = clean.filter((s) => s.t1 > s.t0);
+  for (let i = 1; i < clean.length; i++) if (clean[i].t1 - clean[i].t0 < 1.0 && !clean[i].script && !['wide', 'vehicle', 'hands', 'drone', 'front', 'wheels', 'react', 'cake'].includes(clean[i].type)) clean[i].type = clean[i - 1].type, clean[i].char = clean[i - 1].char;
+  tl.shots = clean.filter((s) => s.t1 > s.t0); for (const s of tl.shots) delete s.script;
   for (const l of tl.lines) { delete l._beat; delete l._pending; delete l._shot; }
   return tl;
 }

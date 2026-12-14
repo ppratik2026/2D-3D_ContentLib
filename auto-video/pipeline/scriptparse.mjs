@@ -28,9 +28,9 @@ const genderOf = (n) => { const w = n.trim().split(/\s+/); if (FEMALE.test(n) ||
 const emoOf = (s) => { for (const [k, re] of Object.entries(EMO)) if (re.test(s || '')) return k; return null; };
 
 // does this text look like a script (so it can be read without AI)?
-export function looksLikeScript(text) { if (isScreenplay(text)) return true; const L = String(text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); if (L.length < 2) return false; const n = L.filter((l) => LINE_RE.test(l) || SCENE_RE.test(l) && /^\s*(#|scene|sc\.|दृश्य|int\.|ext\.)/i.test(l)).length; return n / L.length >= 0.4; }
+export function looksLikeScript(text) { if (isDetailed(text) || isScreenplay(text)) return true; const L = String(text || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); if (L.length < 2) return false; const n = L.filter((l) => LINE_RE.test(l) || SCENE_RE.test(l) && /^\s*(#|scene|sc\.|दृश्य|int\.|ext\.)/i.test(l)).length; return n / L.length >= 0.4; }
 
-export function parseScript(text, { minutes = 0, backgrounds = [], language = 'hinglish', bgMode = 'existing' } = {}) { if (isScreenplay(text)) return parseScreenplay(text, { minutes, backgrounds, language, bgMode });
+export function parseScript(text, { minutes = 0, backgrounds = [], language = 'hinglish', bgMode = 'existing' } = {}) { if (isDetailed(text)) return parseDetailed(text, { minutes, backgrounds, language, bgMode }); if (isScreenplay(text)) return parseScreenplay(text, { minutes, backgrounds, language, bgMode });
   const lines = String(text || '').replace(/\r/g, '').split('\n'); const stage = backgrounds.length > 0;
   const chars = new Map(); const scenes = []; let cur = null; let title = '';
   const ch = (name) => { name = name.replace(/^[*_"'“]+|[*_"'”]+$/g, '').trim(); if (NARR.test(name)) return 'narrator'; const id = idOf(name); if (!chars.has(id)) chars.set(id, { id, name, gender: genderOf(name), age: OLD.test(name) ? 'old' : CHILD.test(name) ? 'child' : 'adult', role: '' }); return id; };
@@ -176,3 +176,120 @@ export function breakdownOf(story) { const name = (id) => story.characters.find(
   return story.scenes.map((s, i) => ({ trans: s.transition || s.details?.trans || '', n: s.details?.n || i + 1, head: s.details?.head || '', io: s.details?.io || '', time: s.time_of_day, weather: s.weather, location: s.details?.location || s.location || '', background: s.background || '', visual: s.details?.visual || '', property: s.details?.property || '', bgm: s.details?.bgm || [], sfx: s.details?.sfx || [], notes: s.details?.notes || [],
     artists: [...new Set([...(s.details?.artists || []), ...s.present, ...s.beats.map((b) => b.char).filter((c) => c && c !== 'narrator')])].map(name), seconds: s.seconds,
     beats: s.beats.map((b) => b.type === 'line' ? { k: 'line', who: name(b.char), emotion: b.emotion, how: b.how || '', text: b.hinglish || b.english || b.hindi, camera: b.camera || '' } : b.type === 'shot' ? { k: 'shot', camera: b.camera, label: b.camLabel || '', text: b.text, speed: b.speed || '' } : b.type === 'action' ? { k: 'action', who: name(b.char), action: b.action, target: b.target ? name(b.target) : '' } : b.type === 'sfx' ? { k: 'sfx', sound: b.sound, text: b.text } : b.type === 'pose' ? { k: 'pose', who: name(b.char), preset: b.preset } : b.type === 'text' ? { k: 'text', style: b.style, text: b.text, sub: b.sub || '' } : b.type === 'black' ? { k: 'black', text: b.text } : b.type === 'card' ? { k: 'card', text: b.text } : null).filter(Boolean) })); }
+
+// ---------------- detailed film script (v1.54.31) ----------------
+//   Main Detective: Detective Noah Grant · Victim: … · Criminal: … · Location: …   (optional header)
+//   SCENE 1 — THE BODY IN THE FACTORY
+//   Background: …                    Character Movement: Noah enters … Clara follows him.
+//   Dialogue 1 — Officer Clara Hayes:
+//   "Detective, we found …"
+//   Character Reaction:   • Clara: points toward …, looks concerned.   • Noah: narrows his eyes.
+//   Camera:   • Size: Medium Shot  • Angle: Eye Level  • Movement: Slow Push-In  • Special: Fade Out  • For: Noah …
+const DT_SCENE = /^\s*(?:scene|दृश्य)\s*(\d+)\s*[—–\-:.|]*\s*(.*)$/i;
+const DT_DLG = /^\s*(?:dialogue|dialog|line|sanvad|संवाद)\s*(\d+)?\s*[—–\-:.]+\s*([^:"“]+?)\s*[:：]?\s*(?:["“](.*?)["”]?)?\s*$/i;
+const DT_META = /^\s*(total scenes|title|main [a-z ]+|detective|hero|victim|criminal|culprit|suspect|location|genre|story)\s*[:：]\s*(.+)$/i;
+const DT_FIELD = /^\s*(background|setting|set|character movements?|movements?|blocking)\s*[:：]\s*(.*)$/i;
+const DT_REACT = /^\s*(?:character )?reactions?\s*[:：]?\s*$/i;
+const DT_CAMH = /^\s*camera\s*[:：]?\s*$/i;
+const DT_BUL = /^\s*(?:[•\-*·●▪◦‣]|\d+[.)])\s*/;
+const TITLES = /^(detective|det\.?|officer|inspector|insp\.?|constable|sergeant|sgt\.?|dr\.?|doctor|mr\.?|mrs\.?|ms\.?|miss|sir|madam|captain|chief|agent|professor|prof\.?|judge|lawyer)$/i;
+const DT_STOP = new Set(['room', 'large', 'small', 'with', 'near', 'beside', 'there', 'their', 'scene', 'inside', 'outside', 'area', 'the']);
+export function isDetailed(text) { const t = String(text || ''); return /^\s*(?:dialogue|dialog)\s*\d*\s*[—–\-:.]/im.test(t) && /^\s*(?:(?:character )?reactions?|camera)\s*[:：]?\s*$/im.test(t); }
+// camera of one dialogue: Size / Angle / Movement / Special → the app's shot (one type) + who it is on
+function camOfDetailed(c) { const m = `${c.movement || ''}`, a = `${c.angle || ''}`, s = `${c.size || ''}`, sp = `${c.special || ''}`;
+  if (/pull.?back|pull.?out|dolly.?out|zoom.?out/i.test(m)) return 'pull'; if (/hand.?held|shaky/i.test(m)) return 'handheld'; if (/over.?the.?shoulder|\bots\b/i.test(a + ' ' + s)) return 'ots';
+  if (/crash.?zoom|snap.?zoom/i.test(m)) return 'crash_zoom'; if (/push.?in|dolly.?in|zoom.?in|creep/i.test(m)) return /extreme/i.test(s) ? 'ecu' : 'push'; if (/two.?shot/i.test(s)) return 'two';
+  if (/tilt.?down/i.test(m)) return 'tilt_down'; if (/tilt.?up/i.test(m)) return 'tilt_up'; if (/orbit|360|circl|arc/i.test(m)) return 'orbit'; if (/crane|jib/i.test(m)) return /down/i.test(m) ? 'crane_down' : 'crane_up'; if (/\bpan\b/i.test(m)) return 'pan';
+  if (/rack.?focus|focus (shift|pull)/i.test(sp) && /static|still|locked|^$/i.test(m)) return 'focus_pull'; if (/track|follow|dolly|steadicam/i.test(m)) return /wide/i.test(s) ? 'full' : 'follow';
+  if (/dutch|canted/i.test(a)) return 'dutch'; if (/extreme.?close/i.test(s)) return 'ecu'; if (/close/i.test(s) && !/medium/i.test(s)) return 'cu'; if (/high/i.test(a) && !/slight/i.test(a)) return 'high'; if (/low/i.test(a) && !/slight/i.test(a)) return 'low';
+  if (/medium.?close/i.test(s)) return 'cu'; if (/medium.?wide|full/i.test(s)) return 'full'; if (/wide|long|establish/i.test(s)) return 'wide'; if (/medium|mid/i.test(s)) return 'medium'; if (/slight.?low|low/i.test(a)) return 'low'; if (/high/i.test(a)) return 'high'; return 'medium'; }
+// what a person does while a line is said → a pose (body) + a face, or a small move
+function reactOf(x) { const r = { preset: null, emotion: null, gesture: null };
+  r.emotion = /frighten|scared|afraid|panic|terrif/i.test(x) ? 'scared' : /shock|widens? (his|her|their) eyes|stunned|stops moving/i.test(x) ? 'shocked' : /nervous|swallow|forced smile|avoids? (eye contact|.{0,12}eyes)/i.test(x) ? 'nervous' : /concern|worr/i.test(x) ? 'worried'
+    : /emotional|defeated|tears?|\bsad|respectful|grief|lowers (his|her) head/i.test(x) ? 'sad' : /angry|furious|tightens (his|her) jaw|clench/i.test(x) ? 'angry' : /confident|proud|smil/i.test(x) ? 'proud'
+    : /suspicious|narrows?/i.test(x) ? 'suspicious' : /tightens (his|her) eyebrows|firm|serious|stern|fixed on/i.test(x) ? 'serious' : /surpris|raises (his|her) eyebrows/i.test(x) ? 'surprised' : /attentive|focus|observ|studies|carefully|examin|consider|silently|watch/i.test(x) ? 'neutral' : null;
+  r.preset = /raises? both hands|hands defensively|hands up/i.test(x) ? (r.emotion === 'scared' ? 'scared' : 'surrender') : /raises? (his|her|their) (right |left )?hand to stop|stop(s)? (him|her|them)\b/i.test(x) ? 'stop_hand'
+    : /(bends?|leans?|crouch)[^.,]{0,20}(down|closer|forward|over)/i.test(x) ? (/point/i.test(x) ? 'bend_point' : 'lean_in') : /points?|gestures? (toward|at)/i.test(x) ? 'point' : /raises? (his|her|their) (right |left |other )?hand|signal/i.test(x) ? 'stop_hand'
+    : /steps? backward|step back|shifts? (his|her) weight backward|stiffens|recoil/i.test(x) ? (r.emotion === 'proud' ? 'proud' : 'lean_back') : /shakes? (his|her|their) head/i.test(x) ? 'head_shake' : /lowers? (his|her) head|head down|shoulders drop|hangs? (his|her) head/i.test(x) ? 'sad_down' : /lowers? (his|her) eyes/i.test(x) ? 'look_down'
+    : /tilts? (his|her) head/i.test(x) ? 'doubt' : /adjusts? (his|her) (shirt|sleeve|collar|tie)|fidget/i.test(x) ? 'nervous' : /straightens?|squares? (his|her) shoulders|stands? (firm|tall|directly)/i.test(x) ? 'serious'
+    : /arms? (crossed|folded)|crosses (his|her) arms/i.test(x) ? 'arms_crossed' : /hands? on (his|her) hips/i.test(x) ? 'hands_hips' : null;
+  if (/picks? up|takes? out|holds?|scans?|inspects?|rotates?|raises them|reads?/i.test(x) && /paper|record|document|report|file|bag|photo|evidence|note|letter/i.test(x)) r.gesture = 'file';
+  else if (/places?[^.]{0,40}(on|onto) the (desk|board|table)|puts? (it |them )?down/i.test(x) && !r.preset) r.gesture = 'put_down';
+  else if (/\bnods?\b/i.test(x)) r.gesture = 'nod';
+  if (r.emotion === 'nervous' && !r.preset) r.preset = 'nervous'; if (r.emotion === 'shocked' && !r.preset) r.preset = 'shocked';
+  if (!r.preset && (!r.gesture || r.emotion)) r.preset = 'watch'; return r; }
+
+export function parseDetailed(text, { minutes = 0, backgrounds = [], language = 'hinglish', bgMode = 'existing' } = {}) {
+  const stage = backgrounds.length > 0; const L = String(text || '').replace(/\r/g, '').split('\n'); const meta = {}; const scenes = []; const chars = new Map(); let cur = null, dlg = null, mode = null, field = null;
+  const textF = (t) => (isDeva(t) ? { hindi: t, hinglish: t } : language === 'english' ? { english: t, hinglish: t, hindi: t } : { hinglish: t, hindi: t });
+  const plain = (n) => n.replace(/\(.*?\)/g, '').replace(/[.:]+$/, '').trim(); const core = (n) => plain(n).split(/\s+/).filter((w) => !TITLES.test(w));
+  const addChar = (full) => { full = plain(full); if (!full || NARR.test(full)) return full && NARR.test(full) ? 'narrator' : null; const cw = core(full); const id = idOf(cw.join(' ') || full); if (!chars.has(id)) { const t0 = (full.split(/\s+/)[0] || '').toLowerCase(); chars.set(id, { id, name: cw.join(' ') || full, full, title: TITLES.test(t0) ? t0.replace('.', '') : '', he: 0, she: 0, role: '' }); } return id; };
+  const find = (s) => { const out = []; const low = ' ' + String(s || '').toLowerCase() + ' '; for (const c of chars.values()) { const ws = [c.full, c.name, ...c.name.split(/\s+/)].map((w) => w.toLowerCase()).filter((w) => w.length > 1); const pos = Math.min(...ws.map((w) => { const m = new RegExp('[^a-z]' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:'s)?[^a-z]").exec(low); return m ? m.index : 1e9; })); if (pos < 1e9) out.push([pos, c.id]); } return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]); };
+  // 1st pass: who speaks + the header
+  for (const raw of L) { const l = raw.trim(); const mm = DT_META.exec(l); if (mm && !scenes.length && !DT_DLG.test(l)) { meta[mm[1].toLowerCase()] = mm[2].trim(); continue; } const d = DT_DLG.exec(l); if (d) addChar(d[2]); }
+  for (const [k, v] of Object.entries(meta)) { if (/^(total|title|location|genre|story)/.test(k)) continue; const id = addChar(v); const c = chars.get(id); if (c) c.role = /detective|hero/.test(k) ? 'detective' : /victim/.test(k) ? 'victim' : /criminal|culprit/.test(k) ? 'suspect' : /suspect/.test(k) ? 'suspect' : c.role; }
+  const scene = (n, title) => { cur = { n, title, background: '', movement: '', dlgs: [] }; scenes.push(cur); dlg = null; mode = null; field = null; };
+  for (let i = 0; i < L.length; i++) { const l = L[i].trim(); if (!l) { if (mode === 'line') mode = null; field = null; continue; }
+    const sm = DT_SCENE.exec(l); if (sm && !DT_DLG.test(l)) { scene(+sm[1], sm[2].replace(/^[—–\-:.\s]+/, '').trim()); continue; }
+    if (!cur) continue;
+    const f = DT_FIELD.exec(l); if (f) { field = /back|set/i.test(f[1]) ? 'background' : 'movement'; cur[field] = (cur[field] ? cur[field] + ' ' : '') + f[2].trim(); mode = null; continue; }
+    const d = DT_DLG.exec(l); if (d) { dlg = { who: addChar(d[2]), text: d[3] ? d[3].trim() : '', react: [], cam: {} }; cur.dlgs.push(dlg); mode = d[3] ? null : 'line'; field = null; continue; }
+    if (DT_REACT.test(l)) { mode = 'react'; field = null; continue; } if (DT_CAMH.test(l)) { mode = 'cam'; field = null; continue; }
+    if (field && !dlg) { cur[field] += ' ' + l; continue; }
+    if (!dlg) continue;
+    if (mode === 'line') { dlg.text = (dlg.text ? dlg.text + ' ' : '') + l.replace(/^["“]+|["”]+$/g, '').trim(); continue; }
+    const b = l.replace(DT_BUL, ''); const kv = /^([^:：]{1,40})[:：]\s*(.+)$/.exec(b);
+    if (mode === 'react' && kv) { const ids = find(kv[1]); const id = ids[0] || addChar(kv[1]); dlg.react.push({ who: id, text: kv[2].trim() }); const c = chars.get(id); if (c) { c.he += (kv[2].match(/\b(his|him|he|himself)\b/gi) || []).length; c.she += (kv[2].match(/\b(her|she|herself)\b/gi) || []).length; } continue; }
+    if (mode === 'cam' && kv) { dlg.cam[kv[1].trim().toLowerCase()] = kv[2].trim(); continue; }
+    if (mode === 'react' && dlg.react.length) dlg.react[dlg.react.length - 1].text += ' ' + b; }
+  if (!scenes.length || !scenes.some((s) => s.dlgs.length)) throw new Error('No dialogue found. Write  SCENE 1 — Title, then  Dialogue 1 — Name:  and the words on the next line.');
+  for (const c of chars.values()) c.gender = c.she > c.he ? 'female' : c.he > c.she ? 'male' : genderOf(c.name);
+  for (const c of chars.values()) if (!c.role) c.role = /detective|inspector/.test(c.title) ? 'detective' : /officer|constable|sergeant|sgt/.test(c.title) ? 'police officer' : /dr|doctor/.test(c.title) ? 'doctor' : /judge/.test(c.title) ? 'judge' : /lawyer/.test(c.title) ? 'lawyer' : '';
+  const victimId = [...chars.values()].find((c) => c.role === 'victim')?.id;
+  const speaks = new Set(scenes.flatMap((s) => s.dlgs.map((d) => d.who)));
+  let lastPlace = 'office';
+  const out = scenes.map((s, si) => { const beats = []; const present = []; const gone = new Set(); const est = (t) => Math.max(1.6, String(t || '').split(/\s+/).length / 2.3 + 0.6);
+    const bgSents = s.background.split(/(?<=[.!?])\s+/); const mv = s.movement.split(/(?<=[.!?])\s+/).filter(Boolean);
+    // who is there at the start: named in the background (and not the victim), or standing / waiting in the movement
+    const posOf = (sen, id) => { const c = chars.get(id); const ps = [c.full, c.name, ...c.name.split(/\s+/)].filter((w) => w.length > 1).map((w) => sen.toLowerCase().indexOf(w.toLowerCase())).filter((i) => i >= 0); return ps.length ? Math.min(...ps) : -1; };
+    const after = (sen, id) => { const c = chars.get(id); const ws = [c.full, c.name, ...c.name.split(/\s+/)].filter((w) => w.length > 1); for (const w of ws) { const m = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:'s)?\\s+([^,.;]{0,40})", 'i').exec(sen); if (m) return m[1]; } return ''; };
+    for (const sen of bgSents) for (const id of find(sen)) if (id !== victimId && speaks.has(id) && !/\bbody\b/i.test(sen) && /^(stands?|sits?|waits?|is (at|near|in|by|behind|beside|standing|sitting|waiting)|remains?|leans?)/i.test(after(sen, id)) && !present.includes(id)) present.push(id);
+    const standing = [...new Set([...bgSents, ...mv].flatMap((sen) => find(sen).filter((id) => /^(stands?|remains?|waits?|stays?|is standing|is waiting|keeps? standing)\b/i.test(after(sen, id)))))]; /* written as standing: no sitting at a desk */
+    if (si === 0 && meta.location) beats.push({ type: 'text', style: 'location', text: meta.location, seconds: 3 });
+    if (s.title) beats.push({ type: 'text', style: 'chapter', text: s.title.replace(/\b([A-Z])([A-Z']+)\b/g, (m, a, b) => a + b.toLowerCase()), sub: `Scene ${s.n}`, seconds: 2.6 });
+    for (const sen of mv) { const ids = find(sen).filter((id) => id !== victimId && speaks.has(id)); if (!ids.length) continue; const who = ids[0];
+      if (present.includes(who)) { const r = reactOf(sen); if (r.preset && r.preset !== 'watch') beats.push({ type: 'pose', char: who, preset: r.preset, ...(r.emotion ? { emotion: r.emotion } : {}), seconds: 2.5 }); continue; }
+      if (/enters?|walks?|follows?|approach|comes?|arrives?|is brought|runs?|steps? (in|into)|rush/i.test(sen) && !/stands?\b/i.test(sen.split(/\bwalks?|enters?|follows?/i)[0] || '')) { beats.push({ type: 'action', char: who, action: 'enter' }); present.push(who); const to = /\b(toward|towards|approach\w*|up to|over to)\b/i.exec(sen); const tgt = to && ids.slice(1).find((id) => present.includes(id) && posOf(sen, id) > to.index); const lead = /\b(is|was|gets?) (brought|escorted|dragged|led|taken)\b/i.test(sen) && [...chars.values()].find((c) => c.role === 'detective' && c.id !== who && present.includes(c.id)); const go = tgt || (lead && lead.id); if (go) beats.push({ type: 'action', char: who, action: 'walk_to', target: go }); }
+      else if (!present.includes(who)) present.push(who);
+      for (const other of ids.slice(1)) if (/follows?|with|brought/i.test(sen) && !present.includes(other) && !/\b(him|her)\b/i.test(sen)) { beats.push({ type: 'action', char: other, action: 'enter' }); present.push(other); } }
+    let lastFade = false;
+    for (const d of s.dlgs) { if (!d.text) continue; const dur = est(d.text); if (d.who !== 'narrator' && !present.includes(d.who) && !gone.has(d.who)) present.push(d.who);
+      let lineEmo = null; const exits = [];
+      for (const r of d.react) { if (!r.who || r.who === 'narrator' || r.who === victimId) continue; if (/no longer (visible|in)|has left|is gone/i.test(r.text)) { if (!gone.has(r.who)) { exits.push(r.who); } continue; }
+        if (gone.has(r.who)) continue; if (!present.includes(r.who)) present.push(r.who);
+        const x = reactOf(r.text); if (r.who === d.who) lineEmo = x.emotion;
+        if (x.gesture) beats.push({ type: 'action', char: r.who, action: x.gesture, seconds: Math.min(10, dur) });
+        if (x.preset) beats.push({ type: 'pose', char: r.who, preset: x.preset, ...(x.emotion ? { emotion: x.emotion } : {}), seconds: Math.min(10, dur + 0.3) });
+        if (/walks? (toward|to) the (exit|door)|leaves|exits?|walks? out/i.test(r.text)) exits.push(r.who);
+        for (const id of find(r.text)) if (id !== r.who && /take (him|her) away|escort[^.]{0,30}\bout\b|taken away|led away|dragged out/i.test(r.text)) exits.push(id);
+        if (/take (him|her) away|taken away|led away/i.test(r.text)) exits.push(r.who === d.who ? d.who : r.who); }
+      const ct = camOfDetailed(d.cam); const forIds = find(`${d.cam.for || ''} ${d.cam.movement || ''}`); const camChar = (ct === 'two' ? forIds.find((id) => present.includes(id) && id !== d.who) : null) || forIds.find((id) => present.includes(id)) || null;
+      const emo = lineEmo || emoOf(d.text) || (/!{1}/.test(d.text) && /never|didn't|only/i.test(d.text) ? 'scared' : 'neutral');
+      if (d.who === 'narrator') beats.push({ type: 'narration', ...textF(d.text) }); else beats.push({ type: 'line', char: d.who, emotion: emo, ...textF(d.text), camera: ct, camLabel: [d.cam.size, d.cam.angle, d.cam.movement].filter(Boolean).join(' · ').slice(0, 120), ...(camChar && camChar !== d.who ? { camChar } : {}), ...(d.cam.look ? { look: d.cam.look } : {}) });
+      for (const id of [...new Set(exits)]) if (!gone.has(id) && present.includes(id)) { beats.push({ type: 'action', char: id, action: 'exit' }); gone.add(id); }
+      lastFade = /fade.?out|fade to black/i.test(d.cam.special || '') || lastFade; }
+    if (lastFade) beats.push({ type: 'black', seconds: 2, text: 'Fade out' });
+    const all = `${s.title} ${s.background}`; const time = Object.keys(TIME).find((k) => TIME[k].test(all)) || (/night shift|night/i.test(s.background) ? 'night' : 'day');
+    const first = s.background.split(/[.]/)[0]; const place = /investigation room|interrogation|evidence (board|room)|crime board/i.test(s.background) ? 'police' : /control room|records room|\boffice\b/i.test(first) ? 'office' : /factory|\bmill\b|warehouse|industrial|workshop|plant\b|maintenance|production|godown/i.test(first) ? 'factory' : Object.keys(PLACE).find((k) => PLACE[k].test(first)) || (/factory|mill|warehouse|industrial|corridor/i.test(s.background) ? 'factory' : /room|desk|lab/i.test(s.background) ? 'office' : /street|road|market|outside/i.test(s.background) ? 'street' : lastPlace); lastPlace = place;
+    const loc = s.background.split(/[.]/)[0].trim();
+    let background; if (stage) { const words = `${s.title} ${first}`.toLowerCase().split(/[^a-zऀ-ॿ]+/).filter((w) => w.length > 3 && !DT_STOP.has(w)); const score = (b) => { const hay = `${b.name} ${b.place || ''} ${(b.tags || []).join(' ')} ${b.time || ''}`.toLowerCase(); return words.reduce((a, w) => a + (hay.includes(w) ? 2 : 0), 0) + (b.place === place ? 8 : PLACE[place] && PLACE[place].test(hay) ? 4 : 0) + (b.time === time ? 1 : 0); };
+      const best = [...backgrounds].sort((a, b) => score(b) - score(a))[0]; background = best ? best.id : ''; if (bgMode === 'new' && loc) background = 'new: ' + [loc, s.background.split(/[.]/).slice(1, 3).join(',').trim(), { morning: 'early morning', day: 'daytime', evening: 'evening', night: 'night' }[time]].filter(Boolean).join(', ').slice(0, 200); }
+    const sec = beats.reduce((a, b) => a + (b.type === 'line' || b.type === 'narration' ? est(b.hinglish) : b.type === 'action' && ['enter', 'exit'].includes(b.action) ? 3 : b.type === 'black' ? 2 : 0), 2);
+    return { ...(stage ? { background } : { location: place }), time_of_day: time, weather: /rain|storm/i.test(s.background) ? 'rain' : 'none', present: present.filter((id) => !beats.some((b) => b.type === 'action' && b.action === 'enter' && b.char === id)).slice(0, 6), ...(standing.length ? { standing } : {}), summary: [s.title, loc].filter(Boolean).join(' — ').slice(0, 160) || `Scene ${s.n}`, seconds: Math.round(sec), beats,
+      details: { n: s.n, head: s.title, io: '', time, location: loc, visual: s.background, property: '', artists: [...new Set([...present])], bgm: [], sfx: [], shots: s.dlgs.map((d) => [d.cam.size, d.cam.angle, d.cam.movement].filter(Boolean).join(' · ')).filter(Boolean), notes: [s.movement].filter(Boolean), place, weather: 'none' } }; });
+  const cl = [...chars.values()].filter((c) => c.id !== 'narrator' && speaks.has(c.id)).map(({ id, name, gender, role }) => ({ id, name, gender, age: 'adult', role })); const total = out.reduce((a, s) => a + s.seconds, 0); const mins = minutes > 0 ? Math.max(Number(minutes), total / 60) : total / 60;
+  const title = meta.title || (meta.victim ? `The ${plain(meta.victim)} Case` : scenes[0]?.title) || 'My film';
+  const details = out.map((s) => s.details); const j = storyFromObject({ title, logline: [meta.location, meta.victim ? 'Victim: ' + meta.victim : ''].filter(Boolean).join(' · '), moral: '', characters: cl, scenes: out }, Math.round(mins * 2) / 2 || 1);
+  j.scenes.forEach((s, i) => { s.details = details[i]; }); j.musicMood = /murder|crime|detective|victim|police|investigat/i.test(text) ? 'crime' : undefined; if (!j.musicMood) delete j.musicMood;
+  return { ...j, fromUser: true, fromScript: true, screenplay: true, detailed: true };
+}
