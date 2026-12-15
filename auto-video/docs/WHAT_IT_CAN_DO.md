@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.41 — Feet gap and hands gap sliders (Flat, Bean, 3D)
+
+- **For the whole video:** Editor → click empty space (scene panel) → under each person: **👣 Feet gap** and **🙌 Hands gap**. In the 3D style the same two sliders are in *People in 3D*.
+  - Left (−1) = feet closer together / hands close to the body. 0 = normal. Right (+1) = feet wider apart / hands away from the body.
+- **Only for one pose:** in the Pose panel there are the same two sliders. They change the gap only while that pose is on, then it goes back to the person's own setting.
+- Feet gap works while standing (not while walking, sitting, kneeling or crouching). From the front the feet move apart to the sides; from the side it becomes a small step (one foot forward, one back).
+- Hands gap moves only the hands that hang down; a hand in a pose, a gesture or holding something stays where it is.
+
 ## v1.54.40 — Face looks at the camera when standing front
 
 - When a character stands facing front (the "Face front" pose, or the front standing from v1.54.39), the head and eyes now look at the camera too. Before, in 3D the head turned sideways toward the person speaking, and in Flat/Bean the eyes slid toward them.
