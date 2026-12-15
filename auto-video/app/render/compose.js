@@ -108,20 +108,44 @@ export function makeComposer(W, H) {
   // v1.54.7 start / end screens: text, font, colours, size and background from the editor (tl.edits.cards); length / removal from buildOpts
   const cardFont = (C) => (C.font && FONTS[C.font] ? `"${FONTS[C.font]}",${FONT}` : FONT);
   const spaced = (x) => String(x || '').toUpperCase().split('').join(' ');
+  // v1.54.42 start / end screen layers: any number of headings / paragraphs, each with its own font, size, colour, style, place (drag in the editor) and wait time
+  const LKIND = { heading: { size: 76, bold: true, shadow: true }, para: { size: 36 }, small: { size: 26, spacing: 4, color: '#ffd166' } };
+  function drawLayers(ctx, list, t0, t1, t, o) { const boxes = []; const kH = H / 1080;
+    list.forEach((L, i) => { if (!L || L.hidden || !String(L.text || '').trim()) return; const K = LKIND[L.kind] || LKIND.para; const at = Math.max(0, Number(L.at) || 0); const lt = t - t0 - at; if (lt < 0) return;
+      if (Number(L.until) > 0 && t - t0 >= Number(L.until)) return; const an = L.anim || 'fade', D = Math.max(0.1, Number(L.inSec) || 0.6); const e0 = clamp(lt / D), e = e0 * e0 * (3 - 2 * e0);
+      let a = o * (an === 'none' ? 1 : an === 'type' ? 1 : e); if (Number(L.until) > 0) a *= clamp((Number(L.until) - (t - t0)) / 0.4); if (a <= 0.001) return;
+      const size = Math.max(8, Number(L.size) || K.size) * kH; const bold = L.bold ?? K.bold; const F = L.font && FONTS[L.font] ? `"${FONTS[L.font]}",${FONT}` : FONT;
+      ctx.save(); ctx.globalAlpha = a * (L.alpha ?? 1); ctx.font = `${L.italic ? 'italic ' : ''}${bold ? '800' : '400'} ${Math.round(size)}px ${F}`; ctx.textBaseline = 'middle';
+      const sp = (Number(L.spacing ?? K.spacing) || 0) * kH; try { ctx.letterSpacing = sp + 'px'; } catch {}
+      let txt = String(L.text); if (L.caps) txt = txt.toUpperCase(); if (an === 'type') { const n = Math.floor(txt.length * clamp(lt / Math.max(0.3, txt.length * 0.045))); txt = txt.slice(0, n); }
+      const maxW = W * clamp(Number(L.width) || 0.9, 0.1, 1); const lines = txt.split('\n').flatMap((p) => (p.trim() ? wrap(ctx, p, maxW) : [''])); const lh = size * (Number(L.lineH) || 1.25);
+      const al = L.align || 'center'; ctx.textAlign = al; let x = W * (L.x ?? 0.5), y = H * (L.y ?? 0.5); const hgt = lh * lines.length; let wMax = 0; for (const ln of lines) wMax = Math.max(wMax, ctx.measureText(ln).width);
+      if (an === 'up') y += (1 - e) * 40 * kH; else if (an === 'down') y -= (1 - e) * 40 * kH; else if (an === 'left') x -= (1 - e) * 80 * kH; else if (an === 'right') x += (1 - e) * 80 * kH;
+      const bx0 = al === 'center' ? x - wMax / 2 : al === 'right' ? x - wMax : x; const by0 = y - hgt / 2;
+      if (an === 'zoom' || an === 'pop') { const z = an === 'pop' ? 0.6 + 0.4 * e + Math.sin(Math.PI * e0) * 0.12 : 0.85 + 0.15 * e; ctx.translate(x, y); ctx.scale(z, z); ctx.translate(-x, -y); }
+      if (L.box) { const pd = size * 0.35; ctx.save(); ctx.globalAlpha = a * (L.boxA ?? 0.6); box(ctx, bx0 - pd, by0 - pd * 0.6, wMax + pd * 2, hgt + pd * 1.2, pd * 0.6, L.box); ctx.restore(); }
+      lines.forEach((ln, j) => { const ly = by0 + lh * (j + 0.5);
+        if (L.shadow ?? K.shadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = size * 0.25; ctx.shadowOffsetY = size * 0.04; }
+        if (Number(L.outline) > 0) { ctx.lineJoin = 'round'; ctx.strokeStyle = L.outlineColor || '#000'; ctx.lineWidth = Number(L.outline) * kH * 2; ctx.strokeText(ln, x, ly); }
+        ctx.fillStyle = L.color || K.color || '#ffffff'; ctx.fillText(ln, x, ly); ctx.shadowColor = 'transparent'; });
+      ctx.restore(); boxes.push({ i, x0: bx0 / W, y0: by0 / H, x1: (bx0 + wMax) / W, y1: (by0 + hgt) / H }); });
+    return boxes; }
+  const CB = (globalThis.__avCardBoxes ||= { title: [], end: [] });
   function titleCard(ctx, tl, t) { const C = tl.edits?.cards?.title || {}; if (tl.buildOpts?.titleSec === 0 || C.off) return;
     const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - lerpk(t, T0 - 0.5, T0); if (o <= 0) return; const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1); const F = cardFont(C);
     const top = C.top ?? (String(tl.categoryLabel || '') + (tl.episodeLabel ? ' · ' + tl.episodeLabel : '')); const title = C.title ?? s.title;
     const sub = C.sub ?? (s.title_hindi && s.title_hindi.trim().toLowerCase() !== String(s.title).trim().toLowerCase() ? s.title_hindi : '');
     ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o;
+    if (Array.isArray(C.layers)) { ctx.restore(); CB.title = drawLayers(ctx, C.layers, 0, T0, t, o); return; } CB.title = [];
     ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center';
     if (top) { ctx.fillStyle = C.topColor || '#ffd166'; ctx.font = `26px ${F}`; ctx.fillText(spaced(top), 0, -70, W * 0.9); }
     if (title) { ctx.fillStyle = C.color || '#fff'; ctx.font = `900 76px ${F}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 20; ctx.fillText(title, 0, 10, W * 0.9); }
     if (sub) { ctx.shadowBlur = 0; ctx.fillStyle = C.subColor || C.color || '#fff'; ctx.font = `40px ${F}`; ctx.globalAlpha = o * 0.9; ctx.fillText(sub, 0, 70, W * 0.9); }
     ctx.restore();
   }
-  function endCard(ctx, tl, t) { const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(15, +ES));
+  function endCard(ctx, tl, t) { const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(30, +ES));
     const o = lerpk(t, tl.duration - es, tl.duration - es + 0.6); if (o <= 0) return; const F = cardFont(C); const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END';
-    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff';
+    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff'; if (Array.isArray(C.layers)) { ctx.restore(); CB.end = drawLayers(ctx, C.layers, tl.duration - es, tl.duration, t, o); return; } CB.end = [];
     let y = H / 2; if (msg) { ctx.font = `700 ${Math.round(40 * k)}px ${F}`; const lines = wrap(ctx, msg, W * 0.8); y = H / 2 - (lines.length - 1) * 28 * k; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56 * k)); y += lines.length * 56 * k; }
     if (fin) { ctx.fillStyle = C.endColor || '#ffd166'; ctx.font = `${Math.round(30 * k)}px ${F}`; ctx.fillText(spaced(fin).replace(/ {3}/g, '   '), W / 2, y + 30 * k); } ctx.restore();
   }

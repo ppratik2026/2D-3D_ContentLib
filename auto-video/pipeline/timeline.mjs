@@ -17,7 +17,7 @@ const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 
 const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
 const TITLE = 3.2, END = 3.0;
 // v1.54.7 start / end screen length from the editor (buildOpts.titleSec / endSec, 0 = removed)
-const secOf = (v, def, off) => (v == null || v === '' || !isFinite(+v) ? def : +v <= 0 ? off : Math.max(1, Math.min(15, +v)));
+const secOf = (v, def, off) => (v == null || v === '' || !isFinite(+v) ? def : +v <= 0 ? off : Math.max(1, Math.min(30, +v)));
 export const titleSecOf = (o) => secOf(o?.titleSec, TITLE, 0.2); export const endSecOf = (o) => secOf(o?.endSec, END, 0.4);
 
 let MVC = null;

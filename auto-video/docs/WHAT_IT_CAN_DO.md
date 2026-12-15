@@ -616,6 +616,19 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.42 — Start and end screens from layers (headings, paragraphs, drag and drop)
+
+- Editor → **🎬 Start** or **🏁 End** button → **🧱 Text layers** → *Use layers*. The current text becomes layers you can change, or start empty.
+- Add as many layers as you want: **➕ Heading**, **➕ Paragraph**, **➕ Small line**. Each layer has its own:
+  - text (more lines with Enter; long text wraps), type, font, size in px, colour, bold, italic, CAPS, shadow;
+  - align (left / centre / right), letter spacing, line height, wrap width, outline (thickness + colour), a box behind (colour + strength), opacity;
+  - **⏱ Wait — appears after (s)**: the layer comes in that many seconds after the screen starts; **Hides at (s)** to take it away again;
+  - animation: fade, rise up, drop down, slide from left / right, zoom, pop, typewriter or none, and how long it takes.
+- **Drag and drop:** with the playhead on the start / end screen, drag any text in the preview to move it. Or use the Left ↔ right / Up ↕ down sliders.
+- Layer up / down (which one is drawn on top), duplicate, centre, hide (👁) and delete. *▶ Play the screen* plays it from the start.
+- The start / end screen can now be up to 30 seconds long (Seconds → Set length), so there is time for all the layers.
+- *Stop using layers* goes back to the simple screen (top line, title, second line).
+
 ## v1.54.41 — Feet gap and hands gap sliders (Flat, Bean, 3D)
 
 - **For the whole video:** Editor → click empty space (scene panel) → under each person: **👣 Feet gap** and **🙌 Hands gap**. In the 3D style the same two sliders are in *People in 3D*.
