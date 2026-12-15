@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.38 — 3D full-video check fixes
+
+- **Closest background when there is no exact one:** in 2D Cartoon Stage (3D characters on pictures) an "Interrogation room" took the court picture. The detailed script reader now knows which pictures come closest for an interrogation room, control room, corridor, warehouse, lab, parking and factory (an interrogation room → police station).
+- **"Khadi hai" with a place before it:** "Pooja darwaze ke paas khadi hai" now counts as standing, so she stays standing instead of sitting down at the desk in the picture.
+- **Checked in 3D:** the full sample story played with no errors; the fade-out and lean fixes of v1.54.37 work in 3D too.
+
 ## v1.54.37 — Full-video check fixes
 
 - **Fade out at the end of a scene:** a script line with "Special: Fade Out" made the screen black for 2 seconds and then the scene came back for a moment before the end card. Now the screen stays black until the scene ends.
