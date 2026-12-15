@@ -273,6 +273,8 @@ export function poseFlat(a, t, st) {
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
   a.o.position.copy(st.pos || new THREE.Vector3()); a.o.scale.set(face < 0 ? -1 : 1, 1, 1);
   const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male'); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
+  if (P.beanG) { const G = P.beanG, f = face === 0 ? 1 : 0; /* v1.54.33 bean seen from the front (or back): legs apart with the feet under them, an arm on each side — no crossed-looking legs */
+    const sx = f ? G.W * 0.47 : G.W * 0.27, sb = f ? -sx : -G.shX; P.shoulderF.x = sx; P.shoulderB.x = sb; P.armF.top.position.x = sx; P.armB.top.position.x = sb; /* 3/4 view: the near arm hangs at the front edge of the bean, not across its middle */ P.armB.top.position.z = f ? 0.055 : -0.05; }
   if (a._pallu) a._pallu.visible = (st.life?.flutter ?? 1) > 0;
   const AC = (a._act ||= actingOf(a.ch)); const LF = st.life || {}; const LIdle = (LF.idle ?? 1) * AC.idle, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
   const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
@@ -281,6 +283,8 @@ export function poseFlat(a, t, st) {
   const PZ0 = st.pose && st.pose.w > 0.3 && !st.lie ? st.pose : null, pSit = PZ0 && !st.poseSeat && (PZ0.sit === 'chair' || PZ0.sit === 'floor') ? Math.min(1, PZ0.w) : 0; /* v1.54.22 poseSeat: sitting on a chair in the picture (st.sit does it) */ /* v1.54.20 sitting poses */
   const sit = Math.max(st.sit || 0, pSit), ride = st.ride || 0; let hipF = 0, hipB = 0, kneeF = 0, kneeB = 0;
   const seat = Math.max(sit, ride);
+  if (P.beanG) { const G = P.beanG, f = face === 0 ? 1 : 0, still = !moving && seat < 0.5 && !st.lie; /* v1.54.33 a standing bean keeps its legs apart (front and 3/4 view) — they no longer overlap like crossed legs */
+    const lx = still ? (f ? 0.15 : 0.12) * G.k : G.legX; P.legF.top.position.x = lx; P.legB.top.position.x = -lx; const fx = still && f ? 0 : G.footX; for (const L of [P.legF, P.legB]) { const ft = L.end.children[0]; if (ft) { ft.position.x = fx; ft.scale.y = still && f ? 0.8 : 1; } } }
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift
   let drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0;
   if (moving && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1) * (a._step || 1) * (AC.speed < 0.8 ? 0.85 : 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1); // short cartoon steps: the standing leg stays almost straight

@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.33 — Bean characters stand properly
+
+- **No more crossed-looking legs:** a standing Bean character keeps its two legs apart, both from the front and in the 3/4 view. Before, the legs were drawn one over the other, so a front-standing character looked like it stood with crossed legs.
+- **Front view:** when a Bean faces the camera, the feet sit straight under the legs and there is one arm on each side of the body.
+- **3/4 view:** the near arm hangs at the front edge of the body instead of across its middle.
+- Walking and sitting are unchanged.
+
 ## v1.54.32 — Detailed script v2 + sample scripts
 
 - **Sample scripts in the app:** next to "Load .txt" there are two buttons, "📄 Sample script (English)" and "📄 Sample script (Hinglish)". They fill the box with a ready example of the detailed pattern, so you can see how to write yours. A help block "🎬 Detailed film script pattern (best result)" explains every heading.

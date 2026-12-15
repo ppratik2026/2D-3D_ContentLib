@@ -77,7 +77,7 @@ export function createBeanActor(scene, ch) {
   const backHair = new THREE.Group(); backHair.visible = false; head.add(backHair); if (L.hair || L.hat) { const bh = fill(new THREE.CircleGeometry(headR * 1.03, 32, 0, Math.PI), (L.hat || L.hair).c, 0.03); bh.position.y = headR * 0.2; backHair.add(bh); }
   const mk = (parent, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; };
   a.bones.Head = mk(head, 0, 0); a.bones.RightHand = armF.end; a.bones.LeftHand = armB.end; a.bones.RightFoot = legF.end; a.bones.LeftFoot = legB.end; a.bones.Hips = mk(body, 0, hipY);
-  a.parts = { deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, smileNeutral, mouthO, bags, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k,
+  a.parts = { beanG: { k, W, lw, aw, legX: 0.06 * k, footX: lw * 0.3, shX: W * 0.12 }, deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, smileNeutral, mouthO, bags, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k,
     fx: { eyeX: ex, eyeY: -headR * 0.05, lidY: 0.02 * k, lidDrop: 0.03 * k, browY: headR * 0.22, browUp: 0.03 * k, browBase: 0.12, smileY: -headR * 0.38, frownY: -headR * 0.5, look: 0.09 * k, shift: W * 0.2, mouthShift: 0.07 * k },
     smileUp: Math.PI * 1.15, smileDown: Math.PI * 0.15, bodyColors: [skin, dark, darker] };
   a.materials = []; root.traverse((o) => { if (o.isMesh) a.materials.push({ m: o.material, base: o.material.color.clone() }); }); // for depth fading
