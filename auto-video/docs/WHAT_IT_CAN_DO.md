@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.34 — Front view, smooth walk turn, front poses (Flat, Bean, 3D)
+
+- **Smooth turn into a walk:** when a standing character starts to walk left or right, it turns towards that side over about half a second instead of snapping. When it stops, it turns back smoothly to its standing view. This works in Flat 2D, Bean and 3D.
+- **Sitting in front view:** a character that faces the camera and sits now sits on a front-facing chair (seat, back rest and legs drawn), with the knees coming towards the camera. Floor sitting from the front is cross-legged.
+- **Front poses:** crouch is the same on both sides; bow and nod dip the head; one-hand signs (thumbs up, OK, count) stay beside the body instead of crossing the face.
+- **Limits:** in the 2D styles the drawing switches from the front picture to the side picture, so the turn passes through the 3/4 view rather than a full rotation. Chairs that are part of a background picture are not redrawn for the front view. The Bean cross-legged floor sit from the front still looks rough.
+
 ## v1.54.33 — Bean characters stand properly
 
 - **No more crossed-looking legs:** a standing Bean character keeps its two legs apart, both from the front and in the 3/4 view. Before, the legs were drawn one over the other, so a front-standing character looked like it stood with crossed legs.
