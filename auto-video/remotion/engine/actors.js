@@ -259,14 +259,14 @@ function reachFace(a, side, o, w, hq0, F) { const sb = a.bones[side + 'Arm'], eb
   const dq = hd.getWorldQuaternion(new THREE.Quaternion()).multiply(hq0.clone().invert());
   const rz = o.raise; /* raised arm: aim along the same angle as the flat arm, from the shoulder */
   const kb = o.knee && a.bones[side + 'Leg']; /* v1.54.26 floor sit: the hand rests on the same-side knee */
-  const T = o.at ? o.at.clone() : kb ? kb.getWorldPosition(V3()).addScaledVector(F, -0.18 * L1).add(V3(0, 0.14 * L1, 0)) : rz ? S.clone().addScaledVector(rz.front ? F : out, Math.sin(rz.th) * (L1 + L2) * rz.e).addScaledVector(rz.front ? out : F, (rz.front ? 0.25 : 0.12) * L1).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0))
+  const T = o.at?.isVector3 ? o.at.clone() : /* v1.54.36 arrays have a built-in .at() — only a real point counts */ kb ? kb.getWorldPosition(V3()).addScaledVector(F, -0.18 * L1).add(V3(0, 0.14 * L1, 0)) : rz ? S.clone().addScaledVector(rz.front ? F : out, Math.sin(rz.th) * (L1 + L2) * rz.e).addScaledVector(rz.front ? out : F, (rz.front ? 0.25 : 0.12) * L1).add(V3(0, -Math.cos(rz.th) * (L1 + L2) * rz.e, 0))
     : hd.getWorldPosition(V3()).add(out.clone().multiplyScalar(o[0] * L1).add(V3(0, o[1] * L1, 0)).addScaledVector(F, o[2] * L1).applyQuaternion(dq));
   const st_ = T.clone().sub(S), d0 = st_.length(); if (d0 < 1e-6) return; const dir = st_.divideScalar(d0), d = Math.min((L1 + L2) * 0.995, Math.max(Math.abs(L1 - L2) + 1e-3, d0));
   const ax = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - ax * ax));
-  const pole = o.at ? out.clone().add(V3(0, o.hand === 'bless' ? -0.6 : 0.2, 0)) : kb ? out.clone().addScaledVector(F, -0.35) : rz ? (rz.front ? out.clone().multiplyScalar(0.6).add(V3(0, -1, 0)) : out.clone().addScaledVector(F, -0.4)) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
+  const pole = o.at?.isVector3 ? out.clone().add(V3(0, o.hand === 'bless' ? -0.6 : 0.2, 0)) : kb ? out.clone().addScaledVector(F, -0.35) : rz ? (rz.front ? out.clone().multiplyScalar(0.6).add(V3(0, -1, 0)) : out.clone().addScaledVector(F, -0.4)) : out.clone().multiplyScalar(0.6 + Math.max(0, o[1])).add(V3(0, -(1 - 0.7 * Math.max(0, o[1])), 0)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-9) return; pole.normalize();
   const E2 = S.clone().addScaledVector(dir, ax).addScaledVector(pole, h); swingW(sb, E.clone().sub(S), E2.clone().sub(S), w);
   const E3 = eb.getWorldPosition(V3()), H3 = hb.getWorldPosition(V3()); swingW(eb, H3.sub(E3), T.clone().sub(E3), w);
-  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz || kb || o.at ? new THREE.Quaternion() : dq, w); }
+  if (o.hand) orientHand(a, side, HANDDIR[o.hand], out, F, rz || kb || o.at?.isVector3 ? new THREE.Quaternion() : dq, w); }
 function rotW(a, bone, axis, ang) { const b = a.bones[bone]; if (!b || !ang) return; b.parent.updateWorldMatrix(true, false); _pq.setFromRotationMatrix(_m4.extractRotation(b.parent.matrixWorld)); _q.setFromAxisAngle(axis, ang); const inv = _pq.clone().invert(); b.quaternion.premultiply(inv.multiply(_q).multiply(_pq)); }
 export const dirs = (yaw) => ({ F: V3(Math.sin(yaw), 0, Math.cos(yaw)), R: V3(Math.sin(yaw), 0, Math.cos(yaw)).cross(UP).normalize() });
 const VOW = ['aa', 'ih', 'ou', 'ee', 'oh'];
