@@ -616,12 +616,19 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.35 — Smoother 2D turns, front sitting everywhere
+
+- **2D turn looks like a turn:** in Flat 2D, Bean and 2D Cartoon Stage, when a character turns into or out of a walk, the body narrows for a moment exactly where the drawing changes from the front to the side. The change now reads as the character turning round instead of jumping from one picture to the other.
+- **Front sitting on a chair from the background:** when a character sits on a chair that is part of the background picture and faces the camera, a front-facing chair is drawn under them, so they no longer sit on nothing. The hands rest at the sides.
+- **Bean cross-legged from the front:** the legs are tucked in and the arms rest down at the sides; no more elbows sticking out.
+- **Limit:** the chair in the background picture still shows behind the new front chair.
+
 ## v1.54.34 — Front view, smooth walk turn, front poses (Flat, Bean, 3D)
 
 - **Smooth turn into a walk:** when a standing character starts to walk left or right, it turns towards that side over about half a second instead of snapping. When it stops, it turns back smoothly to its standing view. This works in Flat 2D, Bean and 3D.
 - **Sitting in front view:** a character that faces the camera and sits now sits on a front-facing chair (seat, back rest and legs drawn), with the knees coming towards the camera. Floor sitting from the front is cross-legged.
 - **Front poses:** crouch is the same on both sides; bow and nod dip the head; one-hand signs (thumbs up, OK, count) stay beside the body instead of crossing the face.
-- **Limits:** in the 2D styles the drawing switches from the front picture to the side picture, so the turn passes through the 3/4 view rather than a full rotation. Chairs that are part of a background picture are not redrawn for the front view. The Bean cross-legged floor sit from the front still looks rough.
+- **Limits:** fixed in v1.54.35.
 
 ## v1.54.33 — Bean characters stand properly
 
