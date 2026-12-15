@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.36 — Smoother movement and 3D pose fixes
+
+- **Turning to the next speaker is smooth:** when the speaker changes and a listener has to face the other way, they turn round over about a third of a second (through the front view) instead of flipping in one frame. This works in Flat 2D, Bean, 2D Cartoon Stage and 3D.
+- **Stopping a walk:** as a 2D character slows down at the end of a walk, the stride closes step by step instead of the legs snapping straight.
+- **One leg over the other from the front:** sitting on a chair with crossed legs now shows the crossed leg in the front view too.
+- **3D crash fixed:** hand-to-face poses in 3D (namaste, hand on chin, salute, hands on cheeks …) stopped the preview with an error. They work again.
+- **3D crouch and kneel:** crouch now bends the knees forward and a little apart with the back leaning over them; kneel puts one foot in front and the other knee on the floor (before, 3D had no kneel at all).
+
 ## v1.54.35 — Smoother 2D turns, front sitting everywhere
 
 - **2D turn looks like a turn:** in Flat 2D, Bean and 2D Cartoon Stage, when a character turns into or out of a walk, the body narrows for a moment exactly where the drawing changes from the front to the side. The change now reads as the character turning round instead of jumping from one picture to the other.
