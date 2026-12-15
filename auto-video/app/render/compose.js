@@ -207,7 +207,7 @@ export function makeComposer(W, H) {
     if (look === 'dreamy') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H); g.addColorStop(0, 'rgba(255,230,240,0)'); g.addColorStop(1, 'rgba(255,225,235,0.28)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (look === 'horror') { vignette(ctx, 0.75); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.25)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.3); }
     if (look === 'vivid') vignette(ctx, 0.2);
-    for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, b.toEnd ? 1 : (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     shotLook(ctx, tl, t, frame); { const tf2 = transFx(tl, t); if (tf2?.kind === 'glitch') glitch(ctx, tf2.k, frame); if (tf2?.kind === 'zoom' || tf2?.kind === 'whip') { ctx.save(); ctx.globalAlpha = 0.25 * tf2.k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } }
     if (VX.vig) vignette(ctx, Math.min(0.9, VX.vig)); if (VX.glitch) glitch(ctx, VX.glitch, frame); if (VX.white) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(255,255,255,${VX.white})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (VX.bars) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.1 * VX.bars); ctx.fillRect(0, H - H * 0.1 * VX.bars, W, H * 0.1 * VX.bars); }

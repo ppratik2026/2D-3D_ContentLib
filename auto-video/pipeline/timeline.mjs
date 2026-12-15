@@ -207,7 +207,7 @@ export function finalize(tl) {
         if (!['car_chase', 'foot_chase', 'handcuff', 'catch', 'baraat', 'explosion', 'game', 'birthday', 'rakhi', 'garba', 'pickpocket', 'beat', 'escort', 'hold_hands', 'let_go', 'thoughts', 'dream'].includes(e.kind)) shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       }
     }
-    sc.btEnd = +t.toFixed(3); t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; for (let ci = cue0; ci < cues.length; ci++) { const c = cues[ci]; if (c.kind === 'gen' && c.dur && c.t + c.dur > sc.end) c.dur = Math.max(0.5, sc.end - c.t); } /* a long sound (machine hum) ends with its scene */ shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
+    sc.btEnd = +t.toFixed(3); t = Math.max(t, ...Object.values(busy)); t += 0.9; sc.end = t; { const bl = tl.blacks[tl.blacks.length - 1]; if (bl && Math.abs(bl.t1 - sc.btEnd) < 0.01 && bl.t0 >= sc.start) { bl.t1 = sc.end; bl.toEnd = true; const sh = shots.find((x) => x.type === 'wide' && Math.abs(x.t0 - bl.t0) < 0.001); if (sh) sh.t1 = sc.end; } } /* v1.54.37 a fade-out at the end of a scene stays black to the scene's end (the scene did not come back for a moment) */ for (let ci = cue0; ci < cues.length; ci++) { const c = cues[ci]; if (c.kind === 'gen' && c.dur && c.t + c.dur > sc.end) c.dur = Math.max(0.5, sc.end - c.t); } /* a long sound (machine hum) ends with its scene */ shots.push({ t0: t - 0.9, t1: t, type: 'wide' });
     for (const c of cues) if (['holi', 'diwali', 'jingle', 'eidcheer', 'ride'].includes(c.kind) && c.scene === sc.index && c.t1 == null) c.t1 = sc.end;
     for (const c of cues) if (c.kind === 'fire' && c.scene === sc.index && c.t1 == null) { const out = cues.find((x) => x.kind === 'fire_out' && x.scene === sc.index && x.t > c.t); c.t1 = out ? out.t + 2 : sc.end; }
     for (const e of sc.events) if (e.kind === 'garba') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && !['gesture', 'animal', 'crowd', 'fire', 'fire_out', 'holi', 'diwali', 'cracker', 'fly_by', 'eid', 'christmas', 'moving_view'].includes(x.kind)); const until = Math.max(e.t1, nx ? nx.t0 : sc.end - 0.4); cues.push({ t: e.t0, t1: until, kind: 'garba' }); shots.push({ t0: e.t0, t1: until, type: 'wide' }); }
@@ -229,7 +229,7 @@ export function finalize(tl) {
       if (until > e.t1) chaseShots(e, e.t1, until, shots, true); }
     delete sc._events;
   }
-  tl.end = t + endSecOf(tl.buildOpts); tl.duration = tl.end;
+  tl.end = t + endSecOf(tl.buildOpts); tl.duration = tl.end; { const ls = tl.scenes[tl.scenes.length - 1], bl = tl.blacks[tl.blacks.length - 1]; if (ls && bl && Math.abs(bl.t1 - ls.end) < 0.01) { bl.t1 = tl.end; bl.toEnd = true; } } /* v1.54.37 a fade-out that ends the story stays black under the end card */
   tl.durationInFrames = Math.ceil(tl.duration * FPS);
   // weather cues: thunder every 7–14 s in storm scenes (deterministic)
   for (const sc of tl.scenes) if (sc.weather === 'storm') { let k = sc.index * 7 + 3; for (let x = sc.start + 2.5; x < sc.end - 1; x += 7 + ((k = (k * 13 + 5) % 17) % 8)) cues.push({ t: x, kind: 'thunder' }); }

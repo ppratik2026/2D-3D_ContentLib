@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.37 — Full-video check fixes
+
+- **Fade out at the end of a scene:** a script line with "Special: Fade Out" made the screen black for 2 seconds and then the scene came back for a moment before the end card. Now the screen stays black until the scene ends.
+- **Bean backgrounds:** Bean has 7 sets of its own (bedroom, cafe, classroom, corridor, park, stadium, street). When the script asks for a place Bean does not have (office, interrogation room, police station …), the Flat 2D set for that place is used instead of a wrong Bean set (an office no longer turns into a bedroom).
+- **Bending towards someone close:** a bend or lean pose (for example "aage jhukta hai aur ishara karta hai") bends less when another person stands close in front, so the head does not go into their face.
+- **Walking past someone:** when a character walks to another person and someone else stands in the way, the walker passes a little in front of them instead of walking through them.
+
 ## v1.54.36 — Smoother movement and 3D pose fixes
 
 - **Turning to the next speaker is smooth:** when the speaker changes and a listener has to face the other way, they turn round over about a third of a second (through the front view) instead of flipping in one frame. This works in Flat 2D, Bean, 2D Cartoon Stage and 3D.
