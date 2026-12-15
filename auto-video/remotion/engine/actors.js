@@ -291,6 +291,8 @@ export function poseActor(a, t, st) {
   if (!a._base) { a._base = {}; a._last = {}; for (const [k, b] of Object.entries(a.bones)) if (b?.quaternion) a._base[k] = b.quaternion.clone(); } /* v1.54.22 a bone the clip doesn't move is put back each frame, so poses never pile up */
   else for (const [k, b] of Object.entries(a.bones)) { const l = a._last[k]; if (b?.quaternion && l && a._base[k] && b.quaternion.equals(l)) b.quaternion.copy(a._base[k]); }
   if (st.lie && mk < 0.5) { for (const [b, q] of Object.entries(a._legRest)) a.bones[b].quaternion.copy(q); } // lying: straight legs and back
+  { const P_ = st.pose && st.pose.w > 0.05 ? st.pose : null; const fy = Math.max(0, Math.min(1, (0.75 - Math.abs(st.yaw || 0)) / 0.4)); /* v1.54.39 standing seen from the front: the idle clip's weight shift (one knee in, feet crossing) is taken out, legs straight under the hips */
+    if (fy > 0 && !st.walk && !st.run && !st.lie && !st.ride && !st.swim && !((st.sit || 0) > 0.05) && mk < 0.5 && !(P_ && (P_.crouch || P_.kneel || P_.sit || P_.legs || P_.jump || P_.anim || P_.kick))) { const kq = 0.9 * fy * (1 - mk); for (const b of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) if (a._legRest[b] && a.bones[b]) a.bones[b].quaternion.slerp(a._legRest[b], kq); if (a._legRest.Hips) a.bones.Hips.quaternion.slerp(a._legRest.Hips, 0.6 * kq); } }
   a.o.position.copy(st.pos); a.o.position.y += a.yLift || 0; a.o.rotation.set(0, st.yaw + a.yawOffset, 0);
   const { F, R } = dirs(st.yaw);
   for (const m of MV) { const v = m.hp && hpAt(m.hp, m.time); if (!v) continue; const s_ = m.k * norm * a.hipY; a.o.position.addScaledVector(R, -v[0] * s_).addScaledVector(F, v[2] * s_); a.o.position.y += v[1] * s_; } // root motion (x = character's left)

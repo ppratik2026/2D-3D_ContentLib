@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.39 — Standing straight in the front view (Flat, Bean, 3D)
+
+- **Flat 2D:** seen from the front, the two feet stand apart with each shoe right under its leg (before, the two shoes overlapped and pointed sideways). Both arms hang at the two sides of the body; the far arm is no longer half hidden behind the body.
+- **Bean:** from the front both arms have the same colour and outline and hang as mirror images (before, one arm was darker, had no outline and bent inwards). Both legs have the same colour.
+- **3D:** standing and facing the camera, the idle movement no longer puts one knee in and crosses the feet; the legs stay straight under the hips. Breathing, head and arm movement stay.
+- Side and 3/4 views, walking, sitting, kneeling and crouching are unchanged.
+
 ## v1.54.38 — 3D full-video check fixes
 
 - **Closest background when there is no exact one:** in 2D Cartoon Stage (3D characters on pictures) an "Interrogation room" took the court picture. The detailed script reader now knows which pictures come closest for an interrogation room, control room, corridor, warehouse, lab, parking and factory (an interrogation room → police station).

@@ -49,7 +49,7 @@ export function createBeanActor(scene, ch) {
   // arms: the back arm is hidden behind the bean (darker), the front arm has a thin dark outline
   const mkArm = (c, z, line) => { const top = new THREE.Group(); top.position.z = z; top.add(seg(aw, armU, c, 0, line)); const knee = new THREE.Group(); knee.position.y = -armU; top.add(knee);
     knee.add(seg(aw, armL, c, 0.001, line)); const end = new THREE.Group(); end.position.y = -armL; knee.add(end); return { top, knee, end }; };
-  const armB = mkArm(CL ? shade(CL.top, 0.8) : dark, -0.05, false), armF = mkArm(CL ? CL.top : skin, 0.06, true); const shY = hipY + capH * 0.44;
+  const armB = mkArm(CL ? shade(CL.top, 0.8) : dark, -0.05, true), armF = mkArm(CL ? CL.top : skin, 0.06, true); for (const sg of [armB.top.children[0], armB.knee.children[0]]) { const o = sg.children[1]; if (o) { o.visible = false; o.userData.bLine = true; } } /* v1.54.39 the far arm's outline shows only in the front view */ const shY = hipY + capH * 0.44;
   armB.top.position.set(-W * 0.12, shY, -0.05); armF.top.position.set(W * 0.12, shY, 0.06); body.add(armB.top, armF.top);
   // face (on the upper part of the bean)
   const head = new THREE.Group(); head.position.set(0, headY, 0.08); body.add(head);
