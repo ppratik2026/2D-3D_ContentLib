@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.40 — Face looks at the camera when standing front
+
+- When a character stands facing front (the "Face front" pose, or the front standing from v1.54.39), the head and eyes now look at the camera too. Before, in 3D the head turned sideways toward the person speaking, and in Flat/Bean the eyes slid toward them.
+- In Flat 2D and Bean, the small idle eye movement in the front view is now much smaller, so the face stays straight.
+- In normal staging (side or 3/4 view) characters still turn toward the speaker as before. A pose with its own look or gaze still decides where the face looks.
+
 ## v1.54.39 — Standing straight in the front view (Flat, Bean, 3D)
 
 - **Flat 2D:** seen from the front, the two feet stand apart with each shoe right under its leg (before, the two shoes overlapped and pointed sideways). Both arms hang at the two sides of the body; the far arm is no longer half hidden behind the body.
