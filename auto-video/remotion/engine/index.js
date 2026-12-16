@@ -13,6 +13,7 @@ const sm = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
 const SEATED_DEFAULT = new Set(['cafe', 'home', 'office', 'police', 'classroom', 'park']);
 const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
 
+import { storyEvents } from './storyev.js';
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
 import { emphAt, talkKind, startle } from './acting.js';
@@ -61,7 +62,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const lineAt = (t) => tl.lines.find((l) => t >= l.start && t < l.end) || null;
   const sceneAt = (t) => { let s = tl.scenes[0]; for (const sc of tl.scenes) if (t >= sc.start - 0.001) s = sc; return s; };
   const MOVE = new Set(['sit', 'stand', 'exit', 'enter', 'run_exit']); const evCache = new Map();
-  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = hid.length ? sc.events.filter((e, i) => !hid.includes(sc.index + '|' + i)) : sc.events; if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
+  function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = storyEvents(tl, sc); /* v1.54.44 hidden / moved story actions, together-entries */ if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + JSON.stringify(tl.edits?.evMoves || {}) + JSON.stringify(tl.edits?.soloEnter || {}) + (tl.edits?.groupWalk === false) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
     const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0); const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= spanOf(tl, sc, x)[0] && t < spanOf(tl, sc, x)[1]) f = x; return f; };
   function slotOf(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }

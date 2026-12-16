@@ -6,12 +6,14 @@ import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.
 import { GRADES } from '../render/compose.js';
 import { POSE_PRESETS, FACE_LIST, LOOK_DIRS } from '../../remotion/engine/pose.js';
 import { WALK_STYLES } from '../../remotion/engine/flat.js';
+import { storyTimes } from '../../remotion/engine/storyev.js';
 
 let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
 let E = null;
 window.AVEditor = {
   grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, faceList: FACE_LIST, lookDirs: LOOK_DIRS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
+  storyTimes: (tl, sc) => storyTimes(tl, sc),
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
   async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },

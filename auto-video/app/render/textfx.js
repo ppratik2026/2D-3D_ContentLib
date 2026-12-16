@@ -31,9 +31,13 @@ export const TEXT_STYLES = {
   sports: { label: 'Sports / score bar', font: 'teko', x: 0.3, y: 0.86, anim: 'slide_left', color: '#1e6bff' },
   outline: { label: 'Bold outline (YouTube)', font: 'poppins', x: 0.5, y: 0.14, anim: 'pop', color: '#ffffff' },
   thought: { label: 'Thought cloud', font: 'kalam', x: 0.7, y: 0.22, anim: 'pop', color: '#ffffff' } };
-export const TEXT_ANIMS = { auto: 'Style default', none: 'None', fade: 'Fade', pop: 'Pop', bounce: 'Bounce', slide_left: 'Slide from left', slide_up: 'Slide up', zoom: 'Zoom in', typewriter: 'Typewriter', word: 'Word by word', flicker: 'Neon flicker', glitch: 'Glitch' };
+export const TEXT_ANIMS = { auto: 'Style default', none: 'None', fade: 'Fade', pop: 'Pop', bounce: 'Bounce', slide_left: 'Slide from left', slide_up: 'Slide up', zoom: 'Zoom in', slide_right: 'Slide from right', slide_down: 'Drop in from above', zoom_out: 'Zoom out (big → normal)', blur_in: 'Blur → sharp', spin: 'Spin in', wipe: 'Wipe (left → right)', typewriter: 'Typewriter', word: 'Word by word', flicker: 'Neon flicker', glitch: 'Glitch' };
 
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+// v1.54.44 the same motion choices as the start / end screen layers: easing, a way out, a gentle loop while it is on screen
+const cl = (x) => Math.min(1, Math.max(0, x));
+const bounceOut = (x) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; };
+export const TEXT_EASE = { smooth: (x) => 1 - Math.pow(1 - cl(x), 3), soft: (x) => { x = cl(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }, slow: (x) => 1 - Math.pow(1 - cl(x), 5), bouncy: (x) => { x = cl(x); const c = 1.4; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }, bounce: (x) => bounceOut(cl(x)), linear: cl };
 const back = (x) => { x = Math.min(1, Math.max(0, x)); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const hsh = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177; return ((h ^ (h >> 16)) >>> 0) / 4294967295; };
 function wrap(ctx, text, maxW) { const out = []; for (const para of String(text || '').split('\n')) { let line = ''; for (const w of para.split(/\s+/)) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { out.push(line); line = w; } else line = tt; } out.push(line); } return out; }
@@ -43,15 +47,25 @@ export function drawTexts(ctx, list, t, W, H, frame) { for (const it of list || 
 
 function drawOne(ctx, it, t, W, H, frame) {
   const S = TEXT_STYLES[it.style] || TEXT_STYLES.caption; const anim = !it.anim || it.anim === 'auto' ? S.anim : it.anim; const p = t - it.t0, q = it.t1 - t, dur = it.t1 - it.t0;
-  const k = ease(p / 0.45); const out = anim === 'none' ? 1 : Math.min(1, q / 0.3); const col = it.color || S.color; const fam = `${FONTS[it.font] || FONTS[S.font]}, AVMukta, AVHind, sans-serif`;
+  const inS = Math.max(0.1, Number(it.inSec) || 0.45); const EZ = TEXT_EASE[it.ease] || ease; const k = EZ(p / inS); const outS = Math.max(0.1, Number(it.outSec) || 0.3); const qo = it.out && it.out !== 'fade' && it.out !== 'none' ? 1 - cl(q / outS) : 0; /* 0 → 1 while it leaves */
+  const out = anim === 'none' && !it.out ? 1 : it.out === 'none' ? 1 : Math.min(1, q / outS); const col = it.color || S.color; const fam = `${FONTS[it.font] || FONTS[S.font]}, AVMukta, AVHind, sans-serif`;
   const sz = (it.size || 1) * H; const x = (it.x ?? S.x) * W, y = (it.y ?? S.y) * H; let text = String(it.text);
   // entry animation → alpha / scale / offset
   let a = anim === 'none' ? 1 : Math.min(k, out), sc = 1, dx = 0, dy = 0;
   if (anim === 'pop') sc = 0.3 + 0.7 * back(p / 0.35); if (anim === 'bounce') { sc = 0.3 + 0.7 * back(p / 0.4); dy = -Math.abs(Math.sin(p * 5)) * Math.exp(-p * 2.2) * 0.05 * H; }
   if (anim === 'zoom') sc = 1.6 - 0.6 * k; if (anim === 'slide_left') dx = -(1 - k) * W * 0.5; if (anim === 'slide_up') dy = (1 - k) * H * 0.25;
+  if (anim === 'slide_right') dx = (1 - k) * W * 0.5; if (anim === 'slide_down') dy = -(1 - k) * H * 0.25; if (anim === 'zoom_out') sc = 0.35 + 0.65 * k; let rot = anim === 'spin' ? (1 - k) * Math.PI * 1.5 : 0; if (anim === 'spin') sc *= 0.3 + 0.7 * k;
+  // the way out
+  if (qo > 0) { const e2 = (TEXT_EASE[it.ease] || ease)(qo); if (it.out === 'up') dy -= e2 * H * 0.18; if (it.out === 'down') dy += e2 * H * 0.18; if (it.out === 'left') dx -= e2 * W * 0.5; if (it.out === 'right') dx += e2 * W * 0.5; if (it.out === 'zoom') sc *= 1 + e2 * 0.7; if (it.out === 'shrink') sc *= 1 - e2 * 0.9; a *= 1 - e2; }
+  // a gentle loop while on screen
+  const la = Number(it.loopAmt ?? 1), lw = (Number(it.loopSpeed) || 1) * Math.PI * 2 * 0.5; let glow = 0, shim = 0;
+  if (it.loop === 'float') dy += Math.sin(p * lw) * 0.012 * H * la; if (it.loop === 'pulse') sc *= 1 + 0.045 * la * Math.sin(p * lw * 1.4); if (it.loop === 'sway') rot += 0.045 * la * Math.sin(p * lw); if (it.loop === 'drift') sc *= 1 + 0.05 * la * cl(p / Math.max(1, dur)); if (it.loop === 'glow') glow = (0.55 + 0.45 * Math.sin(p * lw * 1.3)) * la; if (it.loop === 'shimmer') shim = 0.12 * la * (0.5 + 0.5 * Math.sin(p * lw * 2));
   if (anim === 'flicker') a *= p < 0.8 ? (hsh(frame, 7) > 0.45 ? 1 : 0.15) : hsh(frame, 9) > 0.03 ? 1 : 0.4;
   if (anim === 'typewriter') { const n = Math.floor(p * 18); text = text.slice(0, n) + (Math.floor(p * 2.5) % 2 && n < text.length + 8 ? '▌' : ''); }
-  ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.translate(x + dx, y + dy); ctx.scale(sc, sc); ctx.textBaseline = 'middle';
+  ctx.globalAlpha = Math.max(0, Math.min(1, a * (1 - shim))); ctx.translate(x + dx, y + dy); if (rot) ctx.rotate(rot); ctx.scale(sc, sc); ctx.textBaseline = 'middle';
+  const blurPx = (anim === 'blur_in' ? (1 - k) * 14 : 0) + (it.out === 'blur' ? qo * 14 : 0); if (blurPx > 0.2) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+  if (anim === 'wipe' && k < 1) { ctx.beginPath(); ctx.rect(-W * 0.55, -H, W * 1.1 * k, H * 2); ctx.clip(); }
+  if (glow > 0) { ctx.shadowColor = it.glowColor || it.color || S.color || '#fff'; ctx.shadowBlur = 8 + 26 * glow; }
   const glitch = anim === 'glitch' && (p < 0.6 || hsh(frame, 3) > 0.9);
   const words = (ctx, base) => { if (anim !== 'word') return null; const ws = text.split(/\s+/); const shown = Math.min(ws.length, Math.floor(p / 0.32) + 1); return ws.slice(0, shown).join(' '); };
 

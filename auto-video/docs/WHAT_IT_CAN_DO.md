@@ -616,6 +616,18 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.44 — AI-story editing fixed, people walk in together, motion for every text
+
+- **Deleting a story action (📜) never removes a person.** Before, deleting *hold hands* in an AI story made the person who was led in by the hand disappear for the whole scene. Now they walk in by themselves, next to the one who led them.
+- **📜 Story blocks can be dragged on the timeline** (earlier / later; drag the right edge = slower / faster), alone or together with other selected blocks. The hand-hold that goes with an entry moves with it. *↺ Story time* puts a block back. Ctrl+Z works. Deleting several selected blocks also works for story blocks (entries are kept).
+- **People who come in together walk together:** when the story has entries straight after each other (no line in between), they now start at the same moment, walk at the same pace, side by side in one line, with their steps in time (same foot forward). They stop next to each other. Flat 2D, bean and 3D. In the entry's panel, *👥 Walk in together* can be turned off for one person. A 👥 mark on the block shows it.
+- **Text track (texts in the middle of the video)** has the same motion choices as the start / end screen layers:
+  - new ways in: slide from right, drop in from above, zoom out (big → normal), blur → sharp, spin in, wipe (left → right) — plus the old ones;
+  - **Easing** and how long it takes to come in;
+  - **Goes out:** fade, cut, float up, drop down, slide left / right, zoom out, shrink, blur out, with its own length;
+  - **While on screen:** float, pulse, sway, slow push-in, glow, shine — with how much and speed.
+- Same in the preview and the exported video.
+
 ## v1.54.43 — Smooth motion for start / end screen layers
 
 - **Coming in (Animation):** fade, rise up, drop down, slide left / right, zoom in, zoom down, **blur → sharp**, **letter by letter**, **word by word**, **bounce in**, pop, **spin in**, **wipe (left → right)**, typewriter, none. For letter / word by word you can set the gap between letters / words.
