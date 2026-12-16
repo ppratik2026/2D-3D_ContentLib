@@ -50,9 +50,10 @@ function lib0() {
       <div class="small muted">Also: app menu → <b>Characters</b> → Designer or a PNG cut-out puppet.</div>`;
   } else if (S.cat === 'bgs') {
     const L = (E.backgrounds || []).filter((b) => !S.q || `${b.id} ${b.tag || ''}`.toLowerCase().includes(S.q));
-    if (X().is3D()) h = head('🏞 Scene & background', `This video is built on a <b>3D set</b> (${esc(sc.location || 'place')}), so pictures cannot be swapped in here. To use your own pictures: <b>Make it yourself → 3D project → 3D place / background → 🖼 Your backgrounds</b>, then the pictures can be changed here any time. Colour, transition and zoom of this scene are on the right.`); else
-    h = head('🏞 Scene & background', `Click a picture to use it for scene ${sc.index + 1}. The scene settings (zoom, background life, colour, transition) are on the right.`)
-      + `<input class="lsearch" id="libQ" placeholder="🔍 Search backgrounds" value="${esc(S.q)}"><div class="bgrid">${L.slice(0, 120).map((b) => `<div class="bgc${sc.background === b.id ? ' on' : ''}" data-bg="${esc(b.id)}" title="${esc(b.id)}">${b.url ? `<img loading="lazy" src="${esc(b.url)}" alt="">` : ''}<div>${esc(String(b.id).replace(/[_-]+/g, ' '))}</div></div>`).join('') || '<div class="small muted">No backgrounds found.</div>'}</div>`;
+    const is3 = X().is3D(); const cur = is3 ? sc.picBg : sc.background;
+    h = head('🏞 Scene & background', `${is3 ? `Scene ${sc.index + 1} is a 3D set (${esc(sc.location || 'place')}). Click a picture to put it behind the people instead of the 3D room (their shadows stay on the floor).` : `Click a picture to use it for scene ${sc.index + 1}.`} The scene settings (zoom, background life, colour, transition) are on the right.`)
+      + (is3 ? `<button class="bigbtn${cur ? '' : ' primary'}" data-bg3d="room"><span>🧊</span><div><b>${cur ? 'Back to the 3D room' : 'Using the 3D room now'}</b><small>${esc(sc.location || 'place')} — built in 3D</small></div></button>${cur ? `<label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-pickeep style="width:auto"${sc.picKeep === false ? '' : ' checked'}> Keep the 3D chairs, tables and furniture in front of the picture</label>` : ''}` : '')
+      + `<input class="lsearch" id="libQ" placeholder="🔍 Search backgrounds" value="${esc(S.q)}"><div class="bgrid">${L.slice(0, 120).map((b) => `<div class="bgc${cur === b.id ? ' on' : ''}" data-bg="${esc(b.id)}" title="${esc(b.id)}">${b.url ? `<img loading="lazy" src="${esc(b.url)}" alt="">` : ''}<div>${esc(String(b.id).replace(/[_-]+/g, ' '))}</div></div>`).join('') || '<div class="small muted">No backgrounds found.</div>'}</div>`;
   } else if (S.cat === 'voice') {
     const L = E.tl.lines.map((l, i) => [l, i]).filter(([l]) => l.scene === sc.index);
     h = head('💬 Dialogue & voice', `Scene ${sc.index + 1}: click a line to change its words, voice, speed or emotion. Double-click a person's row in the timeline to add a line there.`)
@@ -93,6 +94,8 @@ $('#edLib').addEventListener('click', async (e) => {
   const p = e.target.closest('[data-person]'); if (p) { E.palChar = p.dataset.person; const r = p.getBoundingClientRect(); floatMenu(p.dataset.person, r.right + 6, r.top); lib(); return; }
   const f = e.target.closest('[data-filter]'); if (f) { S.filter = f.dataset.filter; lib(); return; }
   const al = e.target.closest('[data-addlib],[data-addstory]'); if (al) { const id = al.dataset.addlib || al.dataset.addstory; al.style.opacity = 0.5; await x.addPerson(id, sc); lib(); return; }
+  const pk = e.target.closest('[data-pickeep]'); if (pk) { if (pk.checked) delete sc.picKeep; else sc.picKeep = false; x.ED.dirty = true; x.pushUndo(); await window.__EDX.setBg(sc.picBg, sc); lib(); return; }
+  if (e.target.closest('[data-bg3d]')) { msg('Back to the 3D room…'); await x.setBg(null, sc); msg(`🧊 Scene ${sc.index + 1}: 3D room`); lib(); return; }
   const b = e.target.closest('[data-bg]'); if (b) { msg('Changing the background…'); await x.setBg(b.dataset.bg, sc); msg(`🏞 Scene ${sc.index + 1}: new background`); lib(); return; }
   const l = e.target.closest('[data-line]'); if (l) { const ln = E.tl.lines[+l.dataset.line]; E.sel = 'line:' + l.dataset.line; E.tab = 'edit'; x.seek(ln.start + 0.05); x.drawAll(); return; }
   const fx = e.target.closest('[data-fx]'); if (fx) { x.addFx(fx.dataset.fx); return; }

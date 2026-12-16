@@ -404,9 +404,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
             const G = e._grp; const M = G.ids.map((id) => C[id]).filter(Boolean); const L = C[G.lead] || c; const cx = M.reduce((a_, o) => a_ + o.home.x, 0) / Math.max(1, M.length); const r0 = L.home.row ?? 0;
             const dir = cx < 0.5 ? 1 : -1; const xs = dir > 0 ? -0.1 : 1.1; const hh = heightAt(b, rowY(b, r0)); const dx = ((tl.bean ? 0.62 : 0.42) * hh) / AR;
             /* v1.54.45 shoulder to shoulder: (almost) the same x, each one a step deeper into the picture — not one behind the other */
-            const dr = 0.19, rTop = Math.min(r0, Math.max(0, 0.92 - (G.n - 1) * dr)); const row = rTop + G.i * dr; c.row = row;
-            let lx = cx; const half = ((G.n - 1) / 2) * dx; if (lx - half < 0.08) lx = 0.08 + half; if (lx + half > 0.92) lx = 0.92 - half;
-            const offA = dir * G.i * dx * 0.42; /* walking: shoulder to shoulder, each one a step deeper into the picture and a little ahead, so every face shows */ const offS = dir * ((G.n - 1) / 2 - G.i) * dx; /* standing: a little apart so nobody hides anybody */
+            const GG = tl.edits?.groupGap?.[sc.index] || {}; const dr = Number(GG.depth ?? 0.19), rTop = Math.min(r0, Math.max(0, 0.92 - (G.n - 1) * dr)); const row = rTop + G.i * dr; c.row = row;
+            let lx = cx; const half = ((G.n - 1) / 2) * dx * Number(tl.edits?.groupGap?.[sc.index]?.spread ?? 1); if (lx - half < 0.08) lx = 0.08 + half; if (lx + half > 0.92) lx = 0.92 - half;
+            const offA = dir * G.i * dx * Number(GG.side ?? 0); /* walking: shoulder to shoulder, each one a step deeper into the picture and a little ahead, so every face shows */ const spr = Number(GG.spread ?? 1); const offS = dir * ((G.n - 1) / 2 - G.i) * dx * spr; /* standing: a little apart so nobody hides anybody */
             go(c, xs, lx, false); c.x += lerp(offA, offS, sm(0.72, 1, k)); c.walkDist = (Math.abs(lx - xs) * k * AR) / Math.max(0.05, hh / 1.7); c.inGroup = !done ? G.lead : null; if (done) c.home = { x: lx + offS, row }; c.leaving = !done; break; }
           go(c, side(c.home.x), c.home.x, false); c.leaving = !done; break;
         case 'exit': case 'run_exit': { if (c.anchor && c.anchor.type === 'door' && e.kind === 'exit') { const m = c.anchor; c.walk = done ? 0 : 1; c.back = true; c.x = m.x; c.feetY = lerp(m.y, m.y - 0.035, k); c.walkDist = k * 1.2; c.fade = sm(0.55, 1, k); if (done) c.visible = false; break; }

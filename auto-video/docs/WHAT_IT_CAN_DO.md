@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.46 — You set the walking gap; pictures as background in 3D
+
+- Walking together: no automatic ahead/behind gap any more (default 0 = exactly side by side). Click the 👥 enter block on the timeline: three sliders for this scene: **Ahead / behind** (−1..1), **Side-by-side distance** into the picture (0..0.45, 0 = one line) and **Spread when they stop** (0..2.5). "Default gaps" puts them back.
+- 3D videos (toon, anime, realistic 3D room): the **Background** panel now lets you pick any picture background. The 3D walls, floor and things hanging on walls hide; people, chairs, tables and plants stay, with soft shadows on the floor. A tick box hides the 3D furniture too. "Back to the 3D room" undoes it. 2D styles (flat, bean, cartoon 2D) already worked.
+- Note: the picture stays still while the 3D camera moves, so big camera moves can look flat.
+
 ## v1.54.45 — Walking in together: shoulder to shoulder
 
 - People who come in together now walk **side by side in one row** (shoulder to shoulder), not one behind the other: each one a step deeper into the picture and a little ahead, so every face stays visible. Seen from a side camera they are in one line.

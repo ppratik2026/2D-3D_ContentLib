@@ -42,6 +42,16 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   // sets (only the locations that the story uses)
   const kit = makeKit(style); kit.noLamps = !!perf.noLamps; const sets = {};
   for (const sc of tl.scenes) if (!sets[sc.location]) { sets[sc.location] = buildSet(sc.location, kit); scene.add(sets[sc.location].group); }
+  // v1.54.46 a picture behind the people instead of the 3D room (editor → Background): the room hides, a see-through floor keeps the shadows
+  const PIC = {}; const picTex = {};
+  for (const sc of tl.scenes) { const id = sc.picBg; const b = id && tl.backgrounds?.[id]; if (!b?.file) continue;
+    try { if (!picTex[id]) picTex[id] = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; ok(t); }; i.onerror = () => fail(new Error('background not found')); i.src = url(b.file); }); PIC[sc.index] = picTex[id]; } catch (e) { console.warn(e.message); } }
+  const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.32 })); shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.position.y = 0.001; shadowFloor.receiveShadow = true; shadowFloor.visible = false; scene.add(shadowFloor);
+  // big pieces (walls, floor, ceiling, sky) and wall things hide behind a picture; chairs, tables and other furniture on the floor stay so people still sit on something
+  const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
+  for (const S_ of Object.values(sets)) { S_.group.updateMatrixWorld(true); for (const ch of S_.group.children) { if (ch.isLight) continue; _bb.setFromObject(ch); if (_bb.isEmpty()) continue; _bb.getSize(_sz); const arch = Math.max(_sz.x, _sz.z) > 3.2 || _sz.y > 2.6 || _bb.min.y > 0.9; /* big pieces + things hanging high on walls; a table or chair (one object) standing on the floor stays */ ch.traverse((o) => { if (o.isMesh) o.userData.arch = arch; }); } }
+  const archVis = (S_, on) => S_.group.traverse((o) => { if (o.isMesh && o.userData.arch) o.visible = on; });
+  const coverFit = (t) => { const im = t.image; if (!im) return; const ia = im.width / im.height, va = width / height; if (ia > va) { t.repeat.set(va / ia, 1); t.offset.set((1 - va / ia) / 2, 0); } else { t.repeat.set(1, ia / va); t.offset.set(0, (1 - ia / va) / 2); } };
 
   if (perf.actorShadowsOnly !== false) for (const S of Object.values(sets)) S.group.traverse((m) => { if (m.isMesh) m.castShadow = false; });
   // actors
@@ -106,6 +116,8 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       for (const l of S.lamps) l.intensity = L.lamps * (sc.location === 'alley' ? 2.5 : 1);
       const sky = sc.location === 'alley' && sc.time_of_day !== 'day' ? 0x0b0f18 : L.sky; scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 18, 70); }
     renderer.toneMappingExposure = realistic ? (S.indoor ? 1.0 : 0.95) : 1;
+    const pic = PIC[sc.index]; shadowFloor.visible = !!pic;
+    for (const k in sets) archVis(sets[k], !pic); if (pic) { if (sc.picKeep === false) for (const k in sets) sets[k].group.visible = false; coverFit(pic); scene.background = pic; scene.fog = null; sun.color.set(0xfff4e6); sun.intensity = L === TOD.night ? 0.6 : 1.6; sun.position.set(-4, 8, 5); sun.target.position.set(0, 0, 0); hemi.color.set(0xffffff); hemi.groundColor.set(0x6b5a48); hemi.intensity = L === TOD.night ? 0.5 : 0.95; amb.intensity = 0.3; renderer.toneMappingExposure = 1; }
   }
 
   // ---------- camera ----------
