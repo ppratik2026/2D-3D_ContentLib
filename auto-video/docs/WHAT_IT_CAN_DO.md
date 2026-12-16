@@ -616,6 +616,16 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.43 — Smooth motion for start / end screen layers
+
+- **Coming in (Animation):** fade, rise up, drop down, slide left / right, zoom in, zoom down, **blur → sharp**, **letter by letter**, **word by word**, **bounce in**, pop, **spin in**, **wipe (left → right)**, typewriter, none. For letter / word by word you can set the gap between letters / words.
+- **Easing** (how the move feels): smooth (fast → slow), soft (slow → fast → slow), very soft landing, small overshoot, even speed.
+- **Going out:** stays, fade out, float up, drop down, slide left / right, zoom out, shrink, blur out, with its own length. It plays before *Hides at*, or at the end of the screen.
+- **While on screen** (gentle, starts softly after the layer comes in): float up / down, pulse, sway, slow push-in, glow (own colour), shine sweep. Motion strength and speed sliders.
+- **⏱ One after another:** one click gives the layers wait times from top to bottom, 0.45 s apart.
+- **🎥 Picture behind moves:** slow zoom in / out or slow pan left / right behind the start or end screen, with *How much*.
+- The start screen now fades into scene 1 (and the end screen fades in) with a soft ease instead of a straight fade.
+
 ## v1.54.42 — Start and end screens from layers (headings, paragraphs, drag and drop)
 
 - Editor → **🎬 Start** or **🏁 End** button → **🧱 Text layers** → *Use layers*. The current text becomes layers you can change, or start empty.

@@ -109,33 +109,62 @@ export function makeComposer(W, H) {
   const cardFont = (C) => (C.font && FONTS[C.font] ? `"${FONTS[C.font]}",${FONT}` : FONT);
   const spaced = (x) => String(x || '').toUpperCase().split('').join(' ');
   // v1.54.42 start / end screen layers: any number of headings / paragraphs, each with its own font, size, colour, style, place (drag in the editor) and wait time
+  // v1.54.43 smooth motion: easing, more ways in (letters, words, blur, bounce, wipe, spin), ways out, gentle motion while on screen, background zoom / pan
   const LKIND = { heading: { size: 76, bold: true, shadow: true }, para: { size: 36 }, small: { size: 26, spacing: 4, color: '#ffd166' } };
-  function drawLayers(ctx, list, t0, t1, t, o) { const boxes = []; const kH = H / 1080;
+  const EASE = { smooth: (x) => 1 - Math.pow(1 - x, 3), soft: (x) => x * x * (3 - 2 * x), bouncy: (x) => { const c = 1.70158, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; }, slow: (x) => 1 - Math.pow(1 - x, 5), linear: (x) => x };
+  const bounceOut = (x) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; };
+  function inFx(an, p, ez, kH) { const e = clamp(ez); const f = { a: e, dx: 0, dy: 0, s: 1, r: 0, b: 0 }; /* where a layer (or one letter / word) is while it comes in */
+    if (an === 'none' || an === 'type') f.a = 1; else if (an === 'up' || an === 'letters' || an === 'words') f.dy = (1 - ez) * 50 * kH; else if (an === 'down') f.dy = -(1 - ez) * 50 * kH;
+    else if (an === 'left') f.dx = -(1 - ez) * 120 * kH; else if (an === 'right') f.dx = (1 - ez) * 120 * kH; else if (an === 'zoom') f.s = 0.8 + 0.2 * ez; else if (an === 'zoomout') f.s = 1.35 - 0.35 * ez;
+    else if (an === 'pop') { f.s = 0.3 + 0.7 * EASE.bouncy(p); f.a = clamp(p * 3); } else if (an === 'blur') { f.b = (1 - e) * 18 * kH; f.s = 1.06 - 0.06 * ez; } else if (an === 'bounce') { f.dy = -(1 - bounceOut(p)) * 120 * kH; f.a = clamp(p * 4); }
+    else if (an === 'spin') { f.r = (1 - ez) * -0.35; f.s = 0.6 + 0.4 * ez; } else if (an === 'wipe') f.a = 1; return f; }
+  function outFx(an, q, kH) { const f = { a: 1 - q, dx: 0, dy: 0, s: 1, b: 0 }; if (an === 'up') f.dy = -q * 50 * kH; else if (an === 'down') f.dy = q * 50 * kH; else if (an === 'left') f.dx = -q * 120 * kH; else if (an === 'right') f.dx = q * 120 * kH;
+    else if (an === 'zoom') f.s = 1 + 0.25 * q; else if (an === 'shrink') f.s = 1 - 0.3 * q; else if (an === 'blur') f.b = q * 18 * kH; return f; }
+  function drawLayers(ctx, list, t0, t1, t, o) { const boxes = []; const kH = H / 1080; const scr = Math.max(0.5, t1 - t0);
     list.forEach((L, i) => { if (!L || L.hidden || !String(L.text || '').trim()) return; const K = LKIND[L.kind] || LKIND.para; const at = Math.max(0, Number(L.at) || 0); const lt = t - t0 - at; if (lt < 0) return;
-      if (Number(L.until) > 0 && t - t0 >= Number(L.until)) return; const an = L.anim || 'fade', D = Math.max(0.1, Number(L.inSec) || 0.6); const e0 = clamp(lt / D), e = e0 * e0 * (3 - 2 * e0);
-      let a = o * (an === 'none' ? 1 : an === 'type' ? 1 : e); if (Number(L.until) > 0) a *= clamp((Number(L.until) - (t - t0)) / 0.4); if (a <= 0.001) return;
+      const until = Number(L.until) > 0 ? Number(L.until) : 0; if (until && t - t0 >= until) return; const an = L.anim || 'fade', D = Math.max(0.1, Number(L.inSec) || 0.6); const EZ = EASE[L.ease] || EASE.smooth;
+      const p = clamp(lt / D), ez = EZ(p); const endT = until || scr, oa = L.out || (until ? 'fade' : 'none'), oD = Math.max(0.1, Number(L.outSec) || 0.5); const q = oa === 'none' ? 0 : EASE.soft(clamp((t - t0 - (endT - oD)) / oD));
       const size = Math.max(8, Number(L.size) || K.size) * kH; const bold = L.bold ?? K.bold; const F = L.font && FONTS[L.font] ? `"${FONTS[L.font]}",${FONT}` : FONT;
-      ctx.save(); ctx.globalAlpha = a * (L.alpha ?? 1); ctx.font = `${L.italic ? 'italic ' : ''}${bold ? '800' : '400'} ${Math.round(size)}px ${F}`; ctx.textBaseline = 'middle';
-      const sp = (Number(L.spacing ?? K.spacing) || 0) * kH; try { ctx.letterSpacing = sp + 'px'; } catch {}
+      ctx.save(); ctx.font = `${L.italic ? 'italic ' : ''}${bold ? '800' : '400'} ${Math.round(size)}px ${F}`; ctx.textBaseline = 'middle';
+      const sp = (Number(L.spacing ?? K.spacing) || 0) * kH; const unit = an === 'letters' || an === 'words'; try { ctx.letterSpacing = (unit ? 0 : sp) + 'px'; } catch {}
       let txt = String(L.text); if (L.caps) txt = txt.toUpperCase(); if (an === 'type') { const n = Math.floor(txt.length * clamp(lt / Math.max(0.3, txt.length * 0.045))); txt = txt.slice(0, n); }
-      const maxW = W * clamp(Number(L.width) || 0.9, 0.1, 1); const lines = txt.split('\n').flatMap((p) => (p.trim() ? wrap(ctx, p, maxW) : [''])); const lh = size * (Number(L.lineH) || 1.25);
-      const al = L.align || 'center'; ctx.textAlign = al; let x = W * (L.x ?? 0.5), y = H * (L.y ?? 0.5); const hgt = lh * lines.length; let wMax = 0; for (const ln of lines) wMax = Math.max(wMax, ctx.measureText(ln).width);
-      if (an === 'up') y += (1 - e) * 40 * kH; else if (an === 'down') y -= (1 - e) * 40 * kH; else if (an === 'left') x -= (1 - e) * 80 * kH; else if (an === 'right') x += (1 - e) * 80 * kH;
-      const bx0 = al === 'center' ? x - wMax / 2 : al === 'right' ? x - wMax : x; const by0 = y - hgt / 2;
-      if (an === 'zoom' || an === 'pop') { const z = an === 'pop' ? 0.6 + 0.4 * e + Math.sin(Math.PI * e0) * 0.12 : 0.85 + 0.15 * e; ctx.translate(x, y); ctx.scale(z, z); ctx.translate(-x, -y); }
-      if (L.box) { const pd = size * 0.35; ctx.save(); ctx.globalAlpha = a * (L.boxA ?? 0.6); box(ctx, bx0 - pd, by0 - pd * 0.6, wMax + pd * 2, hgt + pd * 1.2, pd * 0.6, L.box); ctx.restore(); }
+      const maxW = W * clamp(Number(L.width) || 0.9, 0.1, 1); const lines = txt.split('\n').flatMap((pp) => (pp.trim() ? wrap(ctx, pp, maxW) : [''])); const lh = size * (Number(L.lineH) || 1.25);
+      const al = L.align || 'center'; const bx = W * (L.x ?? 0.5), byc = H * (L.y ?? 0.5); const hgt = lh * lines.length;
+      const uw = (u) => ctx.measureText(u).width + (an === 'letters' ? sp : 0); const lw = (ln) => (unit ? (an === 'letters' ? [...ln] : ln.split(/(\s+)/)).reduce((a, u) => a + uw(u), 0) : ctx.measureText(ln).width);
+      let wMax = 0; for (const ln of lines) wMax = Math.max(wMax, lw(ln)); const bx0 = al === 'center' ? bx - wMax / 2 : al === 'right' ? bx - wMax : bx; const by0 = byc - hgt / 2;
+      boxes.push({ i, x0: bx0 / W, y0: by0 / H, x1: (bx0 + wMax) / W, y1: (by0 + hgt) / H });
+      const fi = unit ? { a: 1, dx: 0, dy: 0, s: 1, r: 0, b: 0 } : inFx(an, p, ez, kH), fo = outFx(oa, q, kH); /* gentle motion while the layer is on screen; it fades in with the layer so nothing jumps */
+      const lp = L.loop || 'none', la = clamp(lt / (D + 0.4)) * (Number(L.loopAmt) || 1), lsp = Number(L.loopSpeed) || 1, tt = (t - t0) * lsp; let ldy = 0, ls = 1, lr = 0, glow = 0;
+      if (lp === 'float') ldy = Math.sin(tt * Math.PI * 2 / 3) * 8 * kH * la; else if (lp === 'pulse') ls = 1 + 0.035 * Math.sin(tt * Math.PI * 2 / 1.6) * la; else if (lp === 'sway') lr = 0.03 * Math.sin(tt * Math.PI * 2 / 3.2) * la;
+      else if (lp === 'drift') ls = 1 + 0.06 * la * EASE.soft(clamp((t - t0 - at) / Math.max(0.5, endT - at))); else if (lp === 'glow') glow = (0.5 + 0.5 * Math.sin(tt * Math.PI * 2 / 2)) * la;
+      const A = o * (L.alpha ?? 1) * fi.a * fo.a; if (A <= 0.002) { ctx.restore(); return; }
+      const cx = bx0 + wMax / 2 + fi.dx + fo.dx, cy = byc + fi.dy + fo.dy + ldy; ctx.translate(cx, cy); ctx.rotate(fi.r + lr); const S_ = fi.s * fo.s * ls; ctx.scale(S_, S_); ctx.translate(-(bx0 + wMax / 2), -byc);
+      const bl = fi.b + fo.b; if (bl > 0.3) ctx.filter = `blur(${bl.toFixed(1)}px)`;
+      if (an === 'wipe') { const pd = size * 0.6; ctx.beginPath(); ctx.rect(bx0 - pd, by0 - pd, (wMax + pd * 2) * clamp(ez), hgt + pd * 2); ctx.clip(); }
+      ctx.globalAlpha = A; if (L.box) { const pd = size * 0.35; ctx.save(); ctx.globalAlpha = A * (L.boxA ?? 0.6); box(ctx, bx0 - pd, by0 - pd * 0.6, wMax + pd * 2, hgt + pd * 1.2, pd * 0.6, L.box); ctx.restore(); }
+      const col = L.color || K.color || '#ffffff'; let fill = col;
+      if (lp === 'shimmer') { const ph = ((tt / 2.6) % 1) * 1.6 - 0.3; const g = ctx.createLinearGradient(bx0, 0, bx0 + wMax, 0); const s0 = clamp(ph - 0.12), s1 = clamp(ph), s2 = clamp(ph + 0.12); g.addColorStop(0, col); if (s0 > 0) g.addColorStop(s0, col); g.addColorStop(s1, '#ffffff'); if (s2 < 1) g.addColorStop(s2, col); g.addColorStop(1, col); fill = g; }
+      const shadow = L.shadow ?? K.shadow; const paint = (u, x, y, a) => { ctx.globalAlpha = a;
+        if (glow > 0) { ctx.shadowColor = L.glowColor || col; ctx.shadowBlur = size * (0.2 + 0.6 * glow); } else if (shadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = size * 0.25; ctx.shadowOffsetY = size * 0.04; }
+        if (Number(L.outline) > 0) { ctx.lineJoin = 'round'; ctx.strokeStyle = L.outlineColor || '#000'; ctx.lineWidth = Number(L.outline) * kH * 2; ctx.strokeText(u, x, y); }
+        ctx.fillStyle = fill; ctx.fillText(u, x, y); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; };
+      let k = 0; const stg = Number(L.stagger) || (an === 'letters' ? 0.035 : 0.12);
       lines.forEach((ln, j) => { const ly = by0 + lh * (j + 0.5);
-        if (L.shadow ?? K.shadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = size * 0.25; ctx.shadowOffsetY = size * 0.04; }
-        if (Number(L.outline) > 0) { ctx.lineJoin = 'round'; ctx.strokeStyle = L.outlineColor || '#000'; ctx.lineWidth = Number(L.outline) * kH * 2; ctx.strokeText(ln, x, ly); }
-        ctx.fillStyle = L.color || K.color || '#ffffff'; ctx.fillText(ln, x, ly); ctx.shadowColor = 'transparent'; });
-      ctx.restore(); boxes.push({ i, x0: bx0 / W, y0: by0 / H, x1: (bx0 + wMax) / W, y1: (by0 + hgt) / H }); });
+        if (!unit) { ctx.textAlign = al; paint(ln, bx, ly, A); return; }
+        ctx.textAlign = 'left'; const w_ = lw(ln); let x = al === 'center' ? bx - w_ / 2 : al === 'right' ? bx - w_ : bx;
+        for (const u of an === 'letters' ? [...ln] : ln.split(/(\s+)/)) { const w1 = uw(u); if (u.trim()) { const pu = clamp((lt - k * stg) / D), f = inFx('up', pu, EZ(pu), kH); if (f.a > 0.002) { ctx.save(); ctx.translate(x + w1 / 2, ly + f.dy); const zs = 0.85 + 0.15 * clamp(EZ(pu)); ctx.scale(zs, zs); paint(u, -w1 / 2, 0, A * f.a); ctx.restore(); } k++; } x += w1; } });
+      ctx.restore(); });
     return boxes; }
+  function bgMotion(ctx, C, p, o) { const m = C.bgMove; if (!m || m === 'none') return; const a = (Number(C.bgMoveAmt) || 0.08) * o, e = EASE.soft(clamp(p)); let s = 1, dx = 0; /* v1.54.43 slow zoom / pan of the picture behind the start / end screen */
+    if (m === 'zoomin') s = 1 + a * e; else if (m === 'zoomout') s = 1 + a * (1 - e); else if (m === 'panleft' || m === 'panright') { s = 1 + a; dx = (m === 'panleft' ? 0.5 - e : e - 0.5) * a * W; }
+    if (s === 1 && !dx) return; const c = (bgMotion._c ||= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.clearRect(0, 0, W, H); x.drawImage(ctx.canvas, 0, 0, W, H);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(W / 2 + dx, H / 2); ctx.scale(s, s); ctx.drawImage(c, -W / 2, -H / 2, W, H); ctx.restore(); }
   const CB = (globalThis.__avCardBoxes ||= { title: [], end: [] });
   function titleCard(ctx, tl, t) { const C = tl.edits?.cards?.title || {}; if (tl.buildOpts?.titleSec === 0 || C.off) return;
-    const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - lerpk(t, T0 - 0.5, T0); if (o <= 0) return; const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1); const F = cardFont(C);
+    const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - EASE.soft(clamp(lerpk(t, T0 - 0.7, T0))); if (o <= 0) return; /* v1.54.43 softer fade into scene 1 */ const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1); const F = cardFont(C);
     const top = C.top ?? (String(tl.categoryLabel || '') + (tl.episodeLabel ? ' · ' + tl.episodeLabel : '')); const title = C.title ?? s.title;
     const sub = C.sub ?? (s.title_hindi && s.title_hindi.trim().toLowerCase() !== String(s.title).trim().toLowerCase() ? s.title_hindi : '');
-    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o;
+    bgMotion(ctx, C, t / Math.max(0.5, T0), o); ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o;
     if (Array.isArray(C.layers)) { ctx.restore(); CB.title = drawLayers(ctx, C.layers, 0, T0, t, o); return; } CB.title = [];
     ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center';
     if (top) { ctx.fillStyle = C.topColor || '#ffd166'; ctx.font = `26px ${F}`; ctx.fillText(spaced(top), 0, -70, W * 0.9); }
@@ -144,8 +173,8 @@ export function makeComposer(W, H) {
     ctx.restore();
   }
   function endCard(ctx, tl, t) { const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(30, +ES));
-    const o = lerpk(t, tl.duration - es, tl.duration - es + 0.6); if (o <= 0) return; const F = cardFont(C); const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END';
-    ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff'; if (Array.isArray(C.layers)) { ctx.restore(); CB.end = drawLayers(ctx, C.layers, tl.duration - es, tl.duration, t, o); return; } CB.end = [];
+    const o = EASE.soft(clamp(lerpk(t, tl.duration - es, tl.duration - es + 0.7))); if (o <= 0) return; const F = cardFont(C); const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END';
+    bgMotion(ctx, C, (t - (tl.duration - es)) / es, o); ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff'; if (Array.isArray(C.layers)) { ctx.restore(); CB.end = drawLayers(ctx, C.layers, tl.duration - es, tl.duration, t, o); return; } CB.end = [];
     let y = H / 2; if (msg) { ctx.font = `700 ${Math.round(40 * k)}px ${F}`; const lines = wrap(ctx, msg, W * 0.8); y = H / 2 - (lines.length - 1) * 28 * k; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56 * k)); y += lines.length * 56 * k; }
     if (fin) { ctx.fillStyle = C.endColor || '#ffd166'; ctx.font = `${Math.round(30 * k)}px ${F}`; ctx.fillText(spaced(fin).replace(/ {3}/g, '   '), W / 2, y + 30 * k); } ctx.restore();
   }
