@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.45 — Walking in together: shoulder to shoulder
+
+- People who come in together now walk **side by side in one row** (shoulder to shoulder), not one behind the other: each one a step deeper into the picture and a little ahead, so every face stays visible. Seen from a side camera they are in one line.
+- Steps stay in time (same foot forward). When they stop, they spread a little so nobody hides anybody while talking.
+- The rule that keeps people from standing inside each other no longer pushes a walking group apart.
+- Flat 2D, bean and 3D.
+
 ## v1.54.44 — AI-story editing fixed, people walk in together, motion for every text
 
 - **Deleting a story action (📜) never removes a person.** Before, deleting *hold hands* in an AI story made the person who was led in by the hand disappear for the whole scene. Now they walk in by themselves, next to the one who led them.
