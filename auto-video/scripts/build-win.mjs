@@ -19,6 +19,12 @@ const stagePkg = { name: pkg.name, productName: pkg.productName, version: pkg.ve
 fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify(stagePkg, null, 2));
 // Windows binaries for every platform-specific package (Remotion compositor, esbuild, ffmpeg-static)
 run('npm install --omit=dev --no-audit --no-fund --ignore-scripts --os=win32 --cpu=x64', { cwd: STAGE });
+// v1.54.49 smaller installer: the voice engine ships Linux, Mac and Windows-ARM copies too — a Windows x64 PC never loads them
+{ const nb = path.join(STAGE, 'node_modules/onnxruntime-node/bin');
+  if (fs.existsSync(nb)) for (const napi of fs.readdirSync(nb)) { const d = path.join(nb, napi); for (const os_ of fs.readdirSync(d)) { const od = path.join(d, os_);
+    if (os_ !== 'win32') { fs.rmSync(od, { recursive: true, force: true }); console.log('> pruned', path.relative(STAGE, od)); continue; }
+    for (const cpu of fs.readdirSync(od)) if (cpu !== 'x64') { fs.rmSync(path.join(od, cpu), { recursive: true, force: true }); console.log('> pruned', path.relative(STAGE, path.join(od, cpu))); } } }
+  if (!fs.existsSync(path.join(nb, 'napi-v6/win32/x64/onnxruntime_binding.node')) && fs.existsSync(nb)) throw new Error('onnxruntime Windows x64 binding missing after pruning'); }
 // ffmpeg.exe (install scripts are skipped, so fetch the Windows build that ffmpeg-static expects)
 const ff = path.join(STAGE, 'node_modules/ffmpeg-static/ffmpeg.exe');
 if (!fs.existsSync(ff)) {

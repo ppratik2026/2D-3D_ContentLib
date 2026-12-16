@@ -616,6 +616,10 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.49 — Smaller download
+
+- The installer no longer carries the voice engine's copies for Linux, Mac and Windows-ARM (about 230 MB unpacked that a Windows PC never used). Everything works the same.
+
 ## v1.54.48 — 3D picture backgrounds move with the camera
 
 - A picture background in a 3D room now pans, tilts and zooms a little with the camera (pan, orbit, close-ups), so camera moves no longer look flat.
