@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.47 — Leaving together + one-click group formations
+
+- People who leave one after another now **walk out together**: the one nearest the way out turns and waits, the others catch up into the same formation, then all walk out side by side, in step. Nobody walks backwards. Untick "👥 Walk out together" on an exit block to let someone leave alone.
+- Formation buttons on the 👥 block (enter or exit): **↔ Side by side**, **🙂 Faces visible**, **🚶 One behind another**, **🔻 V shape** (leader in front, the others behind on both sides). The sliders still fine-tune it. One setting per scene, used for walking in and out.
+- Flat 2D, bean and cartoon 2D (the 2D stage). 3D room videos keep their own walk to the door.
+
 ## v1.54.46 — You set the walking gap; pictures as background in 3D
 
 - Walking together: no automatic ahead/behind gap any more (default 0 = exactly side by side). Click the 👥 enter block on the timeline: three sliders for this scene: **Ahead / behind** (−1..1), **Side-by-side distance** into the picture (0..0.45, 0 = one line) and **Spread when they stop** (0..2.5). "Default gaps" puts them back.

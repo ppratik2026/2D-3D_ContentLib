@@ -7,6 +7,7 @@
 //    pace, side by side (e._grp) — unless the editor marked one as "on their own" (edits.soloEnter["scene|i"]).
 const LEAD = new Set(['hold_hands', 'escort']);
 const IN = new Set(['enter', 'walk_to', 'go_to', 'run_in']);
+const GK = new Set(['enter', 'exit']); // v1.54.47 people who leave one after another leave together too
 const cache = new WeakMap();
 
 export function storyEvents(tl, sc) {
@@ -20,9 +21,9 @@ export function storyEvents(tl, sc) {
   const H = new Set(hid), S = new Set(solo); const M = Object.fromEntries(mv.filter(([k, m]) => { const e = (sc.events || [])[+k.split('|')[1]]; return e && m && (Math.abs(sc.start + (+m.at) - e.t0) > 0.04 || (m.dur != null && Math.abs(+m.dur - ((e.t1 ?? e.t0 + 1) - e.t0)) > 0.04)); }));
   // 1) groups on the story's own timing: an entry that starts when the one before it ends (or at the same time)
   const grpOf = new Map(); let cur = null;
-  if (E.groupWalk !== false) src.forEach((e, i) => { if (e.kind !== 'enter' || H.has(pre + i) || S.has(pre + i)) { if (e.kind !== 'gesture' && !LEAD.has(e.kind) && e.kind !== 'enter') cur = null; return; }
+  if (E.groupWalk !== false) src.forEach((e, i) => { if (!GK.has(e.kind) || H.has(pre + i) || S.has(pre + i)) { if (e.kind !== 'gesture' && !LEAD.has(e.kind) && !GK.has(e.kind)) cur = null; return; }
     const last = cur && src[cur[cur.length - 1]];
-    if (last && (Math.abs(e.t0 - last.t1) < 0.06 || Math.abs(e.t0 - last.t0) < 0.06) && !cur.some((j) => src[j].char === e.char)) cur.push(i); else { cur = [i]; }
+    if (last && last.kind === e.kind && (Math.abs(e.t0 - last.t1) < 0.06 || Math.abs(e.t0 - last.t0) < 0.06) && !cur.some((j) => src[j].char === e.char)) cur.push(i); else { cur = [i]; }
     grpOf.set(i, cur); });
   // 2) times after the editor's moves; a group follows its first person, hand-holding follows the entry it belongs to
   const shift = new Map(); const out = [];
@@ -39,7 +40,7 @@ export function storyEvents(tl, sc) {
     if (lead && lead.kind === 'enter' && E.groupWalk !== false) { const li = idx.get(lead); let g = grpOf.get(li); if (!g) { g = [li]; grpOf.set(li, g); } extra.set(o, g); } });
   // 4) final groups: the same group key, minus anybody the editor moved on their own
   const byG = new Map();
-  for (const o of out) { if (o.kind !== 'enter' || !sc.cast.includes(o.char)) continue; const i = idx.get(o); const g = i != null ? grpOf.get(i) : extra.get(o); if (!g) continue; if (i != null && M[pre + i] && g[0] !== i) continue; (byG.get(g) || byG.set(g, []).get(g)).push(o); }
+  for (const o of out) { if (!GK.has(o.kind) || !sc.cast.includes(o.char)) continue; const i = idx.get(o); const g = i != null ? grpOf.get(i) : extra.get(o); if (!g) continue; if (i != null && M[pre + i] && g[0] !== i) continue; (byG.get(g) || byG.set(g, []).get(g)).push(o); }
   const groups = [...byG.values()].filter((g) => g.length > 1);
   const rep = new Map();
   for (const g of groups) { const t0 = g[0].t0; const d = Math.max(...g.map((x) => (x.t1 ?? x.t0 + 2.4) - x.t0)); const ids = g.map((x) => x.char);
