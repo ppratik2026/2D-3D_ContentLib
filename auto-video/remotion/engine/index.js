@@ -49,7 +49,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.32 })); shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.position.y = 0.001; shadowFloor.receiveShadow = true; shadowFloor.visible = false; scene.add(shadowFloor);
   // big pieces (walls, floor, ceiling, sky) and wall things hide behind a picture; chairs, tables and other furniture on the floor stay so people still sit on something
   const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
-  for (const S_ of Object.values(sets)) { S_.group.updateMatrixWorld(true); for (const ch of S_.group.children) { if (ch.isLight) continue; _bb.setFromObject(ch); if (_bb.isEmpty()) continue; _bb.getSize(_sz); const arch = Math.max(_sz.x, _sz.z) > 3.2 || _sz.y > 2.6 || _bb.min.y > 0.9; /* big pieces + things hanging high on walls; a table or chair (one object) standing on the floor stays */ ch.traverse((o) => { if (o.isMesh) o.userData.arch = arch; }); } }
+  for (const S_ of Object.values(sets)) { S_.group.updateMatrixWorld(true); for (const ch of S_.group.children) { if (ch.isLight) continue; _bb.setFromObject(ch); if (_bb.isEmpty()) continue; _bb.getSize(_sz); const arch = Math.max(_sz.x, _sz.z) > 3.2 || _sz.y > 2.6 || _bb.min.y > 0.9; if (!arch) { const c_ = new THREE.Vector3(); _bb.getCenter(c_); ch.userData.picC = S_.group.worldToLocal(c_); } /* big pieces + things hanging high on walls; a table or chair (one object) standing on the floor stays */ ch.traverse((o) => { if (o.isMesh) o.userData.arch = arch; }); } }
   const archVis = (S_, on) => S_.group.traverse((o) => { if (o.isMesh && o.userData.arch) o.visible = on; });
   const coverFit = (t) => { const im = t.image; if (!im) return; const ia = im.width / im.height, va = width / height; if (ia > va) { t.repeat.set(va / ia, 1); t.offset.set((1 - va / ia) / 2, 0); } else { t.repeat.set(1, ia / va); t.offset.set(0, (1 - ia / va) / 2); } };
 
@@ -117,7 +117,10 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       const sky = sc.location === 'alley' && sc.time_of_day !== 'day' ? 0x0b0f18 : L.sky; scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 18, 70); }
     renderer.toneMappingExposure = realistic ? (S.indoor ? 1.0 : 0.95) : 1;
     const pic = PIC[sc.index]; shadowFloor.visible = !!pic;
-    for (const k in sets) archVis(sets[k], !pic); if (pic) { if (sc.picKeep === false) for (const k in sets) sets[k].group.visible = false; coverFit(pic); scene.background = pic; scene.fog = null; sun.color.set(0xfff4e6); sun.intensity = L === TOD.night ? 0.6 : 1.6; sun.position.set(-4, 8, 5); sun.target.position.set(0, 0, 0); hemi.color.set(0xffffff); hemi.groundColor.set(0x6b5a48); hemi.intensity = L === TOD.night ? 0.5 : 0.95; amb.intensity = 0.3; renderer.toneMappingExposure = 1; }
+    for (const k in sets) archVis(sets[k], !pic); for (const k in sets) for (const ch of sets[k].group.children) if (ch.userData.picC) ch.visible = true;
+    if (pic && sets[sc.location] && sc.picKeep !== 'all') { /* v1.54.48 keep only the furniture near the people; far tables would float on top of the picture */ const S_ = sets[sc.location]; const P_ = []; for (const id of sc.cast) { try { const sl = slotOf(sc, id); if (sl?.stand) P_.push(sl.stand.pos); if (sl?.seat) P_.push(sl.seat.pos); } catch {} }
+      for (const ch of S_.group.children) { const c_ = ch.userData.picC; if (!c_ || !P_.length) continue; ch.visible = P_.some((q) => Math.hypot(q.x - c_.x, q.z - c_.z) < 1.7); } }
+    if (pic) { if (sc.picKeep === false) for (const k in sets) sets[k].group.visible = false; coverFit(pic); scene.background = pic; scene.fog = null; sun.color.set(0xfff4e6); sun.intensity = L === TOD.night ? 0.6 : 1.6; sun.position.set(-4, 8, 5); sun.target.position.set(0, 0, 0); hemi.color.set(0xffffff); hemi.groundColor.set(0x6b5a48); hemi.intensity = L === TOD.night ? 0.5 : 0.95; amb.intensity = 0.3; renderer.toneMappingExposure = 1; }
   }
 
   // ---------- camera ----------
@@ -127,7 +130,11 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     const c = camFor(sc, shotAt(t), t, st); let { pos, look, fov } = c; const shot = shotAt(t);
     if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top', 'crane_up', 'crane_down', 'orbit', 'arc', 'aerial_orbit', 'spiral', 'truck', 'tilt_up', 'tilt_down', 'dolly_in', 'dolly_out'].includes(shot.type))) {
       const p = camFor(sc, prev, t, st); const k = sm(shot.t0, shot.t0 + 0.9, t); pos = p.pos.clone().lerp(pos, k); look = p.look.clone().lerp(look, k); fov = p.fov + (fov - p.fov) * k; } }
-    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); }
+    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); picView(sc); }
+  const _dir = new THREE.Vector3();
+  function picView(sc) { /* v1.54.48 the picture background moves a little with the camera (pan, tilt, zoom), so camera moves don't look flat */ const pic = PIC[sc.index]; if (!pic || !pic.image) return; const im = pic.image; const ia = im.width / im.height, va = width / height; let rx = 1, ry = 1; if (ia > va) rx = va / ia; else ry = ia / va;
+    const z = 1.14 * Math.pow(Math.min(1.8, Math.max(0.7, 45 / camera.fov)), 0.45); rx /= z; ry /= z; camera.getWorldDirection(_dir); let yaw = Math.atan2(_dir.x, -_dir.z); const pitch = Math.asin(Math.max(-1, Math.min(1, _dir.y)));
+    const mx = (1 - rx) / 2, my = (1 - ry) / 2; const cl = (v, m) => Math.max(-m, Math.min(m, v)); pic.repeat.set(rx, ry); pic.offset.set(mx + cl(yaw * 0.45 * rx + camera.position.x * 0.012, mx), my + cl(pitch * 0.45 * ry + (camera.position.y - 1.5) * 0.01, my)); }
   const lerp3 = (a, b, k) => a + (b - a) * k;
   const ALIAS3 = { dolly_in: 'push', dolly_out: 'pull', tracking: 'follow', top_down: 'top', tilt: 'tilt_up' };
   function camFor(sc, shot0, t, st) { const shot = ALIAS3[shot0.type] ? { ...shot0, type: ALIAS3[shot0.type] } : shot0;

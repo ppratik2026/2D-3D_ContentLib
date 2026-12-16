@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.48 — 3D picture backgrounds move with the camera
+
+- A picture background in a 3D room now pans, tilts and zooms a little with the camera (pan, orbit, close-ups), so camera moves no longer look flat.
+- Only the furniture near the people stays (their chairs, their table). Tables and chairs far away no longer float on top of the picture. A tick box "Also the furniture far from the people" brings them back.
+
 ## v1.54.47 — Leaving together + one-click group formations
 
 - People who leave one after another now **walk out together**: the one nearest the way out turns and waits, the others catch up into the same formation, then all walk out side by side, in step. Nobody walks backwards. Untick "👥 Walk out together" on an exit block to let someone leave alone.
