@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.50 — Fixes from testing
+
+- **Things in the hand (your PNG, "In the hand" track) now show in 3D room videos too.** Before, only 2D styles drew them, so a cake added on the timeline did not appear in the picture. The arm comes up to hold it, and "give" passes it to the other hand.
+- **Closed eyes show as a line.** Laughing, "eyes closed", wink and blinks used to cover the eyes with a skin patch, so the face looked empty. Now laughing shows ^ ^, closed/sleepy eyes show a line. Flat 2D, cartoon 2D and bean.
+- **Picture background in a 3D room**: road lines, rugs and other marks on the old 3D floor, and tall panels (doors, partitions, shelves), now hide too. Only low furniture near the people (their chairs and table) stays.
+- Untick "Keep the 3D chairs, tables and furniture": people now stand instead of sitting in the air.
+
 ## v1.54.49 — Smaller download
 
 - The installer no longer carries the voice engine's copies for Linux, Mac and Windows-ARM (about 230 MB unpacked that a Windows PC never used). Everything works the same.

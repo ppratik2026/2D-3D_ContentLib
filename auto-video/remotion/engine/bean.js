@@ -56,7 +56,8 @@ export function createBeanActor(scene, ch) {
   const back = new THREE.Group(); head.add(back); const face = new THREE.Group(); face.position.z = 0.01; head.add(face);
   const eyes = [], lids = []; const ex = W * 0.17;
   for (const dx of [-ex, ex]) { const e = fill(new THREE.CircleGeometry(0.036 * k, 16), INK, 0.004); e.position.set(dx, -headR * 0.05, 0); face.add(e); eyes.push(e);
-    const lid = fill(new THREE.PlaneGeometry(0.09 * k, 0.08 * k), skin, 0.006); lid.position.set(dx, 0, 0); lid.scale.y = 0.01; face.add(lid); lids.push(lid); }
+    const lid = fill(new THREE.PlaneGeometry(0.09 * k, 0.08 * k), skin, 0.006); lid.position.set(dx, 0, 0); lid.scale.y = 0.01; face.add(lid); lids.push(lid);
+    const shut = new THREE.Mesh(new THREE.TorusGeometry(0.036 * k, 0.008 * k, 6, 16, Math.PI * 0.85), mat(INK)); shut.visible = false; face.add(shut); lid.userData.shut = shut; /* v1.54.50 closed eyes = a line */ }
   if (L.shadow) eyes.forEach((e) => e.material.color.set('#ff5a3a'));
   const brows = [-ex, ex].map((dx) => { const b = fill(new THREE.ShapeGeometry(rrect(0.1 * k, 0.026 * k, 0.012 * k)), INK, 0.007); b.position.set(dx, headR * 0.22, 0); face.add(b); return b; });
   const bags = new THREE.Group(); bags.visible = false; face.add(bags); for (const dx of [-ex, ex]) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.035 * k, 0.005 * k, 4, 12, Math.PI * 0.7), mat('#8a8a8a')); b.rotation.z = Math.PI * 1.15; b.position.set(dx, -headR * 0.2, 0.005); bags.add(b); }

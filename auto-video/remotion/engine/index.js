@@ -46,10 +46,27 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const PIC = {}; const picTex = {};
   for (const sc of tl.scenes) { const id = sc.picBg; const b = id && tl.backgrounds?.[id]; if (!b?.file) continue;
     try { if (!picTex[id]) picTex[id] = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; ok(t); }; i.onerror = () => fail(new Error('background not found')); i.src = url(b.file); }); PIC[sc.index] = picTex[id]; } catch (e) { console.warn(e.message); } }
+  // v1.54.50 things in a hand (your PNG, editor "In the hand") in 3D rooms too — before only the 2D stage drew them
+  const holdTex = {}; const holdMesh = new WeakMap(); const holdAll = new Set();
+  const loadHold = (file) => holdTex[file] || (holdTex[file] = new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; holdTex[file] = t; ok(t); }; i.onerror = () => { delete holdTex[file]; fail(new Error('picture not found')); }; i.src = url(file); }));
+  for (const h of tl.edits?.holds || []) { try { await loadHold(h.file); } catch (e) { console.warn('hold', e.message); } }
+  function holdsNow(sc, t) { const out = []; for (const h of tl.edits?.holds || []) { if (h.scene !== sc.index || !h.file) continue; const [t0, t1] = spanOf(tl, sc, h); const GIVE = 0.6;
+      if (t >= t0 && t < t1) out.push({ h, who: h.char, hand: h.hand || 'F', reach: h.to && t > t1 - GIVE ? 2 : 1 });
+      else if (h.to && t >= t1 && t < t1 + GIVE) out.push({ h, who: h.char, hand: h.hand || 'F', reach: 2, pass: (t - t1) / GIVE }, { h, who: h.to, hand: 'F', reach: 2, recv: true });
+      else if (h.to && t >= t1 + GIVE && t < t1 + GIVE + Math.max(0.5, Number(h.toDur) || 3)) out.push({ h, who: h.to, hand: 'F', reach: 1 }); }
+    return out; }
+  const handBone = (a, hand) => a.vrm ? a.vrm.humanoid.getRawBoneNode(hand === 'B' ? 'leftHand' : 'rightHand') : a.bones?.[hand === 'B' ? 'LeftHand' : 'RightHand'];
+  function drawHolds(sc, t, st) { for (const m of holdAll) m.visible = false;
+    for (const x of holdsNow(sc, t)) { if (x.recv) continue; const h = x.h; const a = actors[x.who]; if (!a || !st[x.who]?.visible) continue; const tex = holdTex[h.file]; if (!tex || tex instanceof Promise) { loadHold(h.file).catch(() => {}); continue; } const n = handBone(a, x.hand); if (!n) continue;
+      let m = holdMesh.get(h); if (!m || m.material.map !== tex) { const mt = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, toneMapped: false, side: THREE.DoubleSide }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); scene.add(m); holdMesh.set(h, m); holdAll.add(m); }
+      a.o.updateMatrixWorld(true); const p = new THREE.Vector3(); n.getWorldPosition(p); const fs = n.children.filter((c) => /index|middle|ring|little|pinky/i.test(c.name || '')); if (fs.length) { const m_ = new THREE.Vector3(); for (const c of fs) m_.add(c.getWorldPosition(new THREE.Vector3())); m_.divideScalar(fs.length); p.lerp(m_, 0.7); }
+      if (x.pass != null && h.to && actors[h.to] && st[h.to]?.visible) { const q = new THREE.Vector3(); handBone(actors[h.to], 'F')?.getWorldPosition(q); const k = x.pass * x.pass * (3 - 2 * x.pass); p.lerp(q, k); }
+      const sz = (Number(h.scale) || 0.3) * 1.7 * 0.6; const asp = tex.image.width / tex.image.height; m.scale.set(sz * asp * (h.flip ? -1 : 1), sz, 1);
+      m.position.set(p.x, p.y + sz * (h.dy != null && h.dy !== '' ? Number(h.dy) || 0 : 0.08), p.z); m.quaternion.copy(camera.quaternion); /* the picture always faces the camera */ m.visible = true; } }
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.32 })); shadowFloor.rotation.x = -Math.PI / 2; shadowFloor.position.y = 0.001; shadowFloor.receiveShadow = true; shadowFloor.visible = false; scene.add(shadowFloor);
   // big pieces (walls, floor, ceiling, sky) and wall things hide behind a picture; chairs, tables and other furniture on the floor stay so people still sit on something
   const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
-  for (const S_ of Object.values(sets)) { S_.group.updateMatrixWorld(true); for (const ch of S_.group.children) { if (ch.isLight) continue; _bb.setFromObject(ch); if (_bb.isEmpty()) continue; _bb.getSize(_sz); const arch = Math.max(_sz.x, _sz.z) > 3.2 || _sz.y > 2.6 || _bb.min.y > 0.9; if (!arch) { const c_ = new THREE.Vector3(); _bb.getCenter(c_); ch.userData.picC = S_.group.worldToLocal(c_); } /* big pieces + things hanging high on walls; a table or chair (one object) standing on the floor stays */ ch.traverse((o) => { if (o.isMesh) o.userData.arch = arch; }); } }
+  for (const S_ of Object.values(sets)) { S_.group.updateMatrixWorld(true); for (const ch of S_.group.children) { if (ch.isLight) continue; _bb.setFromObject(ch); if (_bb.isEmpty()) continue; _bb.getSize(_sz); const arch = Math.max(_sz.x, _sz.z) > 3.2 || _sz.y > 2.6 || _bb.min.y > 0.9 || (_sz.y < 0.06 && _bb.min.y < 0.12) || _sz.y > 1.35; /* v1.54.50 also flat floor marks (road lines, rugs) and tall panels (partitions, doors, shelves) */ if (!arch) { const c_ = new THREE.Vector3(); _bb.getCenter(c_); ch.userData.picC = S_.group.worldToLocal(c_); } /* big pieces + things hanging high on walls; a table or chair (one object) standing on the floor stays */ ch.traverse((o) => { if (o.isMesh) o.userData.arch = arch; }); } }
   const archVis = (S_, on) => S_.group.traverse((o) => { if (o.isMesh && o.userData.arch) o.visible = on; });
   const coverFit = (t) => { const im = t.image; if (!im) return; const ia = im.width / im.height, va = width / height; if (ia > va) { t.repeat.set(va / ia, 1); t.offset.set((1 - va / ia) / 2, 0); } else { t.repeat.set(1, ia / va); t.offset.set(0, (1 - ia / va) / 2); } };
 
@@ -207,6 +224,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     for (const id of Object.keys(actors)) {
       if (!sc.cast.includes(id)) { actors[id].o.visible = false; continue; }
       st[id] = bodyState(sc, id, t);
+      if (PIC[sc.index] && sc.picKeep === false && st[id].sit > 0) st[id].sit = 0; /* v1.54.50 no 3D furniture in front of the picture: people stand instead of sitting on air */
     }
     const lastLine = (() => { let l = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) l = x; return l; })();
     // v1.47 pair moves: handshake partners meet, the attacker steps in, the one who is hit faces the attacker
@@ -228,6 +246,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       { const pz = poseAt(tl, sc, id, t); if (pz) { s.pose = pz; if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
         { const deg = poseTurn(pz, sc, t); if (deg != null) { const cp = camera.position.clone().sub(s.pos); const toCam = Math.atan2(cp.x, cp.z); s.yaw = toCam + ((deg * Math.PI) / 180) * Math.min(1, pz.w * 1.5) + (1 - Math.min(1, pz.w * 1.5)) * 0; } }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
+      for (const h_ of holdsNow(sc, t)) if (h_.who === id) { if (h_.hand === 'B') s.carryB = h_.reach || 1; else s.carryF = h_.reach || 1; } /* v1.54.50 the arm comes up to hold it */
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) };
       poseActor(a, t, s); MV.placeProps(id, a, s.visible === false ? null : s.moves, s.pos, s.yaw);
     }
@@ -236,7 +255,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     for (const [id, s] of Object.entries(st)) { if (!s.gesture || !s.visible) continue; const hp = handPos(actors[id]);
       if (s.gesture.name === 'drink') { cup.visible = true; cup.position.copy(hp).add(V3(0, 0.03, 0)); }
       if (s.gesture.name === 'phone') { phone.visible = true; phone.position.copy(hp); phone.rotation.set(0, s.yaw, 0.3); } }
-    camera_(sc, t, st);
+    camera_(sc, t, st); drawHolds(sc, t, st);
     if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
   function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
