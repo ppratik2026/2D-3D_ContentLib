@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.51 — Your own furniture in front of a picture (3D)
+
+- **Editor → Background → 🪑 Your furniture** (3D sets with a picture behind the people). Add a chair, stool, bench (2 seats), sofa (2 seats), round table, table, desk, plant or floor lamp.
+- Each piece has sliders for **← →**, **Back/front**, **Turn °** and **Size**, plus a colour, copy and delete. Move them to line up with the table or sofa painted in the picture; the preview updates while you drag.
+- **Who sits:** each seat has a list (auto / nobody / a person). People given a seat start the scene sitting on it. With “auto”, the people without a seat take the free seats in order.
+- Turn off “Keep the 3D chairs, tables and furniture” to use only your pieces. People without a seat stand.
+- **Fix:** in close-ups, a person standing right next to the camera showed up as a big blurry arm or hair strand at the edge of the frame. That person is now hidden for that shot.
+
 ## v1.54.50 — Fixes from testing
 
 - **Things in the hand (your PNG, "In the hand" track) now show in 3D room videos too.** Before, only 2D styles drew them, so a cake added on the timeline did not appear in the picture. The arm comes up to hold it, and "give" passes it to the other hand.

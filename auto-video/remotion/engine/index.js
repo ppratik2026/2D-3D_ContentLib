@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
-import { makeKit, buildSet } from './sets.js';
+import { makeKit, buildSet, buildPiece, PIECE_SEATS, PIECE_SEAT_H } from './sets.js';
 import { loadActorKit, createActor, poseActor, headPos, handPos, dirs } from './actors.js';
 import { setupMoves, isMove } from './moves.js';
 export { loadActorKit, createActor, poseActor, headPos } from './actors.js';
@@ -92,13 +92,28 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = storyEvents(tl, sc); /* v1.54.44 hidden / moved story actions, together-entries */ if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + JSON.stringify(tl.edits?.evMoves || {}) + JSON.stringify(tl.edits?.soloEnter || {}) + (tl.edits?.groupWalk === false) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
     const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0); const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= spanOf(tl, sc, x)[0] && t < spanOf(tl, sc, x)[1]) f = x; return f; };
-  function slotOf(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
+  function slotOf0(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
+  // v1.54.51 your own furniture in front of a picture (editor → Background → Your furniture): sc.picFurn = [{ type, x, z, rot, scale, color, who, who2 }]
+  // a person given a seat (or, with no names set, the cast in order) sits there; with the 3D furniture off, the others stand
+  const furnG = new THREE.Group(); scene.add(furnG); let furnKey = null; const seatCache = new Map();
+  const userFurn = (sc) => (PIC[sc.index] && Array.isArray(sc.picFurn) ? sc.picFurn : []);
+  function syncFurn(sc) { const L = userFurn(sc); const key = sc.index + '|' + JSON.stringify(L); if (key === furnKey) return; furnKey = key;
+    for (const c of [...furnG.children]) { furnG.remove(c); c.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); }
+    for (const f of L) { try { const p = buildPiece(f.type, kit, f.color); p.group.position.set(Number(f.x) || 0, 0, Number(f.z) || 0); p.group.rotation.y = ((Number(f.rot) || 0) * Math.PI) / 180; p.group.scale.setScalar(Math.max(0.4, Math.min(2.5, Number(f.scale) || 1))); furnG.add(p.group); } catch (e) { console.warn('piece', e.message); } } }
+  function userSeats(sc) { const L = userFurn(sc); if (!L.length) return null; const key = JSON.stringify(L) + sc.cast.join(','); const c = seatCache.get(sc.index); if (c?.key === key) return c.map;
+    const seats = []; for (const f of L) { const loc = PIECE_SEATS[f.type]; if (!loc) continue; const s = Math.max(0.4, Math.min(2.5, Number(f.scale) || 1)), r = ((Number(f.rot) || 0) * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+      loc.forEach(([lx, lz], k) => { const x = (Number(f.x) || 0) + (lx * cs + lz * sn) * s, z = (Number(f.z) || 0) + (-lx * sn + lz * cs) * s; seats.push({ who: k === 0 ? f.who : f.who2, pos: V3(x, 0, z), yaw: r, h: PIECE_SEAT_H * s }); }); }
+    const map = {}; for (const st of seats) if (st.who && st.who !== '-' && sc.cast.includes(st.who) && !map[st.who]) { map[st.who] = st; st.used = true; }
+    const free = seats.filter((st) => !st.used && !st.who); for (const id of sc.cast) { if (map[id] || !free.length) continue; if (seats.some((st) => st.who === id)) continue; map[id] = free.shift(); }
+    for (const id in map) { const st = map[id]; map[id] = { stand: { pos: st.pos.clone().add(V3(Math.sin(st.yaw) * 0.55, 0, Math.cos(st.yaw) * 0.55)), yaw: st.yaw }, seat: { pos: st.pos.clone(), yaw: st.yaw }, seatH: st.h, user: true }; }
+    seatCache.set(sc.index, { key, map }); return map; }
+  function slotOf(sc, id) { const m = userSeats(sc); if (m?.[id]) return m[id]; const s0 = slotOf0(sc, id); if (PIC[sc.index] && sc.picKeep === false) return { stand: s0.stand, seat: null }; return s0; }
   function bodyState(sc, id, t) {
     const S = sets[sc.location], slot = slotOf(sc, id); const ev = evOf(sc).filter((e) => e.char === id && e.kind !== 'gesture').sort((a, b) => a.t0 - b.t0);
     const firstPosture = ev.find((e) => e.kind === 'sit' || e.kind === 'stand');
     const startsIn = sc.initial.includes(id);
     let st = { visible: startsIn, pos: slot.stand.pos.clone(), yaw: slot.stand.yaw, sit: 0, walk: 0, run: 0 };
-    const seated = startsIn && slot.seat && (firstPosture ? firstPosture.kind === 'stand' : SEATED_DEFAULT.has(sc.location));
+    const seated = startsIn && slot.seat && (firstPosture ? firstPosture.kind === 'stand' : slot.user || SEATED_DEFAULT.has(sc.location));
     if (seated) { st.pos = slot.seat.pos.clone(); st.yaw = slot.seat.yaw; st.sit = 1; }
     for (const e of ev) {
       if (t < e.t0) break;
@@ -111,7 +126,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       else if (e.kind === 'stand' && st.sit > 0) { st.pos = (slot.seat ? slot.seat.pos : st.pos).clone().lerp(slot.stand.pos, sm(0.3, 1, k)); st.sit = 1 - sm(0, 0.7, k); }
     }
     { const o3 = tl.edits?.pos3d?.[sc.index]?.[id]; if (o3 && !st.sit) { st.pos.x += Number(o3.dx) || 0; st.pos.z += Number(o3.dz) || 0; } if (o3?.rot != null && o3.rot !== '' && !st.walk && !st.run) st.yaw += (Number(o3.rot) * Math.PI) / 180; }
-    st.drop = Math.max(0.2, actors[id].hipY - (S.seatH + 0.12));
+    st.drop = Math.max(0.2, actors[id].hipY - ((slot.seatH || S.seatH) + 0.12));
     return st;
   }
 
@@ -133,7 +148,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       for (const l of S.lamps) l.intensity = L.lamps * (sc.location === 'alley' ? 2.5 : 1);
       const sky = sc.location === 'alley' && sc.time_of_day !== 'day' ? 0x0b0f18 : L.sky; scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 18, 70); }
     renderer.toneMappingExposure = realistic ? (S.indoor ? 1.0 : 0.95) : 1;
-    const pic = PIC[sc.index]; shadowFloor.visible = !!pic;
+    const pic = PIC[sc.index]; shadowFloor.visible = !!pic; syncFurn(sc); furnG.visible = !!pic;
     for (const k in sets) archVis(sets[k], !pic); for (const k in sets) for (const ch of sets[k].group.children) if (ch.userData.picC) ch.visible = true;
     if (pic && sets[sc.location] && sc.picKeep !== 'all') { /* v1.54.48 keep only the furniture near the people; far tables would float on top of the picture */ const S_ = sets[sc.location]; const P_ = []; for (const id of sc.cast) { try { const sl = slotOf(sc, id); if (sl?.stand) P_.push(sl.stand.pos); if (sl?.seat) P_.push(sl.seat.pos); } catch {} }
       for (const ch of S_.group.children) { const c_ = ch.userData.picC; if (!c_ || !P_.length) continue; ch.visible = P_.some((q) => Math.hypot(q.x - c_.x, q.z - c_.z) < 1.7); } }
@@ -224,7 +239,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     for (const id of Object.keys(actors)) {
       if (!sc.cast.includes(id)) { actors[id].o.visible = false; continue; }
       st[id] = bodyState(sc, id, t);
-      if (PIC[sc.index] && sc.picKeep === false && st[id].sit > 0) st[id].sit = 0; /* v1.54.50 no 3D furniture in front of the picture: people stand instead of sitting on air */
+      if (PIC[sc.index] && sc.picKeep === false && st[id].sit > 0 && !slotOf(sc, id).user) st[id].sit = 0; /* v1.54.50 no 3D furniture in front of the picture: people stand instead of sitting on air */
     }
     const lastLine = (() => { let l = null; for (const x of tl.lines) if (x.scene === sc.index && x.start <= t) l = x; return l; })();
     // v1.47 pair moves: handshake partners meet, the attacker steps in, the one who is hit faces the attacker
@@ -255,7 +270,10 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     for (const [id, s] of Object.entries(st)) { if (!s.gesture || !s.visible) continue; const hp = handPos(actors[id]);
       if (s.gesture.name === 'drink') { cup.visible = true; cup.position.copy(hp).add(V3(0, 0.03, 0)); }
       if (s.gesture.name === 'phone') { phone.visible = true; phone.position.copy(hp); phone.rotation.set(0, s.yaw, 0.3); } }
-    camera_(sc, t, st); drawHolds(sc, t, st);
+    camera_(sc, t, st);
+    /* v1.54.51 a person standing right where a close-up camera is would show as a big blurry arm or hair strand at the edge: hide them for that shot */
+    for (const id of Object.keys(st)) { const a = actors[id]; if (!a?.o.visible || !st[id].visible) continue; const p = st[id].pos; const dx = camera.position.x - p.x, dz = camera.position.z - p.z; if (Math.hypot(dx, dz) < 0.5 && camera.position.y < 2.2) a.o.visible = false; }
+    drawHolds(sc, t, st);
     if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
   function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
