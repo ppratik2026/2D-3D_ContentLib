@@ -616,6 +616,17 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.52 — Furniture made easy (3D picture backgrounds + 2D seats)
+
+- **🪄 Seats for everyone:** one click puts a seat for each person in the scene. 1 person gets a chair; 2 people get a table with 2 chairs facing each other; 3–4 people get a dining set; more people get sofas. Each person is set to sit on their seat.
+- **Drag in the preview:** press on a piece and drag it, and it follows the mouse on the floor. The **mouse wheel** on a piece turns it; **Shift+wheel** resizes it. The sliders are still there, inside each piece's fold-out.
+- **More pieces:** bed (2 seats), dining set (4 seats), counter, cupboard. Your own **PNG pictures** (from Objects) can be furniture too: tick “people can sit on it” to make one a seat, and use “flip” to mirror it.
+- **📐 Match the picture:** People size, Floor ↑↓, Floor ←→ and Floor angle sliders. They move the 3D floor and people until they fit the floor painted in the picture; the picture itself stays still.
+- **💡 Light like the picture:** automatic by default. The light comes from the bright side of the picture, brightness follows the picture, and the people take a little of its colour. You can set the light side, brightness and shadow strength yourself.
+- **📋 Remembered:** the furniture, match and light settings are saved for each picture on this PC. They come back by themselves when you use that picture again, in any scene or project. Buttons copy the setup to the other scenes that use this picture, or to all scenes.
+- **Walk, then sit:** a person who is away from their seat walks to it, turns and sits down. Before, they slid to the seat.
+- **2D (Flat / Bean / Stage) — 🪑 Seats in this picture:** in the editor's Background panel press **➕ Add a seat**, then click where the feet go when sitting. For each seat, pick who sits there and which way they face. The seat is also saved with the background.
+
 ## v1.54.51 — Your own furniture in front of a picture (3D)
 
 - **Editor → Background → 🪑 Your furniture** (3D sets with a picture behind the people). Add a chair, stool, bench (2 seats), sofa (2 seats), round table, table, desk, plant or floor lamp.

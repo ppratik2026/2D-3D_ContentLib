@@ -44,12 +44,17 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   for (const sc of tl.scenes) if (!sets[sc.location]) { sets[sc.location] = buildSet(sc.location, kit); scene.add(sets[sc.location].group); }
   // v1.54.46 a picture behind the people instead of the 3D room (editor → Background): the room hides, a see-through floor keeps the shadows
   const PIC = {}; const picTex = {};
+  // v1.54.52 how bright the picture is, which side the light comes from, its main colour → the people are lit to match
+  function picInfo(im) { try { const c = document.createElement('canvas'); c.width = 48; c.height = 27; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 48, 27); const d = x.getImageData(0, 0, 48, 27).data; let r = 0, g = 0, b = 0, L = 0, sx = 0, sw = 0; const n = d.length / 4;
+      for (let i = 0; i < n; i++) { const R = d[i * 4] / 255, G = d[i * 4 + 1] / 255, B = d[i * 4 + 2] / 255; const l = 0.2126 * R + 0.7152 * G + 0.0722 * B; r += R; g += G; b += B; L += l; const w = Math.pow(l, 4); sx += (i % 48) / 47 * w; sw += w; }
+      return { lum: L / n, cx: sw > 0 ? sx / sw : 0.5, avg: [r / n, g / n, b / n] }; } catch { return null; } }
   for (const sc of tl.scenes) { const id = sc.picBg; const b = id && tl.backgrounds?.[id]; if (!b?.file) continue;
-    try { if (!picTex[id]) picTex[id] = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; ok(t); }; i.onerror = () => fail(new Error('background not found')); i.src = url(b.file); }); PIC[sc.index] = picTex[id]; } catch (e) { console.warn(e.message); } }
+    try { if (!picTex[id]) picTex[id] = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.userData.info = picInfo(i); ok(t); }; i.onerror = () => fail(new Error('background not found')); i.src = url(b.file); }); PIC[sc.index] = picTex[id]; } catch (e) { console.warn(e.message); } }
   // v1.54.50 things in a hand (your PNG, editor "In the hand") in 3D rooms too — before only the 2D stage drew them
   const holdTex = {}; const holdMesh = new WeakMap(); const holdAll = new Set();
   const loadHold = (file) => holdTex[file] || (holdTex[file] = new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; holdTex[file] = t; ok(t); }; i.onerror = () => { delete holdTex[file]; fail(new Error('picture not found')); }; i.src = url(file); }));
   for (const h of tl.edits?.holds || []) { try { await loadHold(h.file); } catch (e) { console.warn('hold', e.message); } }
+  for (const sc of tl.scenes) for (const f of sc.picFurn || []) if (f.type === 'png' && f.file) { try { await loadHold(f.file); } catch (e) { console.warn('piece', e.message); } }
   function holdsNow(sc, t) { const out = []; for (const h of tl.edits?.holds || []) { if (h.scene !== sc.index || !h.file) continue; const [t0, t1] = spanOf(tl, sc, h); const GIVE = 0.6;
       if (t >= t0 && t < t1) out.push({ h, who: h.char, hand: h.hand || 'F', reach: h.to && t > t1 - GIVE ? 2 : 1 });
       else if (h.to && t >= t1 && t < t1 + GIVE) out.push({ h, who: h.char, hand: h.hand || 'F', reach: 2, pass: (t - t1) / GIVE }, { h, who: h.to, hand: 'F', reach: 2, recv: true });
@@ -99,13 +104,15 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   const userFurn = (sc) => (PIC[sc.index] && Array.isArray(sc.picFurn) ? sc.picFurn : []);
   function syncFurn(sc) { const L = userFurn(sc); const key = sc.index + '|' + JSON.stringify(L); if (key === furnKey) return; furnKey = key;
     for (const c of [...furnG.children]) { furnG.remove(c); c.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); }
-    for (const f of L) { try { const p = buildPiece(f.type, kit, f.color); p.group.position.set(Number(f.x) || 0, 0, Number(f.z) || 0); p.group.rotation.y = ((Number(f.rot) || 0) * Math.PI) / 180; p.group.scale.setScalar(Math.max(0.4, Math.min(2.5, Number(f.scale) || 1))); furnG.add(p.group); } catch (e) { console.warn('piece', e.message); } } }
+    for (const [fi, f] of L.entries()) { try { let p; if (f.type === 'png') { const tex = holdTex[f.file]; if (!tex || tex instanceof Promise) { if (f.file) loadHold(f.file).then(() => { furnKey = null; }).catch(() => {}); continue; }
+        const mt = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, toneMapped: false, side: THREE.DoubleSide }); mt.userData.outlineParameters = { visible: false }; const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); const asp = tex.image.width / tex.image.height; m.scale.set(1.2 * asp * (f.flip ? -1 : 1), 1.2, 1); m.position.y = 0.6; m.castShadow = true; const g = new THREE.Group(); g.add(m); p = { group: g }; }
+      else p = buildPiece(f.type, kit, f.color); p.group.userData.fi = fi; p.group.position.set(Number(f.x) || 0, 0, Number(f.z) || 0); p.group.rotation.y = ((Number(f.rot) || 0) * Math.PI) / 180; p.group.scale.setScalar(Math.max(0.4, Math.min(2.5, Number(f.scale) || 1))); furnG.add(p.group); } catch (e) { console.warn('piece', e.message); } } }
   function userSeats(sc) { const L = userFurn(sc); if (!L.length) return null; const key = JSON.stringify(L) + sc.cast.join(','); const c = seatCache.get(sc.index); if (c?.key === key) return c.map;
-    const seats = []; for (const f of L) { const loc = PIECE_SEATS[f.type]; if (!loc) continue; const s = Math.max(0.4, Math.min(2.5, Number(f.scale) || 1)), r = ((Number(f.rot) || 0) * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
-      loc.forEach(([lx, lz], k) => { const x = (Number(f.x) || 0) + (lx * cs + lz * sn) * s, z = (Number(f.z) || 0) + (-lx * sn + lz * cs) * s; seats.push({ who: k === 0 ? f.who : f.who2, pos: V3(x, 0, z), yaw: r, h: PIECE_SEAT_H * s }); }); }
+    const seats = []; for (const f of L) { const loc = f.type === 'png' ? (f.sit ? [[0, 0.15]] : null) : PIECE_SEATS[f.type]; if (!loc) continue; const s = Math.max(0.4, Math.min(2.5, Number(f.scale) || 1)), r = ((Number(f.rot) || 0) * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+      loc.forEach(([lx, lz, ly, mode], k) => { const x = (Number(f.x) || 0) + (lx * cs + lz * sn) * s, z = (Number(f.z) || 0) + (-lx * sn + lz * cs) * s; const side = mode === 'side' ? V3(cs, 0, -sn).multiplyScalar((lx < 0 ? -1 : 1) * 0.6) : null; seats.push({ who: k === 0 ? f.who : f['who' + (k + 1)], pos: V3(x, 0, z), yaw: r + (ly || 0), side, h: PIECE_SEAT_H * s }); }); }
     const map = {}; for (const st of seats) if (st.who && st.who !== '-' && sc.cast.includes(st.who) && !map[st.who]) { map[st.who] = st; st.used = true; }
-    const free = seats.filter((st) => !st.used && !st.who); for (const id of sc.cast) { if (map[id] || !free.length) continue; if (seats.some((st) => st.who === id)) continue; map[id] = free.shift(); }
-    for (const id in map) { const st = map[id]; map[id] = { stand: { pos: st.pos.clone().add(V3(Math.sin(st.yaw) * 0.55, 0, Math.cos(st.yaw) * 0.55)), yaw: st.yaw }, seat: { pos: st.pos.clone(), yaw: st.yaw }, seatH: st.h, user: true }; }
+    const free = seats.filter((st) => !st.used && st.who !== '-' && !(st.who && sc.cast.includes(st.who))); for (const id of sc.cast) { if (map[id] || !free.length) continue; if (seats.some((st) => st.who === id)) continue; map[id] = free.shift(); }
+    for (const id in map) { const st = map[id]; map[id] = { stand: { pos: st.pos.clone().add(st.side || V3(Math.sin(st.yaw) * 0.55, 0, Math.cos(st.yaw) * 0.55)), yaw: st.yaw }, seat: { pos: st.pos.clone(), yaw: st.yaw }, seatH: st.h, user: true }; }
     seatCache.set(sc.index, { key, map }); return map; }
   function slotOf(sc, id) { const m = userSeats(sc); if (m?.[id]) return m[id]; const s0 = slotOf0(sc, id); if (PIC[sc.index] && sc.picKeep === false) return { stand: s0.stand, seat: null }; return s0; }
   function bodyState(sc, id, t) {
@@ -122,7 +129,11 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
       if (e.kind === 'enter') { st.visible = true; st.sit = 0; walkTo(S.entrance.pos, slot.stand.pos); if (done) st.yaw = slot.stand.yaw; }
       else if (e.kind === 'exit' || e.kind === 'run_exit') { const from = st.pos.clone(); st.sit = 0; walkTo(from, S.entrance.pos, e.kind === 'run_exit'); if (done) st.visible = false; }
       else if (e.kind === 'walk_to') { const tgt = e.target && actors[e.target] ? bodyState(sc, e.target, e.t0).pos : slot.stand.pos; const from = st.pos.clone(); const to = tgt.clone().add(from.clone().sub(tgt).setY(0).normalize().multiplyScalar(0.85)); st.sit = 0; walkTo(from, to); if (done) { const d = tgt.clone().sub(to); st.yaw = Math.atan2(d.x, d.z); } }
-      else if (e.kind === 'sit' && slot.seat) { const from = st.pos.clone(); st.pos = from.lerp(slot.seat.pos, sm(0, 1, k)); st.yaw = slot.seat.yaw; st.sit = sm(0.2, 1, k); st.walk = 0; }
+      else if (e.kind === 'sit' && slot.seat) { const from = st.pos.clone(); const app = slot.stand.pos; const dW = Math.hypot(from.x - app.x, from.z - app.z);
+        if (dW > 0.35 && st.sit < 0.05) { /* v1.54.52 far from the seat: walk to it first, turn, then sit (before: slid to the seat) */ const wt = dW / 1.25, u = t - e.t0;
+          if (u < wt) { st.pos = from.clone().lerp(app, u / wt); st.yaw = Math.atan2(app.x - from.x, app.z - from.z); st.walk = 1; continue; }
+          const k2 = Math.min(1, (u - wt) / 1.1); const y0 = Math.atan2(app.x - from.x, app.z - from.z); const dy_ = Math.atan2(Math.sin(slot.seat.yaw - y0), Math.cos(slot.seat.yaw - y0)); st.walk = 0; st.yaw = y0 + dy_ * sm(0, 0.45, k2); st.pos = app.clone().lerp(slot.seat.pos, sm(0.25, 0.9, k2)); st.sit = sm(0.3, 1, k2); }
+        else { st.pos = from.lerp(slot.seat.pos, sm(0, 1, k)); st.yaw = slot.seat.yaw; st.sit = sm(0.2, 1, k); st.walk = 0; } }
       else if (e.kind === 'stand' && st.sit > 0) { st.pos = (slot.seat ? slot.seat.pos : st.pos).clone().lerp(slot.stand.pos, sm(0.3, 1, k)); st.sit = 1 - sm(0, 0.7, k); }
     }
     { const o3 = tl.edits?.pos3d?.[sc.index]?.[id]; if (o3 && !st.sit) { st.pos.x += Number(o3.dx) || 0; st.pos.z += Number(o3.dz) || 0; } if (o3?.rot != null && o3.rot !== '' && !st.walk && !st.run) st.yaw += (Number(o3.rot) * Math.PI) / 180; }
@@ -152,8 +163,16 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     for (const k in sets) archVis(sets[k], !pic); for (const k in sets) for (const ch of sets[k].group.children) if (ch.userData.picC) ch.visible = true;
     if (pic && sets[sc.location] && sc.picKeep !== 'all') { /* v1.54.48 keep only the furniture near the people; far tables would float on top of the picture */ const S_ = sets[sc.location]; const P_ = []; for (const id of sc.cast) { try { const sl = slotOf(sc, id); if (sl?.stand) P_.push(sl.stand.pos); if (sl?.seat) P_.push(sl.seat.pos); } catch {} }
       for (const ch of S_.group.children) { const c_ = ch.userData.picC; if (!c_ || !P_.length) continue; ch.visible = P_.some((q) => Math.hypot(q.x - c_.x, q.z - c_.z) < 1.7); } }
-    if (pic) { if (sc.picKeep === false) for (const k in sets) sets[k].group.visible = false; coverFit(pic); scene.background = pic; scene.fog = null; sun.color.set(0xfff4e6); sun.intensity = L === TOD.night ? 0.6 : 1.6; sun.position.set(-4, 8, 5); sun.target.position.set(0, 0, 0); hemi.color.set(0xffffff); hemi.groundColor.set(0x6b5a48); hemi.intensity = L === TOD.night ? 0.5 : 0.95; amb.intensity = 0.3; renderer.toneMappingExposure = 1; }
+    if (pic) { if (sc.picKeep === false) for (const k in sets) sets[k].group.visible = false; coverFit(pic); scene.background = pic; scene.fog = null; sun.color.set(0xfff4e6); sun.intensity = L === TOD.night ? 0.6 : 1.6; sun.position.set(-4, 8, 5); sun.target.position.set(0, 0, 0); hemi.color.set(0xffffff); hemi.groundColor.set(0x6b5a48); hemi.intensity = L === TOD.night ? 0.5 : 0.95; amb.intensity = 0.3; renderer.toneMappingExposure = 1; picLight(sc, pic, L); }
   }
+
+  // v1.54.52 light the people like the picture: light side (auto from the bright side of the picture, or your angle), brightness, colour tint, shadow strength
+  function picLight(sc, pic, L) { const li = sc.picLight || {}; const inf = pic.userData?.info; const night = L === TOD.night;
+    const ang = li.dir != null && li.dir !== '' ? Number(li.dir) : inf ? (inf.cx < 0.42 ? -55 : inf.cx > 0.58 ? 55 : -25) : -40; const a = (ang * Math.PI) / 180;
+    sun.position.set(Math.sin(a) * 7, 8, Math.cos(a) * 5); const auto = inf ? Math.max(0.55, Math.min(1.25, 0.7 + inf.lum * 0.8)) : 1; const pw = (li.power != null && li.power !== '' ? Number(li.power) : 1) * auto;
+    sun.intensity = (night ? 0.6 : 1.6) * pw; hemi.intensity = (night ? 0.5 : 0.95) * pw; amb.intensity = 0.3 * pw;
+    if (inf && li.tint !== false) { const [r, g, b] = inf.avg; const m = Math.max(r, g, b, 0.001); const k = 0.3; hemi.color.setRGB(1 - k + (k * r) / m, 1 - k + (k * g) / m, 1 - k + (k * b) / m); sun.color.set(0xfff4e6).lerp(new THREE.Color(r / m, g / m, b / m), 0.18); }
+    shadowFloor.material.opacity = li.shadow != null && li.shadow !== '' ? Number(li.shadow) : 0.32; }
 
   // ---------- camera ----------
   function shotAt(t) { return sharedShot(tl, t); }
@@ -162,7 +181,10 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     const c = camFor(sc, shotAt(t), t, st); let { pos, look, fov } = c; const shot = shotAt(t);
     if (shot.t0 != null && shot.move !== 'cut' && t - shot.t0 < 0.9) { const tp = shot.t0 - 0.02; const prev = shotAt(tp); if (prev !== shot && sceneAt(tp) === sc && (shot.move === 'smooth' || ['push', 'pull', 'pan', 'low', 'high', 'top', 'crane_up', 'crane_down', 'orbit', 'arc', 'aerial_orbit', 'spiral', 'truck', 'tilt_up', 'tilt_down', 'dolly_in', 'dolly_out'].includes(shot.type))) {
       const p = camFor(sc, prev, t, st); const k = sm(shot.t0, shot.t0 + 0.9, t); pos = p.pos.clone().lerp(pos, k); look = p.look.clone().lerp(look, k); fov = p.fov + (fov - p.fov) * k; } }
-    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); picView(sc); }
+    camera.position.copy(pos); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); picView(sc);
+    /* v1.54.52 match the 3D floor to the picture (editor → Background → Match the picture): people size, floor up/down, left/right, floor angle. The picture itself stays put. */
+    const pc = PIC[sc.index] && sc.picCam; if (pc) { const n_ = (v, d) => (v == null || v === '' ? d : Number(v) || 0); const s = Math.max(0.4, Math.min(2.5, n_(pc.size, 1))); const p2 = look.clone().add(pos.clone().sub(look).divideScalar(s)); const l2 = look.clone(); const dy = n_(pc.floor, 0), dx = n_(pc.shift, 0);
+      p2.y -= dy; l2.y -= dy; p2.x -= dx; l2.x -= dx; const ta = (n_(pc.tilt, 0) * Math.PI) / 180; l2.y -= Math.tan(ta) * Math.hypot(l2.x - p2.x, l2.z - p2.z); p2.y = Math.max(0.15, p2.y); camera.position.copy(p2); camera.lookAt(l2); } }
   const _dir = new THREE.Vector3();
   function picView(sc) { /* v1.54.48 the picture background moves a little with the camera (pan, tilt, zoom), so camera moves don't look flat */ const pic = PIC[sc.index]; if (!pic || !pic.image) return; const im = pic.image; const ia = im.width / im.height, va = width / height; let rx = 1, ry = 1; if (ia > va) rx = va / ia; else ry = ia / va;
     const z = 1.14 * Math.pow(Math.min(1.8, Math.max(0.7, 45 / camera.fov)), 0.45); rx /= z; ry /= z; camera.getWorldDirection(_dir); let yaw = Math.atan2(_dir.x, -_dir.z); const pitch = Math.asin(Math.max(-1, Math.min(1, _dir.y)));
@@ -282,5 +304,12 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     const a2 = toN(shF), b2 = toN(elF), c2 = toN(hF); const armLen = a2 && b2 && c2 ? Math.hypot(a2.x - b2.x, (a2.y - b2.y) * 9 / 16) + Math.hypot(b2.x - c2.x, (b2.y - c2.y) * 9 / 16) : 0.05;
     return { flat: false, fwd: 1, shF: a2, hF: c2, shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen, aspect: 16 / 9 }; }
   function inspect(t) { const sc = sceneAt(t); const line = lineAt(t); return { scene: sc.index, t, shot: shotAt(t), speaker: line?.char || null, gapNear: 0.12, threeD: true, chars: [] }; }
-  return { poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  // v1.54.52 the editor drags your furniture on the floor with the mouse
+  const _ray = new THREE.Raycaster(), _nv = new THREE.Vector2(), _fl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function pickFurn(nx, ny) { if (!furnG.visible) return -1; _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, camera); const h = _ray.intersectObjects(furnG.children, true)[0]; if (!h) return -1; _hitY = h.point.y; _grabCam = camera.clone(); let o = h.object; while (o && o.parent !== furnG) o = o.parent; return o?.userData.fi ?? -1; }
+  let _hitY = 0; /* the height where the mouse grabbed the piece: dragging moves on that level, so the piece follows the mouse */
+  function floorScreen(x, z) { const v = new THREE.Vector3(x, 0, z).project(_grabCam || camera); return { nx: (v.x + 1) / 2, ny: (1 - v.y) / 2 }; }
+  let _grabCam = null; /* the camera when the piece was grabbed: the auto camera follows the people (and so the chair) while dragging, so the mouse maths uses the camera from the start */
+  function floorAt(nx, ny, h, grab) { _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, grab && _grabCam ? _grabCam : camera); const p = new THREE.Vector3(); _fl.constant = -(h == null ? 0 : h); const ok = _ray.ray.intersectPlane(_fl, p); _fl.constant = 0; return ok && p.distanceTo((grab && _grabCam ? _grabCam : camera).position) < 40 ? { x: p.x, z: p.z } : null; }
+  return { pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

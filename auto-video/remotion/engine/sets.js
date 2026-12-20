@@ -129,8 +129,10 @@ export function buildSet(name, kit) {
 
 // v1.54.51 one piece of furniture the user places in front of a picture background (editor → Background → Your furniture).
 // The piece is built around (0,0,0) facing +z; seats are local spots where a person sits (yaw 0 = facing +z).
-export const PIECES = ['chair', 'stool', 'bench', 'sofa', 'table', 'table_sq', 'desk', 'plant', 'lamp'];
-export const PIECE_SEATS = { chair: [[0, 0]], stool: [[0, 0]], bench: [[-0.38, 0], [0.38, 0]], sofa: [[-0.38, 0.05], [0.38, 0.05]] };
+export const PIECES = ['chair', 'stool', 'bench', 'sofa', 'bed', 'dining', 'table', 'table_sq', 'desk', 'counter', 'cupboard', 'plant', 'lamp'];
+// seats: [x, z, local yaw (0 = facing +z), 'side' = stand up to the side (chairs at a table) instead of in front]
+export const PIECE_SEATS = { chair: [[0, 0]], stool: [[0, 0]], bench: [[-0.38, 0], [0.38, 0]], sofa: [[-0.38, 0.05], [0.38, 0.05]], bed: [[-0.25, 0.3], [0.45, 0.3]],
+  dining: [[-0.3, -0.7, 0, 'side'], [0.3, -0.7, 0, 'side'], [-0.3, 0.7, Math.PI, 'side'], [0.3, 0.7, Math.PI, 'side']] };
 export const PIECE_SEAT_H = SEAT_H;
 export function buildPiece(type, kit, color) {
   seed = 11; const g = new THREE.Group(); const b = builder(kit, g); const { M } = kit; const seats = [];
@@ -139,6 +141,10 @@ export function buildPiece(type, kit, color) {
   else if (type === 'stool') { b.cyl(0.2, 0.2, 0.05, wood, 0, SEAT_H, 0); for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) b.box(0.035, SEAT_H, 0.035, wood, x, SEAT_H / 2, z); seats.push([0, 0]); }
   else if (type === 'bench') { b.box(1.5, 0.06, 0.42, wood, 0, SEAT_H, 0); for (const x of [-0.65, 0.65]) b.box(0.06, SEAT_H, 0.36, wood, x, SEAT_H / 2, 0); seats.push([-0.38, 0], [0.38, 0]); }
   else if (type === 'sofa') { const c = M({ color: color ? new THREE.Color(color) : 0x5d6f8a }); b.box(1.7, 0.36, 0.75, c, 0, 0.2, 0); b.box(1.7, 0.08, 0.6, c, 0, SEAT_H - 0.02, 0.05); b.box(1.7, 0.5, 0.18, c, 0, 0.62, -0.3); for (const x of [-0.8, 0.8]) b.box(0.14, 0.26, 0.75, c, x, 0.55, 0); seats.push([-0.38, 0.05], [0.38, 0.05]); }
+  else if (type === 'bed') { const sheet = M({ color: color ? new THREE.Color(color) : 0xdfe6f0 }); b.box(2.0, 0.3, 1.0, wood, 0, 0.15, 0); b.box(1.95, 0.17, 0.95, sheet, 0, 0.385, 0); b.box(0.08, 0.95, 1.0, wood, -1.0, 0.475, 0); b.box(0.32, 0.1, 0.62, M({ color: 0xffffff }), -0.75, 0.52, 0); }
+  else if (type === 'dining') { b.box(1.2, 0.05, 0.8, wood, 0, 0.76, 0); for (const [x, z] of [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]]) b.box(0.05, 0.74, 0.05, wood, x, 0.37, z); for (const [x, z, r] of [[-0.3, -0.7, 0], [0.3, -0.7, 0], [-0.3, 0.7, Math.PI], [0.3, 0.7, Math.PI]]) b.chair(x, z, r, wood); }
+  else if (type === 'counter') { b.box(1.8, 0.95, 0.6, wood, 0, 0.475, 0); b.box(1.9, 0.05, 0.66, M({ color: 0x2a2a2a }), 0, 0.975, 0); }
+  else if (type === 'cupboard') { b.box(1.0, 1.9, 0.55, wood, 0, 0.95, 0); b.box(0.012, 1.8, 0.01, M({ color: 0x2a1c12 }), 0, 0.95, 0.28); for (const x of [-0.06, 0.06]) b.box(0.02, 0.18, 0.03, M({ color: 0xc8b070 }), x, 1.0, 0.29); }
   else if (type === 'table') b.table(0, 0, 0.45, wood);
   else if (type === 'table_sq') { b.box(1.2, 0.05, 0.8, wood, 0, 0.76, 0); for (const [x, z] of [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]]) b.box(0.05, 0.74, 0.05, wood, x, 0.37, z); }
   else if (type === 'desk') b.desk(0, 0, 0, 1.4);
