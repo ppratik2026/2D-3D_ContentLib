@@ -46,6 +46,17 @@ export function importBackground(src, m = {}) {
     groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
   fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return b;
 }
+// v1.54.56 a room drawn in the chalk room builder: the picture comes as a data URL; seats and the layout (to edit it again) go in background.json
+export function saveDrawn(o = {}) {
+  const buf = Buffer.from(String(o.data || '').replace(/^data:image\/[a-z]+;base64,/, ''), 'base64'); if (buf.length < 2000) throw new Error('The picture is empty');
+  const name = String(o.name || 'My chalk room').slice(0, 60); let id = o.id && /^bg_[a-z0-9_]+$/.test(o.id) && fs.existsSync(meta(o.id)) ? o.id : null;
+  if (!id) { const base = 'room_' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'chalk'); id = 'bg_' + base; let k = 1; while (fs.existsSync(path.join(BG_DIR, id))) id = `bg_${base}_${++k}`; fs.mkdirSync(path.join(BG_DIR, id), { recursive: true }); }
+  const made = Date.now(), fn = `image_${made}.jpg`; /* a new file name on every save: no old picture from a cache */ fs.writeFileSync(path.join(BG_DIR, id, fn), buf); let old = {}; try { old = JSON.parse(fs.readFileSync(meta(id), 'utf8')); } catch {}
+  for (const f of fs.readdirSync(path.join(BG_DIR, id))) if (/^image(_\d+)?\.(jpg|png|webp)$/.test(f) && f !== fn) fs.rmSync(path.join(BG_DIR, id, f), { force: true });
+  const b = { ...old, id, name, file: `backgrounds/${id}/${fn}`, place: old.place || 'home', time: o.night ? 'night' : 'day', indoor: true, tags: ['bean', 'doodle', 'chalk', 'room', 'home', 'ghar', 'my room', o.night ? 'night' : 'day'],
+    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: Array.isArray(o.seats) ? o.seats : [], builder: o.builder || null, made };
+  fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return b;
+}
 export function updateBackground(id, patch) { const f = meta(id); const b = { ...JSON.parse(fs.readFileSync(f, 'utf8')), ...patch, id }; fs.writeFileSync(f, JSON.stringify(b, null, 2)); return b; }
 export function deleteBackground(id) { if (!/^bg_/.test(id)) throw new Error('bad id'); fs.rmSync(path.join(BG_DIR, id), { recursive: true, force: true }); }
 // best background for a scene when the AI's choice is missing

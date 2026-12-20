@@ -616,6 +616,18 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.56 — Build your own chalk room
+
+- **🧱 Build a chalk room** (editor → Backgrounds panel). A drawing board opens:
+  - **Start from** a drawing room, bedroom, kitchen or an empty room.
+  - **Wall** colour (blackboard, green board, blue, brown, maroon, purple) and **floor** (lines, tiles, plain).
+  - **Day / Night**: at night the window shows a moon and stars, and lamps, bulbs and the TV glow.
+  - **Add** window (curtain colour or no curtains), door, sofa, chair, stool (moodha), table, TV + stand, almari, bed, fridge, kitchen counter, shelf, lamp, plant, rug (dari), clock, photo, calendar, fan, bulb, mandir. A new thing goes to an empty spot, not on top of what is already there.
+  - Click a thing to pick it. Then drag it, or use **Turn**, **Smaller / Bigger**, **colour**, **Copy**, **In front** or **Remove** (or press Delete).
+  - The yellow dots show where people will sit. Seats for the sofa (2), chair, stool and bed are made by themselves.
+- **💾 Save as background**: the room goes into your backgrounds library and is put on this scene. People who "sit" in this scene sit on its sofa or chairs.
+- **✏️ Edit this room** shows up when the scene uses a room you built. It opens the same room again, and Save updates it.
+
 ## v1.54.55 — 10 more chalk places, night versions, pet sounds, dadi / dada
 
 - **🏞 10 new chalk places** (Background step, search "chalk"): sabzi mandi, school gate, hospital ward, police station, mandir, railway station, wedding pandal, kirana shop, terrace (chhat), bus stop. Each has its seats already marked — wedding thrones, station bench, bus-stop bench, terrace bench, police chair, hospital bed and chair, shop counters.

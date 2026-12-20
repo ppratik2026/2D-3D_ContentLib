@@ -578,6 +578,7 @@ const H = {
   'bg:list': () => ({ places: bgs.PLACES, list: bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') })) }),
   'bg:import': async (_o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }); return r.canceled ? [] : r.filePaths.map((f) => bgs.importBackground(f)); },
   'bg:importPaths': (paths) => paths.map((f) => bgs.importBackground(f)),
+  'bg:saveDrawn': (o) => { const b = bgs.saveDrawn(o); return { ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') }; },
   'bg:update': ({ id, patch }) => bgs.updateBackground(id, patch),
   'bg:delete': (id) => bgs.deleteBackground(id),
   'bg:openFolder': () => shell.openPath(bgs.BG_DIR),
