@@ -1,0 +1,44 @@
+{
+  "id": "bg_chalk_sabzi_mandi",
+  "file": "backgrounds/bg_chalk_sabzi_mandi/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: sabzi mandi (market)",
+  "place": "market",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "market",
+    "mandi",
+    "sabzi",
+    "bazaar",
+    "vegetable",
+    "fruit",
+    "shop",
+    "vendor",
+    "day",
+    "din"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "counter",
+      "x": 0.18,
+      "y": 0.88
+    },
+    {
+      "type": "counter",
+      "x": 0.5,
+      "y": 0.88
+    },
+    {
+      "type": "counter",
+      "x": 0.82,
+      "y": 0.88
+    }
+  ]
+}

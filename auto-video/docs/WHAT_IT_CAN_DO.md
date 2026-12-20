@@ -616,6 +616,16 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.55 — 10 more chalk places, night versions, pet sounds, dadi / dada
+
+- **🏞 10 new chalk places** (Background step, search "chalk"): sabzi mandi, school gate, hospital ward, police station, mandir, railway station, wedding pandal, kirana shop, terrace (chhat), bus stop. Each has its seats already marked — wedding thrones, station bench, bus-stop bench, terrace bench, police chair, hospital bed and chair, shop counters.
+- **🌙 Every chalk place now has a night version** (17 places × day + night = 34 pictures): dark blue sky, moon and stars, lamps and windows glowing. When the app picks a chalk place for a night scene, it takes the night picture by itself.
+- **☀️/🌙 One-click day ↔ night**: in the Background step, a scene that uses a chalk place shows "Make it night" (or "Make it day") — same place, people stay where they are.
+- The 7 older chalk places were redrawn to match the new set (same names; your PC gets the new pictures automatically).
+- **🐾 Pets talk like pets**: a cat or dog (bean style) says "meow…" / "bhow bhow!" instead of words, with the words in the subtitle. Happy = short chirpy, sad = long low meow / whimper, angry = hiss / growl + bark, surprised = quick "mew!". Its mouth moves with the sound. Character designer → "Pet voice: Talks like a person" if you want a talking pet.
+- **👵👴 Dadi / Dada**: old characters get a walking stick (chhadi) — the near hand rests on it, the tip touches the ground; when they talk or make a gesture the stick stays standing beside them; sitting puts it away. New walk "👴 Buzurg (slow, with stick)" is used by itself (short slow steps, bent forward). Their voice gets a gentle old-age shake. Designer: "Walking stick: auto / yes / no", "Old voice shake: auto / normal", and ready-made "👵 Dadi" and "👴 Dada" buttons. Works in Bean and Flat 2D.
+- Fix: a saved character now keeps its pet, bindi and shirt/pants pattern (they were lost when saving).
+
 ## v1.54.54 — Comedy timing, doodle transitions, chalk title screens
 
 - **😂 Comedy gags** (Acting step, top of the list; also in Poses):

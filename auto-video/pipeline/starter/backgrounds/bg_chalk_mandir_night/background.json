@@ -1,0 +1,34 @@
+{
+  "id": "bg_chalk_mandir_night",
+  "file": "backgrounds/bg_chalk_mandir_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: mandir (temple) \u2014 night",
+  "place": "temple",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "temple",
+    "mandir",
+    "puja",
+    "pooja",
+    "aarti",
+    "god",
+    "bhagwan",
+    "pandit",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.5,
+      "y": 0.88
+    }
+  ]
+}

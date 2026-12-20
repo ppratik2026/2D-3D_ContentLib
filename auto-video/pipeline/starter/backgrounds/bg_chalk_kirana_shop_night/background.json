@@ -1,0 +1,39 @@
+{
+  "id": "bg_chalk_kirana_shop_night",
+  "file": "backgrounds/bg_chalk_kirana_shop_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: kirana shop \u2014 night",
+  "place": "shop",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "shop",
+    "kirana",
+    "dukaan",
+    "store",
+    "grocery",
+    "shopkeeper",
+    "buy",
+    "sauda",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "counter",
+      "x": 0.5,
+      "y": 0.88
+    },
+    {
+      "type": "door",
+      "x": 0.05,
+      "y": 0.88
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "bg_chalk_school_gate_night",
+  "file": "backgrounds/bg_chalk_school_gate_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: school gate \u2014 night",
+  "place": "school",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "school",
+    "gate",
+    "school gate",
+    "student",
+    "bachche",
+    "outside",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.5,
+      "y": 0.88
+    }
+  ]
+}

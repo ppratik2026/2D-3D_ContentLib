@@ -263,6 +263,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const powder = makePowder(30); powder.group.visible = false; powder.group.position.z = 45; scene.add(powder.group);
   const sparks = [0, 1, 2].map(() => { const sp = makeSpark(18); sp.group.visible = false; sp.group.position.z = 46; scene.add(sp.group); return sp; }); const anaar = makeSpark(40, 0xffd27a); anaar.group.visible = false; scene.add(anaar.group);
   const FP = makeFestProps(toon); for (const p of Object.values(FP)) { p.visible = false; scene.add(p); } const spray = makeLine(0xff3d8b); spray.obj.visible = false; scene.add(spray.obj);
+  const sticks = {}; const stickFor = (id) => { if (!sticks[id]) { const g = new THREE.Group(); const M = (c) => new THREE.MeshBasicMaterial({ color: c });
+      const ink = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1).translate(0, -0.5, 0), M(0x1c1c22)); ink.position.z = -0.002; const wood = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 1).translate(0, -0.5, 0), M(0x8a5a2b)); const tip = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05).translate(0, 0.025, 0), M(0x1c1c22)); tip.position.z = 0.001;
+      const crookI = new THREE.Mesh(new THREE.RingGeometry(0.045, 0.095, 20, 1, 0, Math.PI), M(0x1c1c22)); crookI.position.z = -0.002; const crook = new THREE.Mesh(new THREE.RingGeometry(0.055, 0.085, 20, 1, 0, Math.PI), M(0x8a5a2b));
+      const shaft = new THREE.Group(); shaft.add(ink, wood); const top = new THREE.Group(); top.add(crookI, crook); g.add(shaft, top, tip); g.userData = { shaft, top, tip }; scene.add(g); sticks[id] = g; } return sticks[id]; }; /* v1.54.55 dadi / dada walking stick */
   const umbrellas = {}; const umbrellaFor = (id) => { if (!umbrellas[id]) { const u = makeProps(toon).umbrella; scene.add(u); umbrellas[id] = u; } return umbrellas[id]; };
   // props held in the hand
   const P = {};
@@ -806,6 +810,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     // umbrellas (gesture "umbrella", or everyone outdoors when told by a "umbrella" event)
     for (const [id, u] of Object.entries(umbrellas)) u.visible = false;
     for (const id of vis) { const ev = evOf(sc).find((e) => e.kind === 'gesture' && e.name === 'umbrella' && e.char === id && t >= e.t0 && t < e.t1); if (!ev) continue; const u = umbrellaFor(id); u.visible = true; const hp = handPos(actors[id]); u.position.set(hp.x, hp.y - 0.02 * holders[id].h.scale.x, hp.z + 0.05); u.scale.setScalar(holders[id].h.scale.x); u.rotation.set(0, 0, -st[id].face * 0.12); }
+    for (const g of Object.values(sticks)) g.visible = false;
+    for (const id of vis) { const a_ = actors[id]; const c_ = st[id]; if (!a_?._stick || !c_ || c_.sit > 0.5 || c_.lie > 0.5 || c_.inV || c_.back) continue; const g = stickFor(id); const sc_ = holders[id].h.scale.x; const hx_ = holders[id].h.position.x, gy = holders[id].h.position.y; let hp = handPos(a_);
+      const ff_ = c_.face || 1, Hs = (a_.height || 1.7) * sc_; if (!a_._stickOn) hp = { x: hx_ + ff_ * 0.26 * Hs, y: gy + 0.35 * Hs, z: hp.z }; /* the hand is busy (talking, a pose): the stick stands where the hand usually holds it */ /* the hand is busy (talking, a pose): the stick stays standing beside the person */ const L_ = hp.y - gy;
+      if (!(L_ > 0.05)) continue; g.visible = true; const f_ = c_.face || 1; const lean = (c_.walk ? 0.06 : 0.03) * sc_ * f_; const len = Math.hypot(L_, lean); const ang = Math.atan2(lean, L_); /* the tip a little ahead of the hand */
+      g.position.set(hp.x, hp.y, hp.z + 0.03); g.userData.shaft.scale.set(sc_, len, 1); g.userData.shaft.rotation.z = ang; g.userData.tip.scale.setScalar(sc_); g.userData.tip.position.set(lean, -len * Math.cos(ang) + 0.0, 0); g.userData.tip.position.y = -L_;
+      g.userData.top.scale.set(sc_ * -f_, sc_, 1); g.userData.top.position.set(f_ * 0.07 * sc_, 0, 0); }
     // Holi: everyone gets colour (emissive tint), gulal clouds around people, pichkari spray
     { const H_ = S.FX.holi; const cols = [0xff3d8b, 0x2ecc71, 0xffd400, 0x3b82f6, 0xa855f7, 0xff7a00]; let i = 0;
       for (const [id, a] of Object.entries(actors)) { const k = H_ && vis.includes(id) ? H_.k * 0.18 : 0; const col = new THREE.Color(cols[i++ % cols.length]); a.o.traverse((m) => { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => { if (x.emissive) { x.emissive.copy(col); x.emissiveIntensity = k; } }); }); }

@@ -1,0 +1,39 @@
+{
+  "id": "bg_chalk_bus_stop_night",
+  "file": "backgrounds/bg_chalk_bus_stop_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: bus stop \u2014 night",
+  "place": "bus stop",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "bus",
+    "bus stop",
+    "waiting",
+    "road",
+    "travel",
+    "stop",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.32,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.44,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}

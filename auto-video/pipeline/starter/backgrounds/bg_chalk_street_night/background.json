@@ -1,0 +1,37 @@
+{
+  "id": "bg_chalk_street_night",
+  "file": "backgrounds/bg_chalk_street_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: street (gali) \u2014 night",
+  "place": "street",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "street",
+    "road",
+    "gali",
+    "mohalla",
+    "shop",
+    "outside",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.3020833333333333,
+      "y": 0.88
+    },
+    {
+      "type": "counter",
+      "x": 0.5052083333333334,
+      "y": 0.88
+    }
+  ]
+}

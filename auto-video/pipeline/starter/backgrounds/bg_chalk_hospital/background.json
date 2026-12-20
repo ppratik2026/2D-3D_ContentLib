@@ -1,0 +1,46 @@
+{
+  "id": "bg_chalk_hospital",
+  "file": "backgrounds/bg_chalk_hospital/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: hospital ward",
+  "place": "hospital",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "hospital",
+    "doctor",
+    "nurse",
+    "patient",
+    "ward",
+    "clinic",
+    "aspatal",
+    "bimar",
+    "day",
+    "din"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "bed",
+      "x": 0.36,
+      "y": 0.88
+    },
+    {
+      "type": "seat",
+      "x": 0.36,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.8541666666666666,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}

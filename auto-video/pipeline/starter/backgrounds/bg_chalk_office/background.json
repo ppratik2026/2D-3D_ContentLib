@@ -1,10 +1,10 @@
 {
   "id": "bg_chalk_office",
   "file": "backgrounds/bg_chalk_office/image.jpg",
-  "rev": 1,
+  "rev": 2,
   "name": "Chalk doodle: office",
   "place": "office",
-  "time": "night",
+  "time": "day",
   "indoor": true,
   "tags": [
     "bean",
@@ -15,7 +15,9 @@
     "boss",
     "job",
     "computer",
-    "meeting"
+    "meeting",
+    "day",
+    "din"
   ],
   "groundNear": 0.91,
   "groundFar": 0.874,

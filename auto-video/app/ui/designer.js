@@ -10,7 +10,8 @@ const SEL = { gender: [['male', 'Male'], ['female', 'Female']], age: [['baby', '
   beard: [['auto', 'Auto'], ['none', 'None'], ['mustache', 'Moustache'], ['stubble', 'Stubble'], ['beard', 'Full beard']],
   top_pattern: [['none', 'Plain'], ['stripes', 'Stripes (up-down)'], ['hstripes', 'Stripes (across)'], ['checks', 'Checks'], ['dots', 'Dots'], ['jeans', 'Denim (jeans)']], bottom_pattern: [['none', 'Plain'], ['jeans', 'Denim (jeans)'], ['stripes', 'Stripes (up-down)'], ['hstripes', 'Stripes (across)'], ['checks', 'Checks'], ['dots', 'Dots']], /* v1.54.29 */
   bag: [['none', 'None'], ['backpack', 'Backpack'], ['sling', 'Sling bag'], ['purse', 'Purse (in hand)']], tie: [['none', 'None'], ['tie', 'Tie'], ['bow', 'Bow tie']], look_style: [['', 'Normal (follows the video style)'], ['bean', '🫘 Always a Bean (in every video style)']], bean_clothes: [['none', 'Plain bean (no clothes)'], ['clothes', 'Shirt + pants (Top / Pants / Shoes colours)'], ['kurta', 'Kurta + pajama (Top / Pants colours)'], ['saree', 'Saree with pallu (Top = saree, Pants = border)'], ['school', 'School uniform (shirt, tie, pants)']],
-  pet: [['none', 'No — a person'], ['cat', '🐱 Cat (bean style)'], ['dog', '🐶 Dog (bean style)']], bindi: [['auto', 'Bindi: auto (saree)'], ['yes', 'Bindi: yes'], ['no', 'Bindi: no']] };
+  pet: [['none', 'No — a person'], ['cat', '🐱 Cat (bean style)'], ['dog', '🐶 Dog (bean style)']], bindi: [['auto', 'Bindi: auto (saree)'], ['yes', 'Bindi: yes'], ['no', 'Bindi: no']],
+  pet_voice: [['sound', '🐾 Meow / bhow (words only in subtitle)'], ['speak', '🗣 Talks like a person']], stick: [['auto', 'Auto (old age = stick)'], ['yes', '🦯 Yes'], ['none', 'No stick']], shaky: [['auto', 'Auto (old age = shaky)'], ['no', 'Normal voice']] };
 const SKIN = ['#f6d2b0', '#f1c79a', '#eab98c', '#e5b07e', '#d79d6c', '#c98d5e', '#b97a4a', '#8d5a36'];
 const COLORS = [['skin_color', 'Skin'], ['hair_color', 'Hair'], ['top_color', 'Top / shirt'], ['coat_color', 'Jacket / coat / vest'], ['bottom_color', 'Pants / skirt'], ['shoes_color', 'Shoes'], ['hat_color', 'Hat'], ['bag_color', 'Bag'], ['tie_color', 'Tie']];
 const DEF = { skin_color: '#e5b07e', hair_color: '#1c1612', top_color: '#3a6ea5', coat_color: '#1c1c22', bottom_color: '#2f3a4f', shoes_color: '#16161c', hat_color: '#c0283a', bag_color: '#6b3e22', tie_color: '#c0283a' };
@@ -21,6 +22,7 @@ function form() { const c = D.c; const sel = (k, lab) => `<label>${lab}<select d
     <div class="row">${sel('gender', 'Gender')}${sel('age', 'Age')}<label>Height<input type="range" data-k="size" min="0.7" max="1.3" step="0.02" value="${c.size || 1}"></label><label>Width<input type="range" data-k="width" min="0.75" max="1.3" step="0.02" value="${c.width || 1}"></label></div>
     <div class="row">${sel('hair_style', 'Hair style')}${sel('outfit', 'Outfit')}${sel('hat', 'Hat')}</div>
     <div class="row">${sel('look_style', '🫘 Draw this character as')}${sel('bean_clothes', '🫘 Bean Night clothes')}${sel('pet', '🐾 Pet')}${sel('bindi', 'Bindi')}</div>
+    <div class="row">${sel('pet_voice', '🐾 Pet voice')}${sel('stick', '🦯 Walking stick (chhadi)')}${sel('shaky', '👵 Old voice shake')}</div>
     <div class="row">${sel('glasses', 'Glasses')}${sel('beard', 'Beard / moustache')}${sel('bag', 'Bag')}${sel('tie', 'Tie')}</div>
     <div class="row">${sel('top_pattern', 'Top / shirt pattern')}${sel('bottom_pattern', 'Pants / skirt pattern')}</div>
     <div class="dzcolors">${COLORS.map(([k, l]) => `<label>${l}<input type="color" data-k="${k}" value="${esc(c[k] || DEF[k])}"></label>`).join('')}</div>
@@ -74,6 +76,8 @@ const BEAN_LOOKS = [
   ['👳 Pagdi wale', { look_style: 'bean', name: 'Gurpreet', gender: 'male', age: 'adult', hair_style: 'bald', skin_color: '#dcae80', hat: 'turban', hat_color: '#f08c1a', beard: 'beard', hair_color: '#1c1612', bean_clothes: 'kurta', top_color: '#3e5fa8' }],
   ['🧢 Neta ji (topi)', { look_style: 'bean', name: 'Neta ji', gender: 'male', age: 'old', hair_style: 'bald', skin_color: '#cf9f72', hat: 'topi', bean_clothes: 'kurta', top_color: '#f6f3ea', glasses: 'square' }],
   ['👶 Baby', { look_style: 'bean', name: 'Munna', gender: 'male', age: 'baby', hair_style: 'bald', skin_color: '#f1ede2', hat: 'none' }],
+  ['👵 Dadi', { look_style: 'bean', name: 'Dadi', gender: 'female', age: 'old', role: 'grandmother dadi', hair_style: 'bun', hair_color: '#e8e6e0', skin_color: '#d8a878', hat: 'none', bean_clothes: 'saree', top_color: '#f6f3ea', bottom_color: '#8a6d3b', glasses: 'round', stick: 'yes' }],
+  ['👴 Dada', { look_style: 'bean', name: 'Dada ji', gender: 'male', age: 'old', role: 'grandfather dada', hair_style: 'bald', skin_color: '#d8a878', hat: 'none', bean_clothes: 'kurta', top_color: '#f6f3ea', beard: 'mustache', glasses: 'round', stick: 'yes' }],
   ['🐱 Billi (cat)', { look_style: 'bean', name: 'Billu', gender: 'male', age: 'young', role: 'pet cat', pet: 'cat', hat: 'none', skin_color: '#f2b066' }],
   ['🐶 Kutta (dog)', { look_style: 'bean', name: 'Sheru', gender: 'male', age: 'young', role: 'pet dog', pet: 'dog', hat: 'none', skin_color: '#d9b48a' }],
   ['🧶 Woollen cap kid', { look_style: 'bean', name: 'Golu', gender: 'male', age: 'child', hair_style: 'bald', skin_color: '#ecebdf', hat: 'beanie', hat_color: '#e2452f', outfit: 'auto' }]];

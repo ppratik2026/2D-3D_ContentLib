@@ -102,10 +102,48 @@ async function shape(file, pitch, speed) {
 }
 
 // lines: [{id, char, hindi}] → adds {file, duration, mouth[]}
-export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgress = () => {}) {
+
+// v1.54.55 who speaks how: pets (cat / dog) say "meow" / "bhow" instead of words (the subtitle keeps the words), elders get a shaky voice
+const PET_RX = { cat: /\b(cat|billi|billu|kitten|kitty|meow)\b/, dog: /\b(dog|kutta|kutiya|puppy|tommy|moti|sheru|doggy)\b/ };
+export function voiceKinds(tl) {
+  const out = { pets: {}, elders: {} }; const bean = !!tl?.bean;
+  for (const ch of tl?.story?.characters || []) { const r = `${ch.role || ''} ${ch.name || ''} ${ch.look || ''}`.toLowerCase(); const isBean = bean || ch.look_style === 'bean';
+    const pet = !isBean || ch.puppet ? null : ch.pet && ch.pet !== 'none' ? ch.pet : PET_RX.cat.test(r) ? 'cat' : PET_RX.dog.test(r) ? 'dog' : null; /* pets are drawn as animals only in the bean style */
+    if (pet && ch.pet_voice !== 'speak') out.pets[ch.id] = pet;
+    if (ch.age === 'old' && ch.shaky !== 'no') out.elders[ch.id] = true; }
+  return out;
+}
+const PSR = 24000;
+function petNoise() { let x = 1234567; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) / 4294967296) * 2 - 1; }; }
+function petCall(kind, mood, rnd) { // one meow / bark, Float32 at 24 kHz
+  const mk = (d) => new Float32Array(Math.floor(d * PSR)); let o, ph = 0;
+  if (kind === 'cat') {
+    if (mood === 'angry') { o = mk(0.9); for (let i = 0; i < o.length; i++) { const t = i / PSR, e = Math.min(1, t / 0.05) * Math.min(1, (0.9 - t) / 0.3); o[i] = rnd() * 0.35 * e * (0.6 + 0.4 * Math.sin(t * 60)); } return o; } // hiss
+    const d = mood === 'sad' ? 1.05 : mood === 'happy' || mood === 'laugh' ? 0.38 : mood === 'surprised' || mood === 'scared' ? 0.32 : 0.62 + rnd() * 0.1;
+    const f0 = mood === 'sad' ? 560 : mood === 'happy' || mood === 'laugh' ? 820 : mood === 'surprised' || mood === 'scared' ? 900 : 700 + rnd() * 60; o = mk(d);
+    for (let i = 0; i < o.length; i++) { const t = i / PSR, u = t / d; const f = f0 * (mood === 'sad' ? 1.1 - 0.35 * u : 0.85 + 0.35 * Math.sin(Math.PI * Math.min(1, u * 1.2))); ph += 2 * Math.PI * f / PSR;
+      const br = 0.35 + 0.65 * Math.sin(Math.PI * u); /* m → e → ow: brighter in the middle */ const env = Math.min(1, t / 0.04) * Math.min(1, (d - t) / 0.12);
+      o[i] = (Math.sin(ph) + br * 0.55 * Math.sin(2 * ph) + br * 0.3 * Math.sin(3 * ph) + br * 0.12 * Math.sin(4 * ph)) * env * 0.32; }
+    return o; }
+  // dog
+  if (mood === 'sad' || mood === 'scared') { const d = 0.55; o = mk(d); for (let i = 0; i < o.length; i++) { const t = i / PSR, u = t / d; ph += 2 * Math.PI * (950 - 380 * u + 25 * Math.sin(t * 40)) / PSR; o[i] = Math.sin(ph) * Math.sin(Math.PI * u) * 0.3; } return o; } // whimper
+  const growl = mood === 'angry'; const d = growl ? 0.26 : mood === 'happy' || mood === 'laugh' ? 0.15 : 0.2; const f0 = growl ? 260 : mood === 'happy' || mood === 'laugh' ? 520 : 380 + rnd() * 50; o = mk(d + (growl ? 0.45 : 0));
+  if (growl) for (let i = 0; i < Math.floor(0.45 * PSR); i++) { const t = i / PSR; ph += 2 * Math.PI * (95 + 8 * Math.sin(t * 31)) / PSR; o[i] = ((ph / Math.PI) % 2 - 1) * 0.22 * Math.min(1, t / 0.05) * (0.7 + 0.3 * Math.abs(rnd())); }
+  const s0 = growl ? Math.floor(0.45 * PSR) : 0; let lp = 0;
+  for (let i = 0; i < Math.floor(d * PSR); i++) { const t = i / PSR, u = t / d; ph += 2 * Math.PI * f0 * (1.15 - 0.4 * u) / PSR; const saw = (ph / Math.PI) % 2 - 1; const v = saw * 0.8 + rnd() * 0.25; lp += (v - lp) * 0.32; o[s0 + i] = lp * Math.min(1, t / 0.006) * Math.exp(-u * 2.2) * 0.75; }
+  return o;
+}
+function petLine(l, kind) { // "meow… meow!" sized to the words of the line
+  const words = String(l.hinglish || l.english || l.hindi || '').split(/\s+/).filter(Boolean).length; const rnd = petNoise(); for (let i = 0; i < (l.id || 0) % 17; i++) rnd();
+  const n = Math.max(1, Math.min(kind === 'cat' ? 3 : 4, Math.round(words / (kind === 'cat' ? 3 : 2)))); const parts = []; let len = 0;
+  for (let i = 0; i < n; i++) { const c = petCall(kind, l.emotion, rnd); parts.push([len, c]); len += c.length + Math.floor((kind === 'cat' ? 0.22 : 0.13 + (i % 2) * 0.12) * PSR); }
+  const o = new Float32Array(len + 3600); for (const [at, c] of parts) o.set(c, at); return o;
+}
+export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgress = () => {}, kinds = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const lib = Object.fromEntries([...VOICE_LIB, ...VOICE_LIB_EN].map((v) => [v.id, v]));
   for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; if (l.rec && fs.existsSync(l.rec)) { l.voice = { id: 'rec', engine: 'rec', pitch: 1, speed: 1 }; fs.copyFileSync(l.rec, l.file); } } /* v1.27: a line with your own recorded voice uses that file */
+  for (const l of lines) { const pk = kinds.pets?.[l.char]; if (pk && l.voice.engine !== 'rec') l.voice = { ...l.voice, engine: 'pet', pet: pk, pitch: 1, speed: 1 }; } /* v1.54.55 */
   // v1.54.8 Kokoro cannot start on this PC → those lines use a Piper voice instead of failing
   if (lines.some((l) => l.voice.engine === 'kokoro')) { try { await kokoroReady(); } catch (e) { onLog('⚠ ' + e.message + ' Using Piper voices for now.');
     for (const l of lines) if (l.voice.engine === 'kokoro') l.voice = { ...l.voice, engine: 'piper', base: l.voice.lang === 'en' ? EN_PHON : 'hi_IN-pratham-medium' }; } }
@@ -139,13 +177,14 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
       const r = await phonemesViaPiper(piperBin(), voicePath(en ? EN_PHON : 'hi_IN-pratham-medium'), part.map(([l]) => l.say)); part.forEach(([, i], k) => (ipa[i] = r[k])); }
     for (const [i, l] of kl.entries()) { const w = await synthKokoro(k, ipa[i] || '', l.voice.base, 1); const pad = new Float32Array(w.length + 3600); pad.set(w, 0); writeWav(l.file, [pad], 24000); done++; if (i % 3 === 0) tick(); }
   }
+  for (const l of lines) if (l.voice.engine === 'pet') { writeWav(l.file, [petLine(l, l.voice.pet)], PSR); done++; tick(); }
   // v1.54.10 a line with no sound file (Piper skips text it cannot read, e.g. only "…" or symbols) → a short silence + a note, never a crash later
   for (const l of lines) { let ok = false; try { ok = fs.statSync(l.file).size > 100; } catch {}
     if (!ok) { writeWav(l.file, [new Float32Array(Math.round(24000 * 0.8))], 24000); onLog(`⚠ No voice came out for line ${l.id + 1} (${l.char}): "${String(l.say || '').slice(0, 60)}" — kept silent; change its words in the editor`); } }
   // pitch / speed shaping per voice
   // emotion → a little faster / slower and higher / lower (like a real actor), plus the editor's own per-line tune
   const EMO = { angry: [1.07, 1.03], surprised: [1.05, 1.06], scared: [1.08, 1.05], happy: [1.04, 1.03], laugh: [1.04, 1.04], sad: [0.9, 0.97], tired: [0.9, 0.96], worried: [0.97, 1.0] };
-  for (const l of lines) { if (l.voice.engine === 'rec') continue; const [es, ep] = l.voice.engine === 'eleven' ? [1, 1] : EMO[l.emotion] || [1, 1]; const tn = l.tune || {}; await shape(l.file, l.voice.pitch * ep * (Number(tn.pitch) || 1), l.voice.speed * es * (Number(tn.speed) || 1)); }
+  for (const l of lines) { if (l.voice.engine === 'rec') continue; const [es, ep] = l.voice.engine === 'eleven' ? [1, 1] : EMO[l.emotion] || [1, 1]; const tn = l.tune || {}; if (l.voice.engine === 'pet') continue; await shape(l.file, l.voice.pitch * ep * (Number(tn.pitch) || 1), l.voice.speed * es * (Number(tn.speed) || 1)); if (kinds.elders?.[l.char]) await ff(['-i', l.file, '-af', 'vibrato=f=5.5:d=0.18,tremolo=f=4.5:d=0.22', '-ac', '1', l.file.replace(/\.wav$/, '.s.wav')]).then(() => fs.renameSync(l.file.replace(/\.wav$/, '.s.wav'), l.file)).catch(() => {}); /* v1.54.55 shaky elder voice */ }
   onProgress(lines.length, lines.length);
   for (const l of lines) { const w = readWav(l.file); l.duration = w.duration; l.mouth = envelope(w.samples, w.rate, FPS); const vs = visemes(w.samples, w.rate, FPS); l.vw = vs.vw; l.vr = vs.vr; l.voiceId = l.voice.id; delete l.voice; delete l.say; }
   return lines;

@@ -1,0 +1,40 @@
+{
+  "id": "bg_chalk_terrace",
+  "file": "backgrounds/bg_chalk_terrace/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: chhat (terrace)",
+  "place": "terrace",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "terrace",
+    "roof",
+    "chhat",
+    "chhath",
+    "kite",
+    "patang",
+    "rooftop",
+    "day",
+    "din"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.27,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.4,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}

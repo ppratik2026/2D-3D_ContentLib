@@ -1,10 +1,10 @@
 {
   "id": "bg_chalk_bedroom",
   "file": "backgrounds/bg_chalk_bedroom/image.jpg",
-  "rev": 1,
+  "rev": 2,
   "name": "Chalk doodle: bedroom",
   "place": "bedroom",
-  "time": "night",
+  "time": "day",
   "indoor": true,
   "tags": [
     "bean",
@@ -12,10 +12,11 @@
     "chalk",
     "bedroom",
     "bed",
-    "night",
     "sleep",
     "room",
-    "home"
+    "home",
+    "day",
+    "din"
   ],
   "groundNear": 0.91,
   "groundFar": 0.874,

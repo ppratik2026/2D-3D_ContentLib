@@ -1,0 +1,44 @@
+{
+  "id": "bg_chalk_office_night",
+  "file": "backgrounds/bg_chalk_office_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: office \u2014 night",
+  "place": "office",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "office",
+    "work",
+    "boss",
+    "job",
+    "computer",
+    "meeting",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.5625,
+      "y": 0.88,
+      "face": 1,
+      "tableY": 0.6944444444444444
+    },
+    {
+      "type": "desk",
+      "x": 0.73,
+      "y": 0.88
+    },
+    {
+      "type": "door",
+      "x": 0.05,
+      "y": 0.88
+    }
+  ]
+}

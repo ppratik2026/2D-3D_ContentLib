@@ -1,0 +1,51 @@
+{
+  "id": "bg_chalk_classroom_night",
+  "file": "backgrounds/bg_chalk_classroom_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: classroom \u2014 night",
+  "place": "school",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "school",
+    "classroom",
+    "class",
+    "teacher",
+    "student",
+    "padhai",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.165,
+      "y": 0.88,
+      "face": 1,
+      "tableY": 0.6944444444444444
+    },
+    {
+      "type": "seat",
+      "x": 0.445,
+      "y": 0.88,
+      "face": 1,
+      "tableY": 0.6944444444444444
+    },
+    {
+      "type": "board",
+      "x": 0.5,
+      "y": 0.88
+    },
+    {
+      "type": "desk",
+      "x": 0.86,
+      "y": 0.88
+    }
+  ]
+}

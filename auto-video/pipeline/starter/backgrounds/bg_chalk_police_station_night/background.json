@@ -1,0 +1,46 @@
+{
+  "id": "bg_chalk_police_station_night",
+  "file": "backgrounds/bg_chalk_police_station_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: police station \u2014 night",
+  "place": "police",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "police",
+    "thana",
+    "police station",
+    "inspector",
+    "jail",
+    "lockup",
+    "chor",
+    "complaint",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.4270833333333333,
+      "y": 0.88,
+      "face": -1,
+      "tableY": 0.6944444444444444
+    },
+    {
+      "type": "desk",
+      "x": 0.42,
+      "y": 0.88
+    },
+    {
+      "type": "door",
+      "x": 0.04,
+      "y": 0.88
+    }
+  ]
+}

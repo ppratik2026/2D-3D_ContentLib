@@ -1,0 +1,42 @@
+{
+  "id": "bg_chalk_bedroom_night",
+  "file": "backgrounds/bg_chalk_bedroom_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: bedroom \u2014 night",
+  "place": "bedroom",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "bedroom",
+    "bed",
+    "sleep",
+    "room",
+    "home",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.36,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "bed",
+      "x": 0.33,
+      "y": 0.88
+    },
+    {
+      "type": "door",
+      "x": 0.95,
+      "y": 0.88
+    }
+  ]
+}

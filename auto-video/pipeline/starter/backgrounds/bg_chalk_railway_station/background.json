@@ -1,0 +1,45 @@
+{
+  "id": "bg_chalk_railway_station",
+  "file": "backgrounds/bg_chalk_railway_station/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: railway station",
+  "place": "station",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "railway",
+    "station",
+    "train",
+    "platform",
+    "travel",
+    "safar",
+    "rail",
+    "day",
+    "din"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.25,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.38,
+      "y": 0.88,
+      "face": -1
+    },
+    {
+      "type": "counter",
+      "x": 0.87,
+      "y": 0.88
+    }
+  ]
+}

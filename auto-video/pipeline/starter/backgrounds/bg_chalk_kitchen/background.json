@@ -1,10 +1,10 @@
 {
   "id": "bg_chalk_kitchen",
   "file": "backgrounds/bg_chalk_kitchen/image.jpg",
-  "rev": 1,
+  "rev": 2,
   "name": "Chalk doodle: kitchen",
   "place": "kitchen",
-  "time": "night",
+  "time": "day",
   "indoor": true,
   "tags": [
     "bean",
@@ -14,7 +14,9 @@
     "rasoi",
     "home",
     "cook",
-    "chai"
+    "chai",
+    "day",
+    "din"
   ],
   "groundNear": 0.91,
   "groundFar": 0.874,

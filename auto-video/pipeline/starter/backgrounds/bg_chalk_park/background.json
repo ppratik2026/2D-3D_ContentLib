@@ -1,7 +1,7 @@
 {
   "id": "bg_chalk_park",
   "file": "backgrounds/bg_chalk_park/image.jpg",
-  "rev": 1,
+  "rev": 2,
   "name": "Chalk doodle: park",
   "place": "park",
   "time": "day",
@@ -16,7 +16,8 @@
     "outside",
     "bench",
     "swing",
-    "day"
+    "day",
+    "din"
   ],
   "groundNear": 0.91,
   "groundFar": 0.874,

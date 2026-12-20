@@ -1,10 +1,10 @@
 {
   "id": "bg_chalk_street",
   "file": "backgrounds/bg_chalk_street/image.jpg",
-  "rev": 1,
+  "rev": 2,
   "name": "Chalk doodle: street (gali)",
   "place": "street",
-  "time": "night",
+  "time": "day",
   "indoor": false,
   "tags": [
     "bean",
@@ -16,7 +16,8 @@
     "mohalla",
     "shop",
     "outside",
-    "night"
+    "day",
+    "din"
   ],
   "groundNear": 0.91,
   "groundFar": 0.874,

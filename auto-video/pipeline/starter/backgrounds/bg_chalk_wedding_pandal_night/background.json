@@ -1,0 +1,40 @@
+{
+  "id": "bg_chalk_wedding_pandal_night",
+  "file": "backgrounds/bg_chalk_wedding_pandal_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: shaadi pandal (wedding) \u2014 night",
+  "place": "wedding",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "wedding",
+    "shaadi",
+    "shadi",
+    "marriage",
+    "pandal",
+    "baraat",
+    "dulha",
+    "dulhan",
+    "function",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.4166666666666667,
+      "y": 0.88
+    },
+    {
+      "type": "seat",
+      "x": 0.5833333333333334,
+      "y": 0.88
+    }
+  ]
+}

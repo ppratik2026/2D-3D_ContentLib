@@ -1,0 +1,39 @@
+{
+  "id": "bg_chalk_park_night",
+  "file": "backgrounds/bg_chalk_park_night/image.jpg",
+  "rev": 2,
+  "name": "Chalk doodle: park \u2014 night",
+  "place": "park",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "park",
+    "garden",
+    "bagicha",
+    "outside",
+    "bench",
+    "swing",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.33,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.45,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}

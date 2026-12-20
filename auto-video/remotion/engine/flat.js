@@ -71,6 +71,7 @@ export const WALK_STYLES = {
   scared: { label: '😨 Scared (looks around)', step: 0.8, crouch: 0.2, hands: 'chest', look: 1, lean: 0.08 },
   angry: { label: '😠 Angry stomp', step: 1.1, lift: 2.0, swing: 1.4, lean: 0.12, stiff: true },
   thinking: { label: '🤔 Thinking (hands behind)', step: 0.7, swing: 0, hands: 'back', headDown: 0.15 },
+  elder: { label: '👴 Buzurg (slow, with stick)', step: 0.5, lift: 0.4, swing: 0.15, lean: 0.12, headDown: 0.12, crouch: 0.06, sway: 0.03 },
   waddle: { label: '🐧 Waddle (penguin)', step: 0.5, lift: 0.55, swing: 0.25, sway: 0.16, waddle: 1 },
   cartoon_run: { label: '🌀 Cartoon run (wheel legs)', step: 0.55, lift: 1.4, swing: 2.4, lean: 0.28, wheel: 1 } };
 export function createFlatActor(scene, ch, tex) { if (ch && ch.age === 'baby') ch = { ...ch, age: 'child' }; /* v1.54.53 a baby is drawn as a small child in the flat style */
@@ -179,6 +180,7 @@ export function createFlatActor(scene, ch, tex) { if (ch && ch.age === 'baby') c
   a.bones.Head = mk(head, 0, -headR * 0.2); a.bones.RightHand = armF.end; a.bones.LeftHand = armB.end; a.bones.RightFoot = legF.end; a.bones.LeftFoot = legB.end; a.bones.Hips = mk(body, 0, hipY);
   a.parts = { cheeks, tears, sweat, anger, deco, root, body, head, face, back, backHair, hairTop, hairLine, eyes, lids, brows, smile, mouthO, armF, armB, legF, legB, torso, shoulderF: armF.top.position.clone(), shoulderB: armB.top.position.clone(), armU, armL, chestY, headY, headR, thigh, shin, k };
   if (ch.puppet && tex && Object.keys(tex).length) applyPuppet(a, ch, tex);
+  a._stick = !kid && ((old && ch.stick !== 'none') || ch.stick === 'yes'); /* v1.54.55 walking stick */
   scene.add(root); return a;
 }
 
@@ -290,7 +292,7 @@ export function poseFlat(a, t, st) {
     if (!P.beanG) { const sx = fv ? Math.abs(FL.fx) * 1.12 : null; P.shoulderF.x = P.armF.top.position.x = fv ? sx : FL.fx; P.shoulderB.x = P.armB.top.position.x = fv ? -sx : FL.bx; } }
   if (a._pallu) a._pallu.visible = (st.life?.flutter ?? 1) > 0;
   const AC = (a._act ||= actingOf(a.ch)); const LF = st.life || {}; const LIdle = (LF.idle ?? 1) * AC.idle, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
-  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS0 = WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null; const WS = !r && w ? WS0 : r && WS0?.wheel ? WS0 : null; /* v1.54.53 a cartoon runner keeps wheel legs when running too */
+  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS0 = WALK_STYLES[st.walkStyle || a.ch?.walk_style || (a._stick ? 'elder' : '')] || null; const WS = !r && w ? WS0 : r && WS0?.wheel ? WS0 : null; /* v1.54.53 a cartoon runner keeps wheel legs when running too */
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
   const PZ0 = st.pose && st.pose.w > 0.3 && !st.lie ? st.pose : null, pSit = PZ0 && !st.poseSeat && (PZ0.sit === 'chair' || PZ0.sit === 'floor') ? Math.min(1, PZ0.w) : 0; /* v1.54.22 poseSeat: sitting on a chair in the picture (st.sit does it) */ /* v1.54.20 sitting poses */
@@ -356,6 +358,8 @@ export function poseFlat(a, t, st) {
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
+  a._stickOn = false; if (a._stick && seat < 0.5 && !st.lie && !g.F && !st.holdF && !st.carryF && !st.cuffed && !(st.pose && st.pose.w > 0.3 && st.pose.armF)) { /* v1.54.55 dadi / dada: the near hand rests on the stick; talking moves to the other hand */
+    if (st.talk && F && !B && !g.B) B = { x: F.x + 0.03 * k, y: F.y }; const sw = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 * k : 0; F = { x: 0.25 * k + sw, y: -(P.armU + P.armL) * 0.52 }; shapeF = 'fist'; a._stickOn = true; }
   const PZ = st.pose && st.pose.w > 0 ? st.pose : null; let bFront = false, hOver = false; flipB = false; // editor pose: arms where the user put them
   if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w + ((PZ.wa ?? PZ.w) - PZ.w) * LOv; /* v1.31 anticipation + overshoot on the arms */ const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
     const front = face === 0 && !back; const dS = P.shoulderF.x - P.shoulderB.x; /* v1.54.15 front view: one arm on each side — spread out (open poses) or in front of the body */

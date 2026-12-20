@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { CATEGORIES, STYLES, LOOKS, SUBTITLE_STYLES } from './config.mjs';
 import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
-import { castVoices, speakAll } from './tts.mjs';
+import { castVoices, speakAll, voiceKinds } from './tts.mjs';
 import { writeWav } from './wav.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
 import { adaptStory, keepCast } from './story.mjs';
@@ -99,7 +99,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
     for (const sc of story.scenes) { const d = (sc.background || '').replace(/^new\s*:\s*/i, '').trim(); if (made[d]) sc.background = made[d]; } story.newBackgrounds = (story.newBackgrounds || []).filter((d) => !made[d.trim()]); }
   if (isStage) { const all = [...new Map([...styleBgs(), ...listBackgrounds().filter((b) => story.scenes.some((sc) => sc.background === b.id))].map((b) => [b.id, b])).values()]; if (!all.length) throw new Error('2D Cartoon Stage needs backgrounds. Add some in the Backgrounds tab.');
     const used = new Map(); stageBgs = {};
-    for (const sc of story.scenes) { const want = /^new\s*:/i.test(sc.background || '') ? sc.background.replace(/^new\s*:\s*/i, '') : ''; const b = all.find((x) => x.id === sc.background) || pickBackground(all, { place: sc.location, time: sc.time_of_day, weather: sc.weather, text: `${want} ${sc.summary}`, used });
+    for (const sc of story.scenes) { const want = /^new\s*:/i.test(sc.background || '') ? sc.background.replace(/^new\s*:\s*/i, '') : ''; let b = all.find((x) => x.id === sc.background); if (!b) { b = pickBackground(all, { place: sc.location, time: sc.time_of_day, weather: sc.weather, text: `${want} ${sc.summary}`, used }); const nt = /night|raat/i.test(sc.time_of_day || ''); const tw = b && (nt && !/_night$/.test(b.id) ? b.id + '_night' : !nt && /_night$/.test(b.id) ? b.id.replace(/_night$/, '') : null); const b2 = tw && all.find((x) => x.id === tw); if (b2) b = b2; } /* v1.54.55 a chalk place picked for a night scene: its night picture */
       if (sc.weather === 'snow' && !/snow|hill|mountain|pahad|barf|himal/i.test([b.name, ...(b.tags || [])].join(' '))) (story.newBackgrounds ||= []).push('snowy mountain / hill scene with snow on the ground and roofs (for the snow scenes)');
       sc.background = b.id; used.set(b.id, (used.get(b.id) || 0) + 1); stageBgs[b.id] = b; if (!sc.time_of_day || sc.time_of_day === 'day') sc.time_of_day = b.time || sc.time_of_day; } }
   if (stageBgs) { const all = styleBgs(); for (const sc of story.scenes) for (const bt of sc.beats || []) if (bt.action === 'dream') { const b = all.find((x) => x.id === bt.background) || pickBackground(all, { place: bt.background || sc.location, text: String(bt.background || ''), used: new Map() }); if (b) { bt.background = b.id; stageBgs[b.id] = b; } } } /* the place seen inside a dream cloud */
@@ -129,7 +129,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   voices = castVoices(story.characters, pinned, vlang);
   if (opts.restore?.voicesMap) voices = { ...voices, ...opts.restore.voicesMap }; // editing a finished video again: the same voices
   stage('voice', 0, tl.lines.length, `Voices 0/${tl.lines.length} lines`);
-  await speakAll(tl.lines, voices, path.join(work, 'voice'), (m) => step('voice', m), (d, n) => stage('voice', d, n, `Voices ${d}/${n} lines`));
+  await speakAll(tl.lines, voices, path.join(work, 'voice'), (m) => step('voice', m), (d, n) => stage('voice', d, n, `Voices ${d}/${n} lines`), voiceKinds(tl));
   finalize(tl); check();
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
@@ -258,7 +258,7 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage', titleSec: o.titleSec, endSec: o.endSec });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
-  await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog); finalize(tl);
+  await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog, undefined, voiceKinds(tl)); finalize(tl);
   if (prev._cutOps) { tl._cutDeleted = cutDel; tl._cutKept = cutKept; }
   return tl;
 }
@@ -271,7 +271,7 @@ export async function ensureVoices(tl, work, voices, onLog = () => {}) {
   if (!miss.length) return 0;
   onLog(`⚠ ${miss.length} voice file(s) were missing — making them again`);
   const copies = miss.map((l) => ({ ...l, file: undefined }));
-  try { await speakAll(copies, voices || tl.voicesMap || {}, vdir, onLog); copies.forEach((c, i) => { miss[i].file = c.file; }); }
+  try { await speakAll(copies, voices || tl.voicesMap || {}, vdir, onLog, undefined, voiceKinds(tl)); copies.forEach((c, i) => { miss[i].file = c.file; }); }
   catch (e) { onLog('⚠ ' + String(e.message || e).slice(0, 200) + ` — ${miss.length} line(s) stay silent (make their voice again in the editor)`); fs.mkdirSync(vdir, { recursive: true });
     for (const l of miss) { l.file = path.join(vdir, name(l)); writeWav(l.file, [new Float32Array(Math.round(24000 * Math.max(0.3, (l.end - l.start) || 1)))], 24000); } }
   return miss.length;
