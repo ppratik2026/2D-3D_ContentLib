@@ -1,0 +1,42 @@
+{
+  "id": "bg_chalk_drawing_room",
+  "file": "backgrounds/bg_chalk_drawing_room/image.jpg",
+  "rev": 1,
+  "name": "Chalk doodle: drawing room",
+  "place": "home",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "home",
+    "house",
+    "living room",
+    "drawing room",
+    "ghar",
+    "family"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.17,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.29,
+      "y": 0.88,
+      "face": -1
+    },
+    {
+      "type": "door",
+      "x": 0.96,
+      "y": 0.88
+    }
+  ]
+}

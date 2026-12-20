@@ -17,6 +17,9 @@ export function makeImpact(word, seed = 0) { const cv = document.createElement('
   const fs = word.length > 8 ? 74 : 96; x.font = `700 ${fs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(280, 205); x.rotate(-0.12);
   x.lineWidth = 16; x.strokeStyle = '#111'; x.strokeText(word, 0, 0); x.fillStyle = '#fff'; x.fillText(word, 0, 0); x.restore(); return plane(cv); }
 // a soft white-grey puff (steam / dust)
+export function makeDust() { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); /* v1.54.53 dust puff at the feet (run start, skid stop) */
+  const C = [[64, 76, 34], [36, 86, 24], [92, 86, 26], [62, 54, 24]]; for (const [a, b, r] of C) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.fillStyle = 'rgba(214,196,164,0.95)'; x.fill(); }
+  x.globalCompositeOperation = 'destination-over'; x.lineWidth = 7; x.strokeStyle = 'rgba(70,58,40,0.85)'; for (const [a, b, r] of C) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.stroke(); } return plane(cv); }
 export function makePuff() { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
   for (const [a, b, r] of [[64, 70, 40], [40, 78, 26], [88, 78, 28], [62, 48, 28]]) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.fillStyle = 'rgba(245,245,245,0.95)'; x.fill(); }
   x.globalCompositeOperation = 'destination-over'; x.lineWidth = 8; x.strokeStyle = 'rgba(40,40,40,0.9)'; for (const [a, b, r] of [[64, 70, 40], [40, 78, 26], [88, 78, 28], [62, 48, 28]]) { x.beginPath(); x.arc(a, b, r, 0, Math.PI * 2); x.stroke(); } return plane(cv); }

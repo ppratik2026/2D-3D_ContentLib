@@ -3,8 +3,8 @@
 // (police, judge, lawyer, doctor, waiter, thief …). Arms use 2-bone IK, so hands really reach a cup, a mouth or a hand.
 // The object is shaped like the 3D actors (o, height, hipY, bones.Head / RightHand …) so the stage can use it the same way.
 import * as THREE from 'three';
-import { armTarget, faceFx } from './pose.js';
-import { setMarks } from './marks.js';
+import { armTarget, faceFx, DOODLE_ADD } from './pose.js';
+import { setMarks, faceDoodles } from './marks.js';
 import { actingOf, saccade } from './acting.js';
 
 export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar };
@@ -70,8 +70,10 @@ export const WALK_STYLES = {
   robot: { label: '🤖 Robot', step: 0.8, stiff: true, swing: 1.4, lift: 1.4, jerk: 1 },
   scared: { label: '😨 Scared (looks around)', step: 0.8, crouch: 0.2, hands: 'chest', look: 1, lean: 0.08 },
   angry: { label: '😠 Angry stomp', step: 1.1, lift: 2.0, swing: 1.4, lean: 0.12, stiff: true },
-  thinking: { label: '🤔 Thinking (hands behind)', step: 0.7, swing: 0, hands: 'back', headDown: 0.15 } };
-export function createFlatActor(scene, ch, tex) {
+  thinking: { label: '🤔 Thinking (hands behind)', step: 0.7, swing: 0, hands: 'back', headDown: 0.15 },
+  waddle: { label: '🐧 Waddle (penguin)', step: 0.5, lift: 0.55, swing: 0.25, sway: 0.16, waddle: 1 },
+  cartoon_run: { label: '🌀 Cartoon run (wheel legs)', step: 0.55, lift: 1.4, swing: 2.4, lean: 0.28, wheel: 1 } };
+export function createFlatActor(scene, ch, tex) { if (ch && ch.age === 'baby') ch = { ...ch, age: 'child' }; /* v1.54.53 a baby is drawn as a small child in the flat style */
   const kid = ch.age === 'child', old = ch.age === 'old', fem = ch.gender === 'female';
   const H = (kid ? 1.15 : old ? 1.55 : fem ? 1.6 : 1.68) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.68; /* size: user height adjust */ const O = outfit(ch);
   const skin = /^#[0-9a-f]{6}$/i.test(ch.skin_color || '') ? ch.skin_color : SKINS[Math.floor(hash(ch.id + 'skin') * SKINS.length)]; const hairC = old ? '#d9d9de' : ch.hair_color || '#1c1612';
@@ -274,7 +276,7 @@ export function poseFlat(a, t, st) {
   const yaw = st.yaw || 0; const face = Math.abs(yaw) < 0.45 ? 0 : Math.sign(yaw); // 0 = front view
   a._fBend = 0;
   a.o.position.copy(st.pos || new THREE.Vector3()); { const sq = st.turning ? Math.max(0, 1 - Math.abs(Math.abs(yaw) - 0.45) / 0.3) : 0; const q_ = sq * sq * (3 - 2 * sq); a.o.scale.set((face < 0 ? -1 : 1) * (1 - 0.3 * q_), 1 + 0.025 * q_, 1); } /* v1.54.35 a 2D turn: the body narrows right where the drawing changes from the front to the side, so the change reads as a turn, not a jump */
-  const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male'); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
+  const back = !!st.back; P.face.visible = !back; P.backHair.visible = back; P.deco.visible = !back; P.back.visible = !back; P.hairTop.visible = P.hairLine.visible = !back && !(a.ch.age === 'old' && a.ch.gender === 'male' && !a._keepTop); if (a._tuft) a._tuft.visible = !back; if (a._side) a._side.visible = !back;
   if (P.beanG) { const G = P.beanG, f = face === 0 ? 1 : 0; /* v1.54.33 bean seen from the front (or back): legs apart with the feet under them, an arm on each side — no crossed-looking legs */
     const sx = f ? G.W * 0.47 : G.W * 0.27, sb = f ? -sx : -G.shX; P.shoulderF.x = sx; P.shoulderB.x = sb; P.armF.top.position.x = sx; P.armB.top.position.x = sb; /* 3/4 view: the near arm hangs at the front edge of the bean, not across its middle */ P.armB.top.position.z = f ? 0.055 : -0.05; }
   { const fv = face === 0; /* v1.54.39 seen from the front (or back): both arms hang at the two sides in front of the body, and the far arm / leg take the same colour as the near ones (no arm hidden behind the body, no darker leg) */
@@ -288,7 +290,7 @@ export function poseFlat(a, t, st) {
     if (!P.beanG) { const sx = fv ? Math.abs(FL.fx) * 1.12 : null; P.shoulderF.x = P.armF.top.position.x = fv ? sx : FL.fx; P.shoulderB.x = P.armB.top.position.x = fv ? -sx : FL.bx; } }
   if (a._pallu) a._pallu.visible = (st.life?.flutter ?? 1) > 0;
   const AC = (a._act ||= actingOf(a.ch)); const LF = st.life || {}; const LIdle = (LF.idle ?? 1) * AC.idle, LSq = LF.squash ?? 1, LSw = LF.swing ?? 1, LOv = LF.overshoot ?? 1; const seed = hash(a.id) * 10;
-  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS = !r && w ? WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null : null;
+  const k = P.k, w = st.walk || 0, r = st.run || 0; const moving = Math.max(w, r); const WS0 = WALK_STYLES[st.walkStyle || a.ch?.walk_style] || null; const WS = !r && w ? WS0 : r && WS0?.wheel ? WS0 : null; /* v1.54.53 a cartoon runner keeps wheel legs when running too */
   const dist = st.walkDist != null ? st.walkDist : t * 1.2; const ph = (dist / (r ? 1.4 : 0.85)) * Math.PI * 2 + a.id.length;
   // legs
   const PZ0 = st.pose && st.pose.w > 0.3 && !st.lie ? st.pose : null, pSit = PZ0 && !st.poseSeat && (PZ0.sit === 'chair' || PZ0.sit === 'floor') ? Math.min(1, PZ0.w) : 0; /* v1.54.22 poseSeat: sitting on a chair in the picture (st.sit does it) */ /* v1.54.20 sitting poses */
@@ -309,6 +311,8 @@ export function poseFlat(a, t, st) {
     [hipF, kneeF] = legIK(fF); [hipB, kneeB] = legIK(fB); if (!moving) { const q_ = settle_ * settle_; hipF *= q_; kneeF *= q_; hipB *= q_; kneeB *= q_; drop *= q_; rollF *= q_; rollB *= q_; gait = false; } } /* v1.54.36 slowing down at the end of a walk: the stride closes smoothly instead of snapping to standing */ hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat); if (PZ0?.sit === 'floor') { hipF = lerp(hipF, 1.85, pSit); kneeF = lerp(kneeF, -3.45, pSit); hipB = lerp(hipB, 1.62, pSit); kneeB = lerp(kneeB, -3.2, pSit); } if (PZ0?.legs === 'cross' && seat > 0.5) { hipF += 0.4; kneeF -= 0.62; } /* v1.54.21 floor: knees up, shins folded back flat (cross-legged); chair: one thigh over the other, the shin hangs */ /* floor: legs folded; one leg over the other */
   const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, t, st.gesture?.ph ?? ((t * 0.5) % 1), P);
   if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; }
+  if (WS?.wheel && gait && seat < 0.5 && !st.lie) { const ph_ = gaitP * Math.PI * 4; hipF = Math.sin(ph_) * 1.35; hipB = Math.sin(ph_ + Math.PI) * 1.35; kneeF = -0.35 - 0.9 * Math.max(0, Math.cos(ph_)); kneeB = -0.35 - 0.9 * Math.max(0, Math.cos(ph_ + Math.PI)); } /* v1.54.53 wheel legs: a fast circle of legs */
+  { const sk = st.skid || 0; if (sk > 0 && seat < 0.5 && !st.lie && face !== 0) { hipF = lerp(hipF, 0.75, sk); kneeF = lerp(kneeF, -0.05, sk); hipB = lerp(hipB, -0.15, sk); kneeB = lerp(kneeB, -0.75, sk); } } /* v1.54.53 skid stop: the front heel digs in */
   if (WS?.crouch && !seat) { const c_ = WS.crouch; hipF += 0.55 * c_; hipB += 0.45 * c_; kneeF -= 1.0 * c_; kneeB -= 0.9 * c_; }
   if (g.kick) { hipF = -0.5 + 1.8 * g.kick; kneeF = -0.9 * (1 - g.kick); }
   if (st.lie) { hipF = hipB = kneeF = kneeB = 0; }
@@ -332,6 +336,9 @@ export function poseFlat(a, t, st) {
     if (a._stoolF) { a._stoolF.visible = onF; if (onF) { const hy = P.body.position.y + P.legF.top.position.y - 0.02 * k; a._stoolF.position.set(0, hy, 0); a._stoolF.userData.legs.forEach((l) => { l.scale.y = Math.max(0.05, hy); l.position.y = -hy / 2; }); } }
     if (a._stool) { a._stool.visible = on && !onF; if (on && !onF) { const hy = P.body.position.y + P.legF.top.position.y - 0.045 * k; a._stool.position.set(0, hy, -0.12); a._stool.userData.legs.forEach((l) => { l.scale.y = Math.max(0.05, hy); l.position.y = -hy / 2; }); } } } /* a plain stool under a person who sits in a pose */ P.body.rotation.z = -(g.lean + (moving ? (r ? 0.14 : 0.04) : 0) + (st.struggle ? Math.sin(t * 13) * 0.08 * st.struggle : 0));
   const still = !moving && !seat && !st.lie; if (still && LIdle) { P.body.position.x = Math.sin(t * 0.55 + seed) * 0.012 * k * LIdle; P.body.rotation.z += Math.sin(t * 0.5 + seed * 1.7) * 0.012 * LIdle; } else P.body.position.x = 0; /* v1.31 idle: weight shift */
+  { const sk = st.skid || 0; if (sk > 0 && !st.lie) { P.body.rotation.z += 0.32 * sk * (face === 0 ? 0 : 1); P.body.position.y -= 0.03 * k * sk; } } /* v1.54.53 skid: lean back */
+  { const on = !!(WS?.wheel && gait && seat < 0.5 && !st.lie); if (on && !a._wheel) { const G_ = new THREE.Group(); const R_ = (P.thigh + P.shin) * 0.62; for (const [r_, op] of [[R_, 0.55], [R_ * 0.72, 0.35]]) { const m_ = new THREE.Mesh(new THREE.TorusGeometry(r_, 0.006 * k, 4, 32, Math.PI * 1.4), new THREE.MeshBasicMaterial({ color: 0x8a8f99, transparent: true, opacity: op, depthWrite: false })); m_.material.userData.outlineParameters = { visible: false }; G_.add(m_); } P.body.add(G_); a._wheel = G_; }
+    if (a._wheel) { a._wheel.visible = on; if (on) { a._wheel.position.set(P.legF.top.position.x * 0.5, P.legF.top.position.y - (P.thigh + P.shin) * 0.5, -0.03); a._wheel.rotation.z = -gaitP * Math.PI * 8; } } } /* v1.54.53 speed swirl behind the wheel legs */
   if (WS) { const ph2 = Math.sin(gaitP * Math.PI * 2); P.body.rotation.z -= (WS.lean || 0) + (WS.sway || 0) * ph2 + (WS.wobble ? Math.sin(t * 2.3) * 0.1 : 0); if (WS.crouch) P.body.position.y -= WS.crouch * 0.1 * k; if (WS.hop) P.body.position.y += Math.abs(ph2) * WS.hop * 0.035 * k; if (WS.limp) P.body.position.y -= Math.max(0, ph2) * 0.03 * k; }
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
@@ -392,7 +399,9 @@ export function poseFlat(a, t, st) {
   P.head.position.y = P.headY + (gait ? -Math.cos(gaitP * Math.PI * 4) * 0.008 * k : 0); if (a._fBend > 0) P.head.position.y -= a._fBend * 0.13 * k; /* v1.54.34 front bow: the head dips */ P.torso.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 : 0;
   const FX = P.fx || { eyeX: 0.38 * P.headR, eyeY: 0.04 * k, lidY: 0.075 * k, lidDrop: 0.035 * k, browY: 0.115 * k, browUp: 0.025 * k, browBase: 0, smileY: -0.055 * k, frownY: -0.095 * k, look: 0.07 * k, shift: P.headR * 0.16, mouthShift: 0.04 * k };
   const side = face !== 0 && !back; if (a._nose) a._nose.visible = side; const tq = face === 0 && !back ? Math.min(1, Math.abs(yaw) / 0.45) : 0; P.face.position.x = side ? FX.shift : tq * FX.shift * 0.6 * Math.sign(yaw || 1); P.torso.scale.x = 1 - 0.1 * tq; /* v1.32 three-quarter view while turning */
-  const fe = faceFx((PZ && PZ.emotion && PZ.w > 0.5 ? PZ.emotion : null) || g.face || st.emotion || 'neutral', PZ); /* v1.54.19 a pose's own face wins over a gesture's */ const emo = fe.base; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored'; /* v1.54.15 one face table for every character */
+  const emoKey = (PZ && PZ.emotion && PZ.w > 0.5 ? PZ.emotion : null) || g.face || st.emotion || 'neutral'; const fe = faceFx(emoKey, PZ); const DFk = Number(LF.doodle ?? (P.beanG ? 1 : 0)) || 0;
+  if (DFk > 0 && DOODLE_ADD[emoKey]) { const ad = DOODLE_ADD[emoKey]; if (ad.eyeFx && !fe.eyeFx) fe.eyeFx = ad.eyeFx; if (ad.streams && !fe.streams) fe.streams = ad.streams; if (ad.blines && !fe.blines) fe.blines = ad.blines; if (ad.marks) fe.marks = [...new Set([...fe.marks, ...ad.marks])]; } /* v1.54.53 doodle faces: heart eyes, tear streams, shock lines … */
+  if (fe.streams) fe.marks = fe.marks.filter((m) => m !== 'tears'); /* v1.54.19 a pose's own face wins over a gesture's */ const emo = fe.base; const tired = emo === 'tired' || emo === 'sleepy' || emo === 'bored'; /* v1.54.15 one face table for every character */
   const LD = st.lookDir || ''; const sac = !LD && !back ? saccade(a.id, t) : { x: 0, y: 0 }; const scr = face < 0 ? -1 : 1; if (fe.tilt && !back) P.head.rotation.z -= fe.tilt * 0.45;
   if (LD === 'up' || LD === 'roll_eyes') P.head.rotation.z += 0.16 * (face === 0 ? 0 : 1); else if (LD === 'down') P.head.rotation.z -= 0.24;
   const per = 3.3 + a.id.length * 0.31, q = (t + a.id.length * 1.7) % per; const blink0 = q < 0.14 ? 1 - Math.abs(q - 0.07) / 0.07 : 0; const blink = emo === 'sleep' || g.sipping ? 1 : Math.max(blink0, tired ? 0.5 : 0);
@@ -410,6 +419,8 @@ export function poseFlat(a, t, st) {
     { /* v1.54.20 face details: tongue out, puffed cheeks, biting the lip */ const tg_ = (fe.tongue || 0) > 0.3 && !back, pf_ = (fe.puff || 0) > 0.3 && !back, bt_ = (fe.bite || 0) > 0.3 && !back;
       if ((tg_ || pf_ || bt_) && !a._fd) { const kk = P.k || 1; const tongue = pill(0.05 * kk, 0.065 * kk, '#e05a6a', 0.01, 0.007); tongue.position.set(0, -0.112 * kk, 0.004); const bite = new THREE.Mesh(new THREE.PlaneGeometry(0.05 * kk, 0.016 * kk), new THREE.MeshBasicMaterial({ color: 0xffffff })); bite.position.set(0, -0.074 * kk, 0.009); const puck = new THREE.Mesh(new THREE.CircleGeometry(0.014 * kk, 12), new THREE.MeshBasicMaterial({ color: 0x3a1416 })); puck.position.set(0, -0.08 * kk, 0.009); P.face.add(tongue, bite, puck); a._fd = { tongue, bite, puck }; }
       if (a._fd) { a._fd.tongue.visible = tg_; a._fd.bite.visible = bt_; a._fd.puck.visible = pf_; if (pf_) { P.smile.visible = false; if (P.smileNeutral) P.smileNeutral.visible = false; P.mouthO.visible = false; P.cheeks.forEach((c) => { c.scale.set(2.1, 1.8, 1); c.material.opacity = 0.85; }); } } } }
+  if (!P.tears && P.cheeks) P.cheeks.forEach((c) => { const bl = back ? 0 : fe.blush || 0; c.visible = bl > 0.05; c.material.opacity = 0.75 * Math.min(1, bl); c.scale.set(1 + bl * 0.4, 0.6, 1); }); /* v1.54.53 bean blush */
+  faceDoodles(a, P, { eyeKind: back ? '' : fe.eyeFx || '', streams: back ? 0 : fe.streams || 0, blines: back ? 0 : fe.blines || 0 }, t);
   setMarks(a, P.head, back ? fe.marks.filter((m) => m === 'hearts' || m === 'zzz' || m === 'question') : fe.marks, new THREE.Vector3(0, 0, 0.02), P.headR, t, face === 0 ? 0 : 1, P.tears ? ['tears', 'sweat', 'anger'] : []);
   const mouth = st.mouth || 0; const open = Math.max(mouth, fe.mouth || 0, emo === 'surprised' || emo === 'scared' ? 0.5 : emo === 'happy' && g.face === 'happy' ? 0.25 : 0);
   const down = emo === 'sad' || emo === 'angry' || emo === 'worried'; P.smile.visible = open < 0.12; const smUp = emo === 'happy' || emo === 'laugh' || !!fe.smirk; P.smile.rotation.z = down ? (P.smileDown ?? Math.PI * 0.05) : smUp ? (P.smileUp ?? Math.PI * 1.05) : (P.smileFlat ?? Math.PI * 1.05); if (P.smileDown == null) P.smile.scale.y = down ? 0.75 : smUp ? 1 : 0.32; /* v1.54.19 a real frown for sad / angry / worried, a flat mouth when neutral (the two angles were the same before) */ P.smile.position.y = down ? FX.frownY : FX.smileY; if (fe.smirk) P.smile.rotation.z += 0.35 * fe.smirk;
@@ -425,6 +436,12 @@ export function poseFlat(a, t, st) {
     for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { const h = dt / n; sp.v += (60 * (tgt - sp.ang) - 7 * sp.v) * h; sp.ang += sp.v * h; } const FLU = LF.flutter ?? 1; const wind = Math.max(0, Number(st.wind) || 0) * FLU; const fl = (wind * 0.5 + (w || r ? 0.35 : 0.08)) * LSw * Math.min(1, FLU); /* v1.54.17 flutter: always a little, more when walking, a lot in the wind */
     a._sw.forEach(([m, gain], i) => { m.rotation.z = (m.userData.r0 ?? 0) + sp.ang * gain + (Math.sin(t * 6.3 + i * 1.7 + seed) * 0.05 + Math.sin(t * 11.7 + i) * 0.025) * fl * Math.min(1.3, gain * 1.4) - wind * 0.18 * gain; }); }
   if (a._single) { a._single.rotation.z = gait ? Math.sin(gaitP * Math.PI * 2) * 0.05 : (st.talk ? Math.sin(t * 4.1) * 0.015 : 0); a._single.scale.y = 1 + (st.mouth || 0) * 0.035; a._single.position.y = a._single.geometry.parameters.height / 2 + (gait ? Math.abs(Math.sin(gaitP * Math.PI * 2)) * 0.03 * P.k : 0); }
+  if (a._glasses || a._bindi) { const mx = (P.eyes[0].position.x + P.eyes[1].position.x) / 2; if (a._glasses) a._glasses.position.x = mx; if (a._bindi) a._bindi.position.x = mx; } if (a._must) a._must.position.x = P.smile.position.x; /* v1.54.53 bean accessories follow the eyes / mouth */
+  if (a._skirt) { a._skirt.visible = !st.lie; a._skirt.scale.y = seat > 0.5 ? 0.3 : 1; }
+  if (a._tail && !st.lie) a._tail.rotation.z += (/happy|laugh|excited|love/.test(emoKey) ? Math.sin(t * 16) * 0.4 : Math.sin(t * 2.2 + seed) * 0.08); /* v1.54.53 pet tail wags when happy */
+  if (st.jelly != null && LSq) { const d_ = st.jelly, s_ = Math.sin(d_ * 26) * Math.exp(-d_ * 5) * 0.16 * LSq; a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.75; } /* v1.54.53 jelly wobble when hit */
+  if (P.beanG && DFk > 0 && (emoKey === 'excited' || emoKey === 'star_eyes') && !moving && seat < 0.5 && !st.lie && !st.talk) { const b_ = Math.sin(t * 8 + seed); a.o.position.y += Math.max(0, b_) * 0.04 * k; const q_ = Math.max(0, -b_); a.o.scale.y *= 1 - q_ * 0.08 * LSq; a.o.scale.x *= 1 + q_ * 0.06 * LSq; } /* v1.54.53 excited bean: happy bounce with squash */
+  { const BO = Number(LF.boil) || 0; if (BO > 0) { const fr = Math.floor(t * 8), rn = (n) => hash(a.id + '|' + fr + '|' + n) - 0.5; P.body.rotation.z += rn(1) * 0.025 * BO; P.head.rotation.z += rn(2) * 0.035 * BO; P.head.position.x += rn(3) * 0.008 * k * BO; a.o.scale.x *= 1 + rn(4) * 0.014 * BO; a.o.scale.y *= 1 + rn(5) * 0.014 * BO; } } /* v1.54.53 hand-drawn boil: a tiny redraw jitter 8 times a second */
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);
 }

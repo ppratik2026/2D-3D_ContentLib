@@ -12,7 +12,7 @@ import { createBeanActor } from './bean.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { emphAt, talkKind, startle, dramaLines } from './acting.js';
-import { makeImpact, makePuff, makeStreak, makeStar, hitMoments, HIT_WORDS } from './comic.js';
+import { makeImpact, makePuff, makeDust, makeStreak, makeStar, hitMoments, HIT_WORDS } from './comic.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 import { loadFonts, makeBubble, makeBattery, makeBigText, makeNote, makeAura, makeDreamCloud, makeDot, makeFlatDog } from './doodle.js';
 import { makeAnimal, makeExtra, makeSafa, makeBirds } from './creatures.js';
@@ -595,6 +595,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const sharpTex = {};
   // odometer: how far each person really moved on the ground (body + scrolling ground), so the feet never slide
   const odo = {};
+  const RUNM = {};
   function odometer(id, t, S) { const H = holders[id].h; const s = Math.max(1e-4, H.scale.x); const gx = H.position.x + (S.scroll || 0) * AR, gy = H.position.z * 0.05;
     const o = odo[id]; if (!o || t <= o.t || t - o.t > 0.25) { odo[id] = { t, gx, gy, d: o ? o.d : 0, v: 0, ok: false }; return odo[id]; }
     const dd = Math.hypot(gx - o.gx, (gy - o.gy) * 2.2) / s; o.v = o.v * 0.55 + (dd / (t - o.t)) * 0.45; o.d += dd; o.t = t; o.gx = gx; o.gy = gy; o.ok = true; return o; }
@@ -738,7 +739,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       const odo_ = a.flat ? odometer(id, t, S) : null; const odoD = odo_ ? odo_.d : null;
       if (odo_ && odo_.ok && !c.inV && !c.lie && !c.swim && !(c.sit > 0.5) && !c.climbed) { const v = odo_.v; // legs follow the real speed: no marching on the spot, no sliding
         if (v < 0.22) { if (c.walk || c.run) c._settle = Math.max(0, v / 0.22); c.walk = 0; c.run = 0; } else if (c.run || v > 2.6) { c.run = 1; c.walk = 0; } else { c.walk = 1; c.run = 0; } }
-      const pp = { settle: c._settle || 0, turning: !!c._turning, turnK: c.turnK ?? null, life: LIFE, walkStyle: c.wstyle || null, visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob) };
+      let skid = 0, runIn = 0; if (odo_ && !c.inV && !c.lie && !c.swim && !(c.sit > 0.5)) { const R_ = (RUNM[id] ||= { fast: null, run0: null, t: -1 }); if (t < R_.t || t - R_.t > 0.3) { R_.fast = null; R_.run0 = null; } R_.t = t; /* v1.54.53 a fast stop skids (lean back, heel forward, dust); a run starts with a puff of dust */
+        if (odo_.ok && odo_.v > 2.3) R_.fast = t; if (c.run) { if (R_.run0 == null) R_.run0 = t; runIn = t - R_.run0 < 0.4 ? 1 : 0; } else R_.run0 = null;
+        if (!c.walk && !c.run && R_.fast != null && t - R_.fast < 0.45) skid = 1 - (t - R_.fast) / 0.48; }
+      const pp = { settle: c._settle || 0, turning: !!c._turning, turnK: c.turnK ?? null, life: LIFE, walkStyle: c.wstyle || null, visible: true, back: !!c.back, pos: V3(0, 0, 0), yaw: c.back ? 0 : yaw, lie: c.lie > 0.5, walk: c.lie ? 0 : c.walk, run: c.lie ? 0 : c.run, sit: c.lie ? 0 : c.sit, drop: Math.max(0.2, a.hipY - 0.5), cuffed: c.cuffed, struggle: c.struggle, swim: c.swim, walkDist: a.flat ? odoD : c.walkDist ?? (c.run || c.walk ? t * 1.3 : null), ride: c.ride || 0, pillion: c.pillion, rideType: c.rideType, moving: !!(c.inV && S.V[c.inV.key]?.bob), jelly: jellyOf(sc, id, t), skid, runIn };
       pp.look = lookId && !c.lie && !c.frontal ? headPos(actors[lookId]).clone() : null; pp.wind = sc.weather === 'wind' || sc.weather === 'storm' ? 1 : sc.weather === 'rain' || sc.weather === 'snow' ? 0.35 : 0;
       if (speaking) { const f = Math.floor((t - line.start) * 30); pp.mouth = line.mouth[f] || 0; pp.vw = line.vw?.[f] || 0; pp.vr = line.vr?.[f] || 0; pp.talk = c.walk || c.run || c.cuffed || c.inV || c.lie ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); pp.emotion = line.emotion; pp.emph = emphAt(line, t); pp.tk = talkKind(line, t); if (/surprised|scared|shocked/.test(line.emotion || '')) pp.startle = startle(t - line.start); } /* v1.54.16 acting while speaking */
       else if (line && line.char !== id && vis.includes(line.char) && (LIFE.listen ?? 1) > 0 && !c.walk && !c.run && !c.lie) { const L_ = LIFE.listen ?? 1; const sd = hs01(id + '|' + line.id); let nod = 0; /* v1.31 listeners nod and react */
@@ -970,25 +974,30 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         const f = (i + 1) / 4; put(d, lerp(tp.x, cx_ - side * H_ * 0.45, f), lerp(tp.y + 6 * px, cy_ - H_ * 0.4, f), (14 + i * 9) * px, k); } }
   }
   // ---- v1.54.17 comic effects: hit bursts with a word, steam from angry heads, speed streaks behind runners, dizzy stars (Life & motion → Comic effects, 0 = off) ----
-  const CX = { imp: new Map(), puffs: [], streaks: [], stars: [], hits: new Map() };
+  const CX = { imp: new Map(), puffs: [], streaks: [], stars: [], dust: [], hits: new Map() };
+  function hitsOf(sc) { const ev = evOf(sc); let hm = CX.hits.get(sc.index); if (!hm || hm.ev !== ev) { hm = { ev, list: hitMoments(ev) }; CX.hits.set(sc.index, hm); } return hm; }
+  function jellyOf(sc, id, t) { if ((tl.edits?.life?.squash ?? 1) <= 0) return null; let d = null; for (const h of hitsOf(sc).list) if (h.who === id && t >= h.t && t < h.t + 0.9) d = t - h.t; return d; } /* v1.54.53 a person who gets hit wobbles like jelly */
   const cpool = (arr, i, make) => arr[i] || (arr[i] = (() => { const m = make(); scene.add(m); return m; })());
   function comicFx(t, sc, vis, st, ppOf, S) {
-    for (const m of [...CX.imp.values(), ...CX.puffs, ...CX.streaks, ...CX.stars]) m.visible = false;
+    for (const m of [...CX.imp.values(), ...CX.puffs, ...CX.streaks, ...CX.stars, ...CX.dust]) m.visible = false;
     const K = Math.max(0, Number(tl.edits?.life?.comic ?? 1)); if (K <= 0) return; const vh = cam.top - cam.bottom, px = vh / 720;
-    const ev = evOf(sc); let hm = CX.hits.get(sc.index); if (!hm || hm.ev !== ev) { hm = { ev, list: hitMoments(ev) }; CX.hits.set(sc.index, hm); }
+    const hm = hitsOf(sc);
     let n = 0; for (const h of hm.list) { const dt = t - h.t; if (dt < -0.02 || dt > 0.6) continue;
       const words = HIT_WORDS[h.kind] || HIT_WORDS.fight; const word = words[Math.floor(hs01(sc.index + '|' + h.t.toFixed(2)) * words.length) % words.length]; const key = word + '|' + (n % 3); n++;
       let m = CX.imp.get(key); if (!m) { m = makeImpact(word, n * 0.7); scene.add(m); CX.imp.set(key, m); }
       let x, y; if (h.who && vis.includes(h.who)) { const hp = headPos(actors[h.who]); x = hp.x; y = hp.y + 0.02; } else if (h.by && vis.includes(h.by)) { const hp = handPos(actors[h.by]); x = hp.x + (st[h.by].face || 1) * 0.05; y = hp.y + 0.04; } else continue;
       const q = Math.min(1, Math.max(0, dt) / 0.1); const s = (q < 1 ? 0.45 + 0.8 * q : 1.25 - 0.25 * Math.min(1, (dt - 0.1) / 0.2)) * (1 - sm(0.45, 0.6, dt));
       put(m, x + (hs01(word + n) - 0.5) * 30 * px, y + 40 * px, 150 * px * Math.min(1.3, K), s, OVZ + 1); m.rotation.z = (hs01(key + h.t) - 0.5) * 0.4; }
-    let np = 0, ns = 0, nz = 0;
+    let np = 0, ns = 0, nz = 0, nd = 0;
     for (const id of vis) { const a = actors[id], c = st[id], pp = ppOf[id]; const hs = holders[id].h.scale.y; const H = (a.height || 1.7) * hs; const r = (a.parts?.headR || 0.15) * holders[id].h.scale.x;
       // steam: puffs rise from both sides of an angry head
       if (pp && /^(angry|furious)$/.test(pp.emotion || '') && !c.lie) { const tp = topOf(id); for (let i = 0; i < 4; i++) { const life = (t * 1.25 + i * 0.25 + hs01(id) ) % 1; const side = i % 2 ? 1 : -1; const m = cpool(CX.puffs, np++, makePuff);
         put(m, tp.x + side * r * (0.55 + life * 0.9), tp.y - r * 0.5 + life * r * 1.6, r * (0.55 + life * 0.6) * Math.min(1.3, K) * 1.4, 1, OVZ - 2); m.material.opacity = (1 - life) * 0.9; } }
+      // v1.54.53 dust puffs at the feet: skid stop, run start
+      if (pp && (pp.skid > 0 || pp.runIn) && !c.lie && !c.inV) { const hx = holders[id].h.position.x, y0 = holders[id].h.position.y, f = c.face || 1; const q0 = pp.skid > 0 ? 1 - pp.skid : (t * 2.2) % 1;
+        for (let i = 0; i < 3; i++) { const q = Math.min(1, q0 + i * 0.12); const m = cpool(CX.dust, nd++, makeDust); put(m, hx + (pp.skid > 0 ? f * 0.12 * H : -f * 0.1 * H) - f * (i * 0.06 + q * 0.12) * H, y0 + 0.03 * H + q * 0.06 * H, H * (0.09 + 0.1 * q) * Math.min(1.3, K), 1, OVZ - 3); m.material.opacity = (1 - q) * 0.95; } }
       // speed streaks behind someone running (not in chases: those have their own lines)
-      if (c.run && !S.chasing && !c.inV && !c.lie) { const hx = holders[id].h.position.x, y0 = holders[id].h.position.y, f = c.face || 1; for (let i = 0; i < 5; i++) { const ph = (t * 3.2 + i * 0.37) % 1; const m = cpool(CX.streaks, ns++, makeStreak);
+      if ((c.run || (c.walk && (pp?.walkStyle || a.ch?.walk_style) === 'cartoon_run')) && !S.chasing && !c.inV && !c.lie) { const hx = holders[id].h.position.x, y0 = holders[id].h.position.y, f = c.face || 1; for (let i = 0; i < 5; i++) { const ph = (t * 3.2 + i * 0.37) % 1; const m = cpool(CX.streaks, ns++, makeStreak);
         put(m, hx - f * (0.1 * H + ph * 0.3 * H), y0 + H * (0.2 + 0.15 * i), 0.022 * H, 1, OVZ - 3); m.scale.x *= f; m.material.opacity = (1 - ph) * 0.8 * Math.min(1, K); } }
       // dizzy stars for 2.5 s after someone falls / faints
       const fall = hm.list.find((h) => h.fall && h.who === id && t >= h.t && t < h.t + 2.6); if (fall) { const hp = headPos(a); const k = 1 - sm(fall.t + 2.1, fall.t + 2.6, t); for (let i = 0; i < 3; i++) { const an = t * 5 + i * 2.094; const m = cpool(CX.stars, nz++, makeStar);

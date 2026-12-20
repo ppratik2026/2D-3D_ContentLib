@@ -1,0 +1,34 @@
+{
+  "id": "bg_chalk_kitchen",
+  "file": "backgrounds/bg_chalk_kitchen/image.jpg",
+  "rev": 1,
+  "name": "Chalk doodle: kitchen",
+  "place": "kitchen",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "kitchen",
+    "rasoi",
+    "home",
+    "cook",
+    "chai"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "counter",
+      "x": 0.4,
+      "y": 0.88
+    },
+    {
+      "type": "door",
+      "x": 0.06,
+      "y": 0.88
+    }
+  ]
+}

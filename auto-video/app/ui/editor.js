@@ -515,7 +515,7 @@ function drawSide0() { const tabs = `<div class="chips edtabs">${[['edit', '✏�
       ${o.line ? `<div class="small">💬 Tied to a dialogue line — it moves with the voice. <button id="pUnlink" class="ghost small-btn">Untie</button></div>` : ''}
       <div class="btns"><button id="pPlay" class="ghost">▶ Play it</button><button id="pDup" class="ghost">Duplicate (next pose)</button><button id="pReset" class="ghost">Reset</button><button id="pDel" class="danger">Delete</button></div>
       <div class="small muted">A pose blends in and out smoothly. Put several poses one after another for an animation (e.g. hand down → hand up → wave).</div>`; }
-  else if (kind === 'life') { const L = ed().life || {}; const row = (k_, lab, help) => `<div class="liferow"><label>${lab}<input type="range" data-lf="${k_}" min="0" max="2" step="0.1" value="${L[k_] ?? 1}"></label><span class="small muted">${help}</span></div>`;
+  else if (kind === 'life') { const L = ed().life || {}; const row = (k_, lab, help, d_ = 1) => `<div class="liferow"><label>${lab}<input type="range" data-lf="${k_}" min="0" max="2" step="0.1" value="${L[k_] ?? d_}"></label><span class="small muted">${help}</span></div>`;
     h = `<h3>✨ Life &amp; motion — the whole video</h3><div class="small muted">0 = off, 1 = normal, 2 = strong. Most of these are for the 2D styles; "Listeners react" works in 3D too.</div>
       ${row('idle', '🧍 Alive while standing', 'weight shift, small head and arm moves, a look around now and then')}
       ${row('listen', '👂 Listeners react', 'people who listen nod and show the feeling of what they hear')}
@@ -528,6 +528,8 @@ function drawSide0() { const tabs = `<div class="chips edtabs">${[['edit', '✏�
       ${row('comic', '💥 Comic effects', 'DHISHOOM bursts on hits, steam when angry, speed lines, dizzy stars')}
       ${row('comicSfx', '🔔 Comedy sounds', 'boing / laugh / slap / whoosh / dhan-dhan sounds added on their own (press Update sound)')}
       ${row('dzoom', '🥁 Dhan-dhan-dhan zoom', 'the first shocked line of a scene: 3 quick zooms on the face with drum hits (press Update sound)')}
+      ${row('doodle', '🫘 Doodle faces', 'bean people get cartoon extras on their feelings: heart eyes (love), star eyes (excited), tear rivers (cry), shock lines, blush lines, gloom lines. Above 0 they show on flat 2D people too', 1)}
+      ${row('boil', '✏️ Hand-drawn wobble', 'people shiver very slightly 8 times a second, like a drawing redrawn on every frame (0 = off)', 0)}
       ${row('habits', '🤔 Little habits', 'people who are just listening scratch their head, fix their glasses, check the watch, twirl the moustache')}
       <h3>🧩 New features — on / off</h3><div class="small muted">Tick = on. Untick to switch a feature off for this video. Sounds change after "Update sound".</div>
       <div class="featgrid">${FEATS.map(([k_, lab]) => `<label class="check"><input type="checkbox" data-ft="${k_}"${(L[k_] ?? 1) > 0 ? ' checked' : ''}> ${lab}</label>`).join('')}</div>

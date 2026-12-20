@@ -69,7 +69,7 @@ export function castVoices(characters, pinned = {}, lang = 'hi') {
   for (const c of characters) { const v = pool.find((x) => x.id === pinned[c.id]); if (v) { out[c.id] = v.id; used.set(v.id, (used.get(v.id) || 0) + 1); } }
   for (const c of characters) {
     if (out[c.id]) continue;
-    const age = c.age === 'young' ? 'young' : c.age; let best = null, bs = -1e9;
+    const age = c.age === 'young' ? 'young' : c.age === 'baby' || (c.pet && c.pet !== 'none') ? 'child' : c.age; /* v1.54.53 baby and pet beans get a small voice */ let best = null, bs = -1e9;
     for (const v of pool) { let s = (v.gender === c.gender ? 50 : -50) + (v.age === age ? 20 : (v.age === 'child') !== (age === 'child') ? -30 : (v.age === 'old') !== (age === 'old') ? -12 : 0) - (used.get(v.id) || 0) * 25 + (v.pitch === 1 ? 2 : 0); if (s > bs) { bs = s; best = v; } }
     out[c.id] = best.id; used.set(best.id, (used.get(best.id) || 0) + 1);
   }

@@ -616,6 +616,21 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.53 — Bean doodle pack (faces, walks, Indian looks, chalk rooms)
+
+- **🫘 Doodle faces:** new faces **heart eyes, star eyes, dizzy (spiral eyes + stars going round the head), sobbing (rivers of tears), gloomy (dark lines over the head), panic (shock lines + sweat), blushing (pink lines under the eyes)**. They are in the Face / Poses lists. With **Life & motion → 🫘 Doodle faces** on (on by default for bean), the normal feelings get the doodle extras by themselves: love → heart eyes, excited → star eyes, crying → tear rivers, shocked → shock lines, shy → blush lines, scared → sweat, sad → gloom lines.
+- **Pop-in stickers:** hearts, stars, sweat and other face stickers now pop in with a small bounce instead of just appearing.
+- **Squash & stretch:** a bean that gets hit (slap, push, fight, fall) wobbles like jelly for a moment; an excited bean bounces and squashes.
+- **✏️ Hand-drawn wobble:** Life & motion → Hand-drawn wobble makes the characters jitter a little, 8 times a second, like a hand-drawn cartoon. Off by default.
+- **Mouth shapes:** the bean's lip-sync uses the A / O / E / closed mouth shapes from the voice, as before.
+- **Bean walks:** walk styles **waddle** (short steps, side-to-side sway) and **cartoon run** (legs spin like a wheel, with a swirl and speed lines). A fast runner who stops **skids** — leans back with the front foot out — and **dust puffs** come up at the start of a run and on the skid.
+- **Indian clothes and things (bean):** in the Designer, bean clothes **kurta, saree, school uniform**; hats **pagdi (turban)** and **Gandhi topi**; round / square / sun glasses; moustache and beard (old men get one by themselves); **bindi** (auto with a saree, or yes / no); school bag or sling bag. Role words work too: “uncle” → kurta, “aunty” → saree, “student” → uniform, “neta” → topi.
+- **Baby bean and pet beans:** age **baby** makes a small bean with a curl on top and a child voice. **Pet: cat / dog** makes a bean pet with ears, nose, whiskers or a spot, and a tail that wags when happy.
+- **Ready looks:** Kurta uncle, Saree aunty, School kid, Pagdi wale, Neta ji, Baby, Billi, Kutta in the bean looks list.
+- **Chalk backgrounds:** 7 new doodle chalk-board backgrounds — drawing room, kitchen, classroom, office, bedroom, street, park. The drawing room, classroom, office and park have seats marked, so people sit on the sofa, benches and desk chair by themselves.
+- **🏠 Room templates (3D picture backgrounds):** one click sets up the furniture for a **drawing room, classroom, office, dining room, bedroom or café**, and seats the people.
+- **📋 Scene setups:** in the Background step, **💾 Save this scene's setup** saves the places, camera shots, poses, walks, furniture and background of the scene on this PC. Open any other scene or project and press **📥 Use here**: the people of that scene take the same places in the same order (1st person → 1st person …).
+
 ## v1.54.52 — Furniture made easy (3D picture backgrounds + 2D seats)
 
 - **🪄 Seats for everyone:** one click puts a seat for each person in the scene. 1 person gets a chair; 2 people get a table with 2 chairs facing each other; 3–4 people get a dining set; more people get sofas. Each person is set to sit on their seat.

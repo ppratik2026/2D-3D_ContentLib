@@ -1,0 +1,38 @@
+{
+  "id": "bg_chalk_park",
+  "file": "backgrounds/bg_chalk_park/image.jpg",
+  "rev": 1,
+  "name": "Chalk doodle: park",
+  "place": "park",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "park",
+    "garden",
+    "bagicha",
+    "outside",
+    "bench",
+    "swing",
+    "day"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.33,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.45,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}
