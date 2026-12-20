@@ -88,17 +88,42 @@ export function makeComposer(W, H) {
     MOODC.set(sc.index, { key, tl, g }); return g; }
   // between scenes: fade through black (default), white flash, wipe, or a hard cut (Timeline editor → scene → "Into this scene")
   function transition(ctx, tl, t) { const D = 0.35;
-    for (const sp of tl.edits?.splits || []) { const kind = sp.kind || 'fade'; if (kind === 'cut') continue; const s0 = Number(sp.t); const DD = Math.max(0.15, (Number(sp.dur) || 0.8) / 2); if (!(Math.abs(t - s0) < DD)) continue; paintTrans(ctx, kind, t, s0, DD); return; } /* v1.54.30 split inside a scene */
+    for (const sp of tl.edits?.splits || []) { const kind = sp.kind || 'fade'; if (kind === 'cut') continue; const s0 = Number(sp.t); const DD = Math.max(0.15, (Number(sp.dur) || 0.8) / 2); if (!(Math.abs(t - s0) < DD)) continue; if (DOODLE_T.has(kind)) doodleTrans(ctx, kind, t, s0, DD); else paintTrans(ctx, kind, t, s0, DD); return; } /* v1.54.30 split inside a scene */
     for (let i = 1; i < (tl.scenes || []).length; i++) { const s0 = tl.scenes[i].start; const kind = transIn(tl, i);
       if (kind === 'dream') { const DD = 0.9; if (Math.abs(t - s0) >= DD) continue; const k = 1 - Math.abs(t - s0) / DD; const e = k * k * (3 - 2 * k); /* v1.54.17 dream / flashback: the picture ripples and melts into white */
         try { const rows = 36, rh = Math.ceil(H / rows); const snap = ctx.getImageData(0, 0, W, H); const tmp = (transition._c ||= document.createElement('canvas')); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(snap, 0, 0);
           for (let r = 0; r < rows; r++) { const dx = Math.sin(r * 0.55 + t * 9) * 38 * e; ctx.drawImage(tmp, 0, r * rh, W, rh, dx, r * rh, W, rh); } } catch {}
         ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, e * 1.1); const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.7); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dfe8ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
+      if (DOODLE_T.has(kind)) { const DD = 0.6; if (Math.abs(t - s0) >= DD) continue; doodleTrans(ctx, kind, t, s0, DD); return; }
       if (Math.abs(t - s0) >= D) continue; if (['cut', 'match', 'whip', 'zoom', 'glitch'].includes(kind)) return;
       const k = 1 - Math.abs(t - s0) / D; ctx.save();
       if (kind === 'wipe') { ctx.fillStyle = '#000'; const w = W * k; if (t < s0) ctx.fillRect(0, 0, w, H); else ctx.fillRect(W - w, 0, w, H); }
       else { ctx.globalAlpha = Math.min(1, k * 1.05); ctx.fillStyle = kind === 'white' ? '#fff' : '#000'; ctx.fillRect(0, 0, W, H); }
       ctx.restore(); return; } }
+  // v1.54.54 doodle transitions: chalk duster wipe, paper tear, iris circle, page turn. Before the cut the cover comes in; after it, it goes on and uncovers the new scene.
+  const DOODLE_T = new Set(['chalk', 'tear', 'iris', 'page']);
+  function chalkTex() { const k = W + 'x' + H; if (chalkTex.k === k) return chalkTex.c; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#2c3a33'; g.fillRect(0, 0, W, H);
+    let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + r() * 0.05})`; g.fillRect(r() * W, r() * H, 1 + r() * 3, 1 + r() * 2); }
+    g.lineCap = 'round'; for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(235,240,230,${0.015 + r() * 0.025})`; g.lineWidth = (40 + r() * 90) * H / 1080; g.beginPath(); const x0 = r() * W, y0 = r() * H, L = (200 + r() * 500) * W / 1920, a0 = (r() - 0.5) * 0.6; g.moveTo(x0, y0); g.quadraticCurveTo(x0 + L * 0.5, y0 + (r() - 0.5) * 120, x0 + Math.cos(a0) * L, y0 + Math.sin(a0) * L); g.stroke(); } /* soft duster smudges */
+    chalkTex.k = k; chalkTex.c = c; return c; }
+  function doodleTrans(ctx, kind, t, s0, D) { const out = t < s0; const raw = out ? 1 - (s0 - t) / D : 1 - (t - s0) / D; const p = Math.max(0, Math.min(1, raw)), e = p * p * (3 - 2 * p), kH = H / 1080; ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+    if (kind === 'iris') { const R = Math.hypot(W, H) / 2 * (1 - e) + (e > 0.995 ? -1 : 0); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(0, 0, W, H); if (R > 0) ctx.arc(W / 2, H * 0.45, R, 0, Math.PI * 2, true); ctx.fill('evenodd');
+      if (R > 4) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 5 * kH; ctx.beginPath(); ctx.arc(W / 2, H * 0.45, R, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); return; }
+    /* the cover's edge x: coming in it moves left→right over the old picture; going out it keeps moving right, uncovering the new one from the left */
+    const bx = out ? e * (W + 160 * kH) - 80 * kH : W + 80 * kH - e * (W + 160 * kH), sideX = out ? 0 : W;
+    const edge = (y) => (kind === 'tear' ? (Math.sin(y * 0.09) * 9 + Math.sin(y * 0.031 + 1.3) * 16 + ((Math.round(y * 7919) % 23) - 11)) * kH : kind === 'chalk' ? Math.sin(y * 0.012 + s0) * 26 * kH : 0);
+    ctx.beginPath(); ctx.moveTo(sideX, -10); for (let y = -10; y <= H + 10; y += 12 * kH) ctx.lineTo(bx + edge(y), y); ctx.lineTo(bx + edge(H + 10), H + 10); ctx.lineTo(sideX, H + 10); ctx.closePath();
+    if (kind === 'chalk') { ctx.save(); ctx.clip(); ctx.drawImage(chalkTex(), 0, 0); ctx.restore(); /* the duster at the edge */ const dy = H * 0.5 + Math.sin(t * 9) * H * 0.25; ctx.save(); ctx.translate(bx + edge(dy) + (out ? 30 : -30) * kH, dy); ctx.rotate(0.12);
+        ctx.fillStyle = '#8a5a2b'; ctx.fillRect(-60 * kH, -150 * kH, 120 * kH, 300 * kH); ctx.fillStyle = '#3d4a5c'; ctx.fillRect(out ? -60 * kH : 30 * kH, -150 * kH, 30 * kH, 300 * kH); ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 5 * kH; ctx.strokeRect(-60 * kH, -150 * kH, 120 * kH, 300 * kH);
+        ctx.fillStyle = 'rgba(240,240,230,0.35)'; for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.arc((out ? -80 : 80) * kH + Math.sin(i * 3.1 + t * 20) * 30 * kH, (i - 9) * 18 * kH, (4 + (i % 4) * 3) * kH, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+    else if (kind === 'tear') { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 18 * kH; ctx.shadowOffsetX = (out ? 6 : -6) * kH; ctx.fillStyle = '#f3ead6'; ctx.fill(); ctx.restore(); ctx.save(); ctx.clip();
+        ctx.strokeStyle = 'rgba(120,100,70,0.12)'; ctx.lineWidth = 2; for (let i = 0; i < 40; i++) { ctx.beginPath(); const y = (i / 40) * H; ctx.moveTo(0, y); ctx.lineTo(W, y + 3); ctx.stroke(); } ctx.restore();
+        ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 7 * kH; ctx.beginPath(); for (let y = -10, f = true; y <= H + 10; y += 12 * kH, f = false) ctx[f ? 'moveTo' : 'lineTo'](bx + edge(y) + (out ? 3 : -3) * kH, y); ctx.stroke(); }
+    else { /* page turn: a notebook page with a curl shadow */ ctx.save(); ctx.clip(); ctx.fillStyle = '#fbf8ef'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(80,130,220,0.35)'; ctx.lineWidth = 2 * kH; for (let y = 120 * kH; y < H; y += 44 * kH) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(220,60,60,0.5)'; ctx.beginPath(); ctx.moveTo(150 * kH, 0); ctx.lineTo(150 * kH, H); ctx.stroke(); ctx.restore();
+        const cw = 90 * kH * Math.sin(Math.PI * e), g = ctx.createLinearGradient(bx, 0, bx + (out ? -cw : cw), 0); g.addColorStop(0, 'rgba(0,0,0,0.35)'); g.addColorStop(0.35, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(200,200,190,0.95)');
+        ctx.fillStyle = g; ctx.fillRect(Math.min(bx, bx + (out ? -cw : cw)), 0, cw, H); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(out ? bx : bx - 22 * kH, 0, 22 * kH, H); }
+    ctx.restore(); }
   function paintTrans(ctx, kind, t, s0, D) { const k = 1 - Math.abs(t - s0) / D; const e = k * k * (3 - 2 * k);
     if (kind === 'dream') { try { const rows = 36, rh = Math.ceil(H / rows); const snap = ctx.getImageData(0, 0, W, H); const tmp = (transition._c ||= document.createElement('canvas')); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(snap, 0, 0);
         for (let r = 0; r < rows; r++) { const dx = Math.sin(r * 0.55 + t * 9) * 38 * e; ctx.drawImage(tmp, 0, r * rh, W, rh, dx, r * rh, W, rh); } } catch {}
@@ -161,22 +186,38 @@ export function makeComposer(W, H) {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(W / 2 + dx, H / 2); ctx.scale(s, s); ctx.drawImage(c, -W / 2, -H / 2, W, H); ctx.restore(); }
   const CB = (globalThis.__avCardBoxes ||= { title: [], end: [] });
   function titleCard(ctx, tl, t) { const C = tl.edits?.cards?.title || {}; if (tl.buildOpts?.titleSec === 0 || C.off) return;
-    const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - EASE.soft(clamp(lerpk(t, T0 - 0.7, T0))); if (o <= 0) return; /* v1.54.43 softer fade into scene 1 */ const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1); const F = cardFont(C);
+    const T0 = tl.scenes?.[0]?.start ?? 3.2; const o = 1 - EASE.soft(clamp(lerpk(t, T0 - 0.7, T0))); if (o <= 0) return; /* v1.54.43 softer fade into scene 1 */ const s = tl.story; const sc = (1 + 0.06 * clamp(t / T0)) * (Number(C.size) || 1) * (chalkLook(tl, C) ? 1.35 : 1); const F = cardFont(C);
     const top = C.top ?? (String(tl.categoryLabel || '') + (tl.episodeLabel ? ' · ' + tl.episodeLabel : '')); const title = C.title ?? s.title;
     const sub = C.sub ?? (s.title_hindi && s.title_hindi.trim().toLowerCase() !== String(s.title).trim().toLowerCase() ? s.title_hindi : '');
-    bgMotion(ctx, C, t / Math.max(0.5, T0), o); ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o;
-    if (Array.isArray(C.layers)) { ctx.restore(); CB.title = drawLayers(ctx, C.layers, 0, T0, t, o); return; } CB.title = [];
-    ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center';
-    if (top) { ctx.fillStyle = C.topColor || '#ffd166'; ctx.font = `26px ${F}`; ctx.fillText(spaced(top), 0, -70, W * 0.9); }
-    if (title) { ctx.fillStyle = C.color || '#fff'; ctx.font = `900 76px ${F}`; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 20; ctx.fillText(title, 0, 10, W * 0.9); }
-    if (sub) { ctx.shadowBlur = 0; ctx.fillStyle = C.subColor || C.color || '#fff'; ctx.font = `40px ${F}`; ctx.globalAlpha = o * 0.9; ctx.fillText(sub, 0, 70, W * 0.9); }
-    ctx.restore();
+    const CK = chalkLook(tl, C); bgMotion(ctx, C, t / Math.max(0.5, T0), o); ctx.save(); if (CK) chalkBg(ctx, o); else { ctx.globalAlpha = o * (C.bgA ?? 0.78); ctx.fillStyle = C.bg || '#05060a'; ctx.fillRect(0, 0, W, H); } ctx.globalAlpha = o;
+    if (Array.isArray(C.layers)) { ctx.restore(); ctx.save(); if (CK) chalkClip(ctx, t); CB.title = drawLayers(ctx, C.layers, 0, T0, t, o); ctx.restore(); if (CK) chalkStick(ctx, t, o); return; } CB.title = [];
+    if (CK) chalkClip(ctx, t); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.textAlign = 'center';
+    const F2 = CK && !C.font ? `"${FONTS.kalam}",${FONT}` : F, fs = (c) => (CK ? chalkPat(c) : c);
+    if (top) { ctx.fillStyle = fs(C.topColor || '#ffd166'); ctx.font = `${CK ? '700 30px' : '26px'} ${F2}`; ctx.fillText(CK ? top : spaced(top), 0, -70, W * 0.9); }
+    if (title) { ctx.fillStyle = fs(C.color || (CK ? '#f6f4ea' : '#fff')); ctx.font = `${CK ? '700 84px' : '900 76px'} ${F2}`; if (!CK) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 20; } ctx.fillText(title, 0, 10, W * 0.9);
+      if (CK) { const tw = Math.min(W * 0.9, ctx.measureText(title).width); ctx.strokeStyle = fs('#ffd166'); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); for (let x = -tw / 2; x <= tw / 2; x += 8) ctx[x === -tw / 2 ? 'moveTo' : 'lineTo'](x, 44 + Math.sin(x * 0.05) * 3); ctx.stroke(); } }
+    if (sub) { ctx.shadowBlur = 0; ctx.fillStyle = fs(C.subColor || (CK ? '#9fe0ff' : C.color || '#fff')); ctx.font = `40px ${F2}`; ctx.globalAlpha = o * 0.9; ctx.fillText(sub, 0, CK ? 98 : 70, W * 0.9); }
+    ctx.restore(); if (CK) chalkStick(ctx, t, o);
   }
+  // v1.54.54 chalk board start / end screens: board + wooden frame, words written on with chalk (left → right) and a chalk stick doing the writing
+  function chalkLook(tl, C) { return (C.look ?? (/^bg_chalk_/.test(tl.scenes?.[0]?.background || '') ? 'chalk' : '')) === 'chalk'; }
+  function chalkPat(col) { const P = (chalkPat.m ||= {}); if (P[col]) return P[col]; const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 96, 96);
+    g.globalCompositeOperation = 'destination-out'; let sd = 11; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.6})`; g.fillRect(r() * 96, r() * 96, 1 + r() * 2.5, 1 + r() * 1.5); }
+    return (P[col] = g.createPattern(c, 'repeat')); }
+  function chalkBg(ctx, o) { const kH = H / 1080; ctx.globalAlpha = o; ctx.drawImage(chalkTex(), 0, 0); const b = 34 * kH; ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, 0, W, b); ctx.fillRect(0, H - b, W, b); ctx.fillRect(0, 0, b, H); ctx.fillRect(W - b, 0, b, H);
+    ctx.strokeStyle = '#5c3a17'; ctx.lineWidth = 6 * kH; ctx.strokeRect(b, b, W - 2 * b, H - 2 * b); ctx.strokeRect(3 * kH, 3 * kH, W - 6 * kH, H - 6 * kH);
+    ctx.fillStyle = '#6e461f'; ctx.fillRect(W * 0.25, H - b - 14 * kH, W * 0.5, 16 * kH); /* the chalk tray with two pieces */ ctx.fillStyle = '#f4f1e6'; ctx.fillRect(W * 0.3, H - b - 24 * kH, 70 * kH, 11 * kH); ctx.fillStyle = '#ffd166'; ctx.fillRect(W * 0.62, H - b - 24 * kH, 55 * kH, 11 * kH);
+    ctx.strokeStyle = chalkPat('#ffd166'); ctx.lineWidth = 4 * kH; for (const [x, y, s] of [[0.1, 0.16, 1], [0.88, 0.2, 0.8], [0.12, 0.8, 0.7], [0.9, 0.78, 1.1]]) { ctx.save(); ctx.translate(W * x, H * y); ctx.beginPath(); for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = (i % 2 ? 14 : 34) * s * kH; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); } ctx.stroke(); ctx.restore(); } }
+  const chalkX = (lt) => W * (0.08 + 0.92 * EASE.soft(clamp((lt - 0.25) / 1.7)));
+  function chalkClip(ctx, lt) { ctx.beginPath(); ctx.rect(0, 0, chalkX(lt), H); ctx.clip(); }
+  function chalkStick(ctx, lt, o) { if (lt < 0.2 || lt > 2.1) return; const kH = H / 1080, x = chalkX(lt), y = H * 0.5 + Math.sin(lt * 17) * H * 0.07; ctx.save(); ctx.globalAlpha = o * Math.min(1, (2.1 - lt) * 4); ctx.translate(x, y); ctx.rotate(-0.7);
+    ctx.fillStyle = '#f4f1e6'; ctx.fillRect(0, -9 * kH, 90 * kH, 18 * kH); ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(0, 3 * kH, 90 * kH, 6 * kH); ctx.fillStyle = '#e9dfc4'; ctx.beginPath(); ctx.ellipse(90 * kH, 0, 5 * kH, 9 * kH, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   function endCard(ctx, tl, t) { const C = tl.edits?.cards?.end || {}; const ES = tl.buildOpts?.endSec; if (ES === 0 || C.off) return; const es = ES == null || ES === '' ? 3.0 : Math.max(1, Math.min(30, +ES));
     const o = EASE.soft(clamp(lerpk(t, tl.duration - es, tl.duration - es + 0.7))); if (o <= 0) return; const F = cardFont(C); const k = Number(C.size) || 1; const msg = C.text ?? tl.story.moral; const fin = C.end ?? 'THE END';
-    bgMotion(ctx, C, (t - (tl.duration - es)) / es, o); ctx.save(); ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = C.color || '#fff'; if (Array.isArray(C.layers)) { ctx.restore(); CB.end = drawLayers(ctx, C.layers, tl.duration - es, tl.duration, t, o); return; } CB.end = [];
-    let y = H / 2; if (msg) { ctx.font = `700 ${Math.round(40 * k)}px ${F}`; const lines = wrap(ctx, msg, W * 0.8); y = H / 2 - (lines.length - 1) * 28 * k; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56 * k)); y += lines.length * 56 * k; }
-    if (fin) { ctx.fillStyle = C.endColor || '#ffd166'; ctx.font = `${Math.round(30 * k)}px ${F}`; ctx.fillText(spaced(fin).replace(/ {3}/g, '   '), W / 2, y + 30 * k); } ctx.restore();
+    const CK = chalkLook(tl, C), lt = t - (tl.duration - es), fs = (c) => (CK ? chalkPat(c) : c), F2 = CK && !C.font ? `"${FONTS.kalam}",${FONT}` : F;
+    bgMotion(ctx, C, (t - (tl.duration - es)) / es, o); ctx.save(); if (CK) chalkBg(ctx, o); else { ctx.globalAlpha = o * (C.bgA ?? 0.85); ctx.fillStyle = C.bg || '#000'; ctx.fillRect(0, 0, W, H); } ctx.globalAlpha = o; ctx.textAlign = 'center'; ctx.fillStyle = fs(C.color || (CK ? '#f6f4ea' : '#fff')); if (Array.isArray(C.layers)) { ctx.restore(); ctx.save(); if (CK) chalkClip(ctx, lt); CB.end = drawLayers(ctx, C.layers, tl.duration - es, tl.duration, t, o); ctx.restore(); if (CK) chalkStick(ctx, lt, o); return; } CB.end = []; if (CK) chalkClip(ctx, lt);
+    let y = H / 2; if (msg) { ctx.font = `700 ${Math.round(40 * k)}px ${F2}`; const lines = wrap(ctx, msg, W * 0.8); y = H / 2 - (lines.length - 1) * 28 * k; lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 56 * k)); y += lines.length * 56 * k; }
+    if (fin) { ctx.fillStyle = fs(C.endColor || '#ffd166'); ctx.font = `${CK ? '700 ' : ''}${Math.round((CK ? 44 : 30) * k)}px ${F2}`; ctx.fillText(CK ? fin : spaced(fin).replace(/ {3}/g, '   '), W / 2, y + 30 * k); } ctx.restore(); if (CK) chalkStick(ctx, lt, o);
   }
 
   // ---------- weather & horror effects ----------

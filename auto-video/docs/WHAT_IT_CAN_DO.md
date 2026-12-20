@@ -616,6 +616,19 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.54 — Comedy timing, doodle transitions, chalk title screens
+
+- **😂 Comedy gags** (Acting step, top of the list; also in Poses):
+  - **🔁 Double take** — the person sees something, looks away calmly, then snaps back with wide eyes, a jolt, hands to the cheeks and a "!" — with a slide-whistle and pop sound.
+  - **💡 Got an idea** — a light bulb pops up over the head, finger goes up, a small hop and a "ding".
+  - **🦗 Awkward silence** — eyes half shut, looking left and right, slow blinks, "…" and a sweat drop, with crickets. The **Awkward silence (everyone)** button does it for all people in the scene at once (one cricket sound).
+  - **🤦 Facepalm** — the hand comes up slowly to the forehead with a soft slap; gloomy lines.
+  - **🧊 Freeze + record scratch** — the picture stops on a close-up of the chosen person, a record-scratch sound plays and a caption comes up (“Haan… ye main hoon.” — type your own words).
+  - New faces **idea** and **awkward**; new sounds **scratch, slide, slidedown** in Sound effects.
+  - Scripts: “double take”, “idea aaya”, “awkward / sannata”, “facepalm / matha pakad” in a reaction line become these moves.
+- **Doodle transitions** (scene → “Into this scene”, and for splits): **🧽 Chalk duster wipe** (a duster rubs the board clean), **📄 Paper tear**, **⭕ Iris circle** (old cartoon ending), **📖 Page turn** (notebook page). Each has its own sound (duster rub, paper rip, slide whistle, page flip). Script words: duster/chalk, tear, iris/circle, page turn.
+- **🖍️ Chalk board start / end screens:** Start / End screen → Look → Chalk board. A wooden-frame board with chalk stars and a chalk tray; the words are written on left to right with a moving chalk stick, in a chalk (handwriting) font with a chalk texture and a yellow underline. It is on by itself when scene 1 uses a chalk background (Look → Normal turns it off). Works with your own layers too.
+
 ## v1.54.53 — Bean doodle pack (faces, walks, Indian looks, chalk rooms)
 
 - **🫘 Doodle faces:** new faces **heart eyes, star eyes, dizzy (spiral eyes + stars going round the head), sobbing (rivers of tears), gloomy (dark lines over the head), panic (shock lines + sweat), blushing (pink lines under the eyes)**. They are in the Face / Poses lists. With **Life & motion → 🫘 Doodle faces** on (on by default for bean), the normal feelings get the doodle extras by themselves: love → heart eyes, excited → star eyes, crying → tear rivers, shocked → shock lines, shy → blush lines, scared → sweat, sad → gloom lines.

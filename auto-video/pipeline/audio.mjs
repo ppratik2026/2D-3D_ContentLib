@@ -4,6 +4,8 @@ import path from 'path';
 // all generated/mixed in code into one track. Free: no samples needed. Music ducks under dialogue.
 import { readWav, writeWav } from './wav.mjs';
 import { dramaLines, laughTimes } from '../remotion/engine/acting.js';
+import { spanOf, DT_SNAP } from '../remotion/engine/pose.js';
+import { transIn } from '../remotion/engine/camfx.js';
 
 const SR = 32000;
 let seed = 12345; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -194,6 +196,14 @@ function wahWah() { const o = new Float32Array(Math.floor(2.6 * SR)); [[0, 62, 0
   for (let i = 0; i < k; i++) { const t = i / SR; const f = mtof(m - 12) * (1 + (j === 3 ? 0.03 * Math.sin(2 * Math.PI * 6 * t) : 0)); ph += f / SR; const wah = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, t / (d * 0.6))); x[i] = ((ph % 1) * 2 - 1) * Math.min(1, t / 0.03, (d - t) / 0.08) * (0.4 + 0.6 * wah); }
   add(o, reson(x, 500 + 700 * 0.5, 2.5), s_, 0.9); add(o, x, s_, 0.15); }); return lowpass(o, 0.4); }
 function tadaa() { const o = new Float32Array(Math.floor(1.8 * SR)); for (const m of [60, 64, 67]) { add(o, tone(mtof(m + 12), 0.18, { type: 'saw', decay: 6, detune: 0.004 }), 0, 0.12); add(o, tone(mtof(m + 12), 1.4, { type: 'saw', decay: 1.6, detune: 0.004 }), 0.2, 0.14); } return lowpass(o, 0.3); }
+// v1.54.54 comedy: record scratch (freeze-frame gag) and slide whistle (double take)
+function scratchSnd() { const d = 0.55, n = Math.floor(d * SR), src = new Float32Array(n); for (let i = 0; i < n; i++) src[i] = noise(); const o = new Float32Array(n); let f = 400;
+  for (let c = 0; c < n; c += 64) { const t = c / SR; const u = t < 0.18 ? t / 0.18 : t < 0.3 ? 1 - (t - 0.18) / 0.12 * 0.8 : 0.2 + (t - 0.3) / 0.25 * 0.9; f = 250 + 2600 * u; const seg = reson(src.subarray(c, Math.min(n, c + 64)), f, 9); for (let i = 0; i < seg.length; i++) o[c + i] = seg[i] * 6 * Math.min(1, t / 0.01) * (t > 0.45 ? Math.max(0, (d - t) / 0.1) : 1); }
+  add(o, popSnd(), 0, 0.4); return scale(o, 0.5); }
+function slideWhistle(up = true) { const d = 0.45, n = Math.floor(d * SR), o = new Float32Array(n); let ph = 0; for (let i = 0; i < n; i++) { const t = i / SR, u = t / d; const f = up ? 600 + 1500 * u * u : 2100 - 1500 * u; ph += 2 * Math.PI * f * (1 + 0.012 * Math.sin(2 * Math.PI * 7 * t)) / SR; o[i] = Math.sin(ph) * Math.min(1, t / 0.02, (d - t) / 0.05) * 0.8; } return o; }
+// v1.54.54 doodle transition sounds: chalk duster rub, paper rip
+function rubSnd(d = 0.6) { const n = Math.floor(d * SR), x = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; x[i] = noise() * (0.5 + 0.5 * Math.abs(Math.sin(2 * Math.PI * 7 * t))) * Math.min(1, t / 0.04, (d - t) / 0.12); } const a = reson(x, 2400, 1.2), b = lowpass(x.slice(), 0.25); for (let i = 0; i < n; i++) a[i] = a[i] * 3 + b[i] * 0.8; return scale(a, 0.5); }
+function ripSnd(d = 0.5) { const n = Math.floor(d * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; const dens = 0.25 + 0.6 * Math.sin(Math.PI * t / d); o[i] = (rnd() < dens * 0.08 ? noise() * 2 : noise() * 0.25) * Math.min(1, t / 0.02, (d - t) / 0.06); } let p = 0; for (let i = 0; i < n; i++) { const h = o[i] - p; p = o[i]; o[i] = h; } return scale(o, 0.5); }
 function popSnd() { const n = Math.floor(0.12 * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = Math.sin(2 * Math.PI * (900 - 3500 * t) * t) * Math.exp(-t * 45); } return o; }
 // tl.mix (timeline editor): { voice, music, sfx: volumes 0..1.5 (0 = mute), mutedLines: [line ids], lineVol: {id: v}, mood, musicWav: file, musicFrom, sceneMusic: {i: wav or "none"}, sfxList: [{t, gen or file, vol}] }
 export function mixAll(tl, mood, outFile) {
@@ -236,7 +246,15 @@ export function mixAll(tl, mood, outFile) {
     if (MX.clean !== false) for (const sc of tl.scenes) for (const e of sc.events || []) { if (e.kind === 'faint') add(mix, boing(), e.t0 + 0.7, 0.32 * g_); if (e.kind === 'slap') add(mix, slapSnd(), e.t0 + (e.t1 - e.t0) * 0.62, 0.6 * g_); if (e.kind === 'fight') for (let x = e.t0 + (e.t1 - e.t0) * 0.4; x < e.t1 - 0.3; x += 0.68) add(mix, hitSnd(), x, 0.45 * g_); }
     for (const a of tl.edits?.acts || []) { const sc = tl.scenes[a.scene]; if (!sc) continue; const t0 = sc.start + (Number(a.at) || 0), t1 = t0 + Math.max(0.4, Number(a.dur) || 1);
       if (a.name === 'slap') add(mix, slapSnd(), t0 + (t1 - t0) * 0.62, 0.6 * g_); else if (a.name === 'punch' || a.name === 'kick') for (let x = t0 + 0.35; x < t1 - 0.1; x += 0.7) add(mix, hitSnd(), x, 0.45 * g_); else if (a.name === 'push') add(mix, whoosh(), t0 + (t1 - t0) * 0.35, 0.3 * g_); }
+    let crEnd = -9; for (const p of [...(tl.edits?.posesTaken ? [] : tl.poses || []), ...(tl.edits?.poses || [])].sort((a_, b_) => (a_.scene - b_.scene) || ((a_.at || 0) - (b_.at || 0)))) { const sc = tl.scenes[p.scene]; if (!sc || !p.anim) continue; const [t0, t1] = spanOf(tl, sc, p); /* v1.54.54 comedy timing poses bring their sound */
+      if (p.anim === 'doubletake') { add(mix, slideWhistle(true), t0 + DT_SNAP - 0.12, 0.28 * g_); add(mix, popSnd(), t0 + DT_SNAP, 0.5 * g_); }
+      else if (p.anim === 'idea') add(mix, ding(), t0 + 0.12, 0.45 * g_);
+      else if (p.anim === 'awkward') { if (t0 < crEnd - 0.5) continue; const L = Math.max(1, t1 - t0); add(mix, scale(crickets(L), 0.5), t0, g_); crEnd = t1; }
+      else if (p.anim === 'facepalm') add(mix, slapSnd(), t0 + 0.62, 0.3 * g_); }
     let lastRun = -9; for (const c of tl.cues || []) if (c.kind === 'run' && c.t - lastRun > 3) { add(mix, whoosh(), c.t - 0.15, 0.3 * g_); lastRun = c.t; } } }
+  { const TS = { chalk: () => rubSnd(0.6), tear: () => ripSnd(0.5), page: () => scale(paperSnd(), 0.5), iris: () => slideWhistle(false) }; const g_ = 0.32 * vol('sfx'); /* v1.54.54 doodle transitions bring their sound */
+    for (let i = 1; i < (tl.scenes || []).length; i++) { const k = transIn(tl, i); if (TS[k]) add(mix, TS[k](), tl.scenes[i].start - (k === 'iris' ? 0.45 : 0.5), g_); }
+    for (const sp of tl.edits?.splits || []) if (TS[sp.kind]) add(mix, TS[sp.kind](), Number(sp.t) - 0.45, g_); }
   const clean = MX.clean !== false; const pre = clean ? mix.slice() : null; /* v1.51 clean sound: only your dialogue, your music and the sounds you add yourself */
   // v1.54.16 room tone: a very soft air bed indoors so silence never sounds dead
   for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`); if (!indoor) continue;
@@ -256,7 +274,7 @@ export function mixAll(tl, mood, outFile) {
   }
   for (const c of tl.cues) if (c.kind === 'thunder') add(mix, thunder(), c.t, 0.55);
   // editor: sound effects dropped on the timeline (library files or built-in sounds)
-  const GEN = { door: () => door(), knock: () => knockSnd(), thud: () => thud(), whoosh: () => whoosh(), sting: () => sting(), slap: () => slapSnd(), boom: () => boom(), bark: () => bark(), meow: () => meow(), cheer: () => cheer(3), clank: () => clank(), gavel: () => gavel(), click: () => metalClick(), screech: () => screech(), brake: () => brake(), cardoor: () => carDoor(true), heartbeat: () => heartbeat(), step: () => step(), thunder: () => thunder(), bell: () => templeBell(2), boing: () => boing(), dhandhan: () => dhanDhan(), laugh: () => laughTrack(2.4), ding: () => ding(), crickets: () => scale(crickets(3), 0.45), wahwah: () => wahWah(), tadaa: () => scale(tadaa(), 0.8), pop: () => popSnd(), alarm: (d) => alarmSnd(d || 4), hum: (d) => humSnd(d || 6), paper: () => paperSnd(), hit: () => tenseHit() };
+  const GEN = { door: () => door(), knock: () => knockSnd(), thud: () => thud(), whoosh: () => whoosh(), sting: () => sting(), slap: () => slapSnd(), boom: () => boom(), bark: () => bark(), meow: () => meow(), cheer: () => cheer(3), clank: () => clank(), gavel: () => gavel(), click: () => metalClick(), screech: () => screech(), brake: () => brake(), cardoor: () => carDoor(true), heartbeat: () => heartbeat(), step: () => step(), thunder: () => thunder(), bell: () => templeBell(2), boing: () => boing(), dhandhan: () => dhanDhan(), laugh: () => laughTrack(2.4), ding: () => ding(), crickets: () => scale(crickets(3), 0.45), wahwah: () => wahWah(), tadaa: () => scale(tadaa(), 0.8), pop: () => popSnd(), alarm: (d) => alarmSnd(d || 4), hum: (d) => humSnd(d || 6), paper: () => paperSnd(), hit: () => tenseHit(), scratch: () => scratchSnd(), slide: () => slideWhistle(true), slidedown: () => slideWhistle(false) };
   for (const c of tl.cues || []) if (c.kind === 'gen' && GEN[c.name]) add(mix, GEN[c.name](c.dur), c.t, c.gain || 0.85); // [SFX: …] from the script
   for (const x of MX.sfxList || []) { let buf = null; if (x.gen && GEN[x.gen]) buf = GEN[x.gen](); else if (x.file) { try { const w = readWav(x.file); const r = w.rate / SR; buf = new Float32Array(Math.floor(w.samples.length / r)); for (let i = 0; i < buf.length; i++) buf[i] = w.samples[Math.floor(i * r)]; } catch {} } if (buf) add(mix, buf, x.t, 0.8 * (Number(x.vol) || 1)); }
   for (const sc of tl.scenes) { const place = tl.backgrounds?.[sc.background]?.place; const a = place ? stageAmbience(PLACE_AMB[place] || 'street', sc.time_of_day === 'night', sc.end - sc.start + 0.6) : ambience(sc.location, sc.time_of_day, sc.end - sc.start + 0.6); for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] *= 0.18 * Math.min(1, t / 0.6, (a.length / SR - t) / 0.6); } add(mix, a, sc.start - 0.3); }

@@ -8,7 +8,18 @@ export function poseAt(tl, sc, id, t) { let best = null;
   for (const p of [...(tl.edits?.posesTaken ? [] : tl.poses || []), ...(tl.edits?.poses || [])]) { if (p.scene !== sc.index || p.char !== id) continue; const [t0, t1] = spanOf(tl, sc, p); if (t < t0 || t >= t1) continue;
     const e = p.blend === 'snap' ? Math.min(0.06, (t1 - t0) / 3) : p.blend === 'slow' ? (t1 - t0) / 2.2 : Math.min(0.35, (t1 - t0) / 3); const k = Math.min(1, (t - t0) / e, (t1 - t) / e); const w = k * k * (3 - 2 * k); let wa = w; if (t - t0 < e * 1.6) { const q = Math.min(1, (t - t0) / (e * 1.6)); wa = q < 0.25 ? -0.12 * Math.sin((Math.PI * q) / 0.25) : (() => { const x = (q - 0.25) / 0.75 - 1; return 1 + 2.70158 * x * x * x + 1.70158 * x * x; })(); } /* v1.31 anticipation (small move back) + overshoot (a bit past, then settle) */
     best = { ...p, w, wa, _t0: t0, _d: t1 - t0 }; }
-  return best; }
+  return best && best.anim ? gagPose(best, t) : best; }
+// v1.54.54 comedy timing poses: the body changes in steps while the pose lasts
+export const DT_SNAP = 0.85; /* double take: the snap back comes this long after the start */
+function gagPose(p, t) { const d = t - p._t0, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  if (p.anim === 'doubletake') { if (d < 0.45) return { ...p, turn: 0, emotion: 'neutral' }; /* 1. sees it, nothing registers */
+    if (d < DT_SNAP - 0.05) { const q = sm((d - 0.45) / 0.18); return { ...p, turn: -0.9 * q, nod: 0.1 * q, emotion: 'neutral', eyes: '' }; } /* 2. looks away, calm */
+    const q = sm((d - DT_SNAP + 0.05) / 0.08), s_ = Math.exp(-(d - DT_SNAP) * 6); /* 3. SNAP back: eyes wide, jolt, hands up */
+    return { ...p, turn: -0.9 + 1.25 * q, lean: -0.45 * q, jump: 0.35 * s_, browUp: 1, mouth: 0.85, eyes: 'wide', emotion: 'shocked', tilt: Math.sin(d * 40) * 0.15 * s_, armF: { ang: 100, ext: 0.6 }, armB: { ang: 100, ext: 0.6 }, hands: 'cheeks', handF: 'palm', handB: 'palm' }; }
+  if (p.anim === 'idea') { const up = sm(d / 0.25); return { ...p, jump: (p.jump || 0) * Math.exp(-d * 4) * up, armF: { ang: 30 + 105 * up, ext: 0.85 } }; }
+  if (p.anim === 'awkward') { const c = Math.floor(d / 1.1) % 3; return { ...p, turn: c === 0 ? -0.6 : c === 1 ? 0.6 : 0, eyes: (d % 1.1) > 0.95 ? 'closed' : 'half', tilt: Math.sin(d * 1.4) * 0.08 }; }
+  if (p.anim === 'facepalm') { const q = sm((d - 0.3) / 0.35); return { ...p, armF: { ang: 20 + 140 * q, ext: 0.35 + 0.5 * (1 - q) }, nod: 0.35 * q, w: p.w }; }
+  return p; }
 export const POSE_PRESETS = {
   hands_up: { label: '🙌 Both hands up', armF: { ang: 142, ext: 1 }, armB: { ang: 142, ext: 1, back: true } },
   wave_high: { label: '👋 One hand up', armF: { ang: 145, ext: 1 } },
@@ -104,6 +115,11 @@ export const POSE_PRESETS = {
   serious: { label: '😐 Serious, standing tall', lean: -0.08, browTilt: 0.5, emotion: 'serious' },
   look_down: { label: '👇 Look down', nod: 0.45, emotion: 'neutral' },
   watch: { label: '👀 Watch / react (face only)' },
+  // v1.54.54 comedy timing: these change over time (see gagPose)
+  double_take: { label: '🔁 Double take (look, look away, snap back!)', anim: 'doubletake', emotion: 'neutral' },
+  idea: { label: '💡 Got an idea! (bulb)', anim: 'idea', armF: { ang: 135, ext: 0.85 }, handF: 'point', emotion: 'idea', jump: 0.25 },
+  awkward: { label: '🦗 Awkward silence (blink, look around)', anim: 'awkward', hands: 'clasp', armF: { ang: 70, ext: 0.4 }, armB: { ang: 70, ext: 0.4 }, emotion: 'awkward' },
+  facepalm: { label: '🤦 Facepalm (slow)', anim: 'facepalm', spotF: 'brow', armF: { ang: 160, ext: 0.35 }, handF: 'palm', nod: 0.35, emotion: 'gloomy' },
   lip_bite: { label: '😬 Biting the lip (nervous)', emotion: 'lip_bite', sweat: 1, hands: 'clasp', armF: { ang: 100, ext: 0.32 }, armB: { ang: 100, ext: 0.32 } } };
 // v1.54.16 hand shapes of the presets ('' = round hand): palm, point, fist, thumb
 { const HS = { hands_up: ['palm', 'palm'], wave_high: ['palm'], point: ['point'], victory: ['fist', 'fist'], shrug: ['palm', 'palm'], arms_open: ['palm', 'palm'], jump: ['palm', 'palm'], surrender: ['palm', 'palm'], namaste: ['palm', 'palm'], stop_hand: ['stop'], salute: ['palm'],
@@ -124,10 +140,11 @@ export const FACE_FX = {
   embarrassed: { base: 'happy', blush: 1, sweat: 1, marks: ['sweat'] }, sleepy: { base: 'sleepy', eyes: 'half', marks: ['zzz'] }, bored: { base: 'bored', eyes: 'half', browUp: -0.3 },
   excited: { base: 'happy', eyes: 'wide', mouth: 0.6, marks: ['sparkle'] }, tongue_out: { base: 'happy', tongue: 1, eyes: 'wink' }, puff_cheeks: { base: 'angry', puff: 1, browTilt: 0.5 }, lip_bite: { base: 'worried', bite: 1, browTilt: -0.4, eyes: 'half' }, determined: { base: 'angry', browTilt: 0.6 }, furious: { base: 'angry', anger: 1, browTilt: 1, mouth: 0.5, marks: ['anger'] },
   /* v1.54.53 doodle faces */ heart_eyes: { base: 'happy', eyeFx: 'heart', blush: 0.7, mouth: 0.3, marks: ['hearts'] }, star_eyes: { base: 'happy', eyeFx: 'star', mouth: 0.55, browUp: 0.6, marks: ['sparkle'] }, dizzy: { base: 'worried', eyeFx: 'spiral', tilt: 0.2, mouth: 0.2, marks: ['orbit'] },
-  sobbing: { base: 'sad', streams: 1, mouth: 0.65, browTilt: -1 }, gloomy: { base: 'sad', browTilt: -0.7, eyes: 'half', marks: ['gloom'] }, panic: { base: 'scared', eyes: 'wide', mouth: 0.8, browUp: 1, sweat: 1, marks: ['shock', 'sweat'] }, blushing: { base: 'happy', blush: 1, blines: 1, eyes: 'closed', tilt: 0.2 } };
+  sobbing: { base: 'sad', streams: 1, mouth: 0.65, browTilt: -1 }, gloomy: { base: 'sad', browTilt: -0.7, eyes: 'half', marks: ['gloom'] }, panic: { base: 'scared', eyes: 'wide', mouth: 0.8, browUp: 1, sweat: 1, marks: ['shock', 'sweat'] }, blushing: { base: 'happy', blush: 1, blines: 1, eyes: 'closed', tilt: 0.2 },
+  /* v1.54.54 comedy */ idea: { base: 'happy', eyes: 'wide', browUp: 1, mouth: 0.35, marks: ['bulb'] }, awkward: { base: 'neutral', eyes: 'half', browTilt: -0.3, marks: ['dots', 'sweat'] } };
 // v1.54.53 doodle extras that bean characters add on their own to the usual feelings (Life & motion → Doodle faces)
 export const DOODLE_ADD = { love: { eyeFx: 'heart' }, excited: { eyeFx: 'star' }, cry: { streams: 1 }, shocked: { marks: ['shock'] }, surprised: { marks: ['shock'] }, shy: { blines: 1 }, embarrassed: { blines: 1 }, scared: { marks: ['sweat'] }, sad: { marks: ['gloom'] } };
-export const FACE_LIST = ['happy', 'serious', 'suspicious', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral', 'laugh', 'cry', 'shy', 'love', 'proud', 'smirk', 'confused', 'disgust', 'shocked', 'nervous', 'embarrassed', 'sleepy', 'bored', 'excited', 'determined', 'furious', 'tongue_out', 'puff_cheeks', 'lip_bite', 'heart_eyes', 'star_eyes', 'dizzy', 'sobbing', 'gloomy', 'panic', 'blushing'];
+export const FACE_LIST = ['happy', 'serious', 'suspicious', 'sad', 'angry', 'surprised', 'scared', 'worried', 'tired', 'neutral', 'laugh', 'cry', 'shy', 'love', 'proud', 'smirk', 'confused', 'disgust', 'shocked', 'nervous', 'embarrassed', 'sleepy', 'bored', 'excited', 'determined', 'furious', 'tongue_out', 'puff_cheeks', 'lip_bite', 'heart_eyes', 'star_eyes', 'dizzy', 'sobbing', 'gloomy', 'panic', 'blushing', 'idea', 'awkward'];
 // look directions for the Faces / looks track (besides looking at a person)
 export const LOOK_DIRS = { camera: '📷 At the camera', up: '⬆ Up (sky / thinking)', down: '⬇ Down (sad / shy)', left: '⬅ Left', right: '➡ Right', around: '🔄 Look around', side_eye: '😒 Side-eye', roll_eyes: '🙄 Roll the eyes' };
 // the face extras of an emotion at weight w, with a pose's own face settings on top
@@ -152,6 +169,7 @@ POSE_WORDS.push([/surrender|haath khade kar|aatmsamarpan/i, 'surrender'], [/kama
   [/neend|sleepy|oongh/i, 'sleepy'], [/chinta|worried|pareshan/i, 'worried'],
   [/pair chhu|charan sparsh|pranam|touches? (his|her|the) feet/i, 'pranam'], [/aashirwad|ashirwad|blesses|blessing/i, 'blessing'], [/kaan pakad|holds? (his|her) ears/i, 'ear_hold'],
   [/sir hila|head wobble|haan ji/i, 'head_wobble'], [/daant|ungli dikha|scold/i, 'scold'], [/shh|chup raho|finger on (his|her) lips/i, 'shh']);
+POSE_WORDS.unshift([/double.?take|palat ke dekh|dobara dekh/i, 'double_take'], [/idea (aaya|aata|aayi|mila)|got an idea|has an idea|bulb jal|tarkeeb (soojhi|sujhi)|\baha!/i, 'idea'], [/awkward|crickets|sannata|chuppi/i, 'awkward'], [/facepalm|matha pakad|maatha pakad/i, 'facepalm']);
 export function presetOf(text) { const k = String(text || '').toLowerCase().replace(/[^a-z_ ]/g, ' ').trim().replace(/\s+/g, '_'); if (POSE_PRESETS[k]) return k; return (POSE_WORDS.find(([re]) => re.test(text || '')) || [])[1] || null; }
 // arm target in shoulder-local units (x forward, y up) for a flat (2D) arm of length L
 export function armTarget(arm, L) { const a = ((arm.ang ?? 0) * Math.PI) / 180, r = L * Math.max(0.25, Math.min(1, arm.ext ?? 1)); return { x: Math.sin(a) * r, y: -Math.cos(a) * r }; }

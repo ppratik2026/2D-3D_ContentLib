@@ -95,7 +95,7 @@ const SFX_GEN = [[/alarm|siren|beep|warning (light|bell)/i, 'alarm'], [/machine|
 const MOOD = [[/romantic|love|pyaar/i, 'romance'], [/horror|creepy|darr|scary/i, 'horror'], [/suspense|tense|thrill|drone|dark/i, 'thriller'], [/comic|funny|comedy|playful/i, 'comedy'], [/sad|emotional|melanchol|piano|dukh|violin/i, 'drama'], [/energetic|upbeat|motivat|inspir|victory|fast/i, 'motivational'], [/kids|cartoon/i, 'kids'], [/crime|investigat/i, 'crime']];
 const SPEED = [[/super.?slow|very slow|bahut slow/i, 'superslow'], [/slow.?mo|slow motion|high.?frame|slow-motion|dheere/i, 'slow'], [/speed.?ramp|ramp/i, 'ramp'], [/freeze/i, 'freeze']];
 const speedOf = (s) => (SPEED.find(([re]) => re.test(s || '')) || [])[1];
-const TRANS = [[/whip/i, 'whip'], [/zoom/i, 'zoom'], [/glitch/i, 'glitch'], [/match/i, 'match'], [/white|flash/i, 'white'], [/wipe/i, 'wipe'], [/fade|dissolve/i, 'fade'], [/smash|hard cut|\bcut\b/i, 'cut']];
+const TRANS = [[/duster|chalk/i, 'chalk'], [/paper tear|tear|phat/i, 'tear'], [/iris|circle/i, 'iris'], [/page (turn|flip)|panna/i, 'page'], [/whip/i, 'whip'], [/zoom/i, 'zoom'], [/glitch/i, 'glitch'], [/match/i, 'match'], [/white|flash/i, 'white'], [/wipe/i, 'wipe'], [/fade|dissolve/i, 'fade'], [/smash|hard cut|\bcut\b/i, 'cut']];
 const transOf = (s) => (TRANS.find(([re]) => re.test(s || '')) || [])[1];
 const TXS = [[/lower.?third|name.?strip|\bname\b/i, 'lower_third'], [/chapter/i, 'chapter'], [/location|super|place|time.?stamp/i, 'location'], [/news|breaking/i, 'news'], [/comic|boom|\bpop\b/i, 'comic'], [/neon/i, 'neon'], [/note|handwrit/i, 'note'], [/quote/i, 'quote'], [/digital|timer|score|clock/i, 'digital'],
   [/kinetic|word/i, 'kinetic'], [/glitch/i, 'glitch'], [/sticker|emoji/i, 'sticker'], [/caption/i, 'caption'], [/hindi|gold/i, 'hindi'], [/sport/i, 'sports'], [/outline|youtube|bold/i, 'outline'], [/thought|soch/i, 'thought'], [/title|heading/i, 'title']];
@@ -244,6 +244,7 @@ function reactOf(x) { const r = { preset: null, emotion: null, gesture: null };
   if (/picks? up|takes? out|holds?|scans?|inspects?|rotates?|raises them|reads?/i.test(x) && /paper|record|document|report|file|bag|photo|evidence|note|letter/i.test(x)) r.gesture = 'file';
   else if (/places?[^.]{0,40}(on|onto) the (desk|board|table)|puts? (\w+ ){0,3}down|sets? (\w+ ){0,3}down/i.test(x) && !r.preset) r.gesture = 'put_down';
   else if (/\bnods?\b/i.test(x)) r.gesture = 'nod';
+  { const gp = presetOf(x); if (['double_take', 'idea', 'awkward', 'facepalm'].includes(gp)) r.preset = gp; } /* v1.54.54 comedy timing poses */
   if (r.emotion === 'nervous' && !r.preset) r.preset = 'nervous'; if (r.emotion === 'shocked' && !r.preset) r.preset = 'shocked';
   if (r.preset === 'watch_side') { r.preset = 'watch'; r.known = true; } if (!r.preset && (!r.gesture || r.emotion)) r.preset = 'watch'; return r; }
 
