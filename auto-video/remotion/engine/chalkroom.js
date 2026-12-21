@@ -125,6 +125,14 @@ export const ITEMS = {
 };
 // the moving parts (drawn every frame in the video; in the builder picture they are drawn still)
 export const LIVE = {
+  // v1.54.61 the fridge door swings open (light inside, bottles); the stove burners flicker when someone cooks
+  fridge(b, it, st) { const k = Math.max(0, Math.min(1, st.fridge || 0)); if (k <= 0.01) return; const s = it.s || 1, w = 210 * s, h = 470 * s, x0 = it.x - 220 * s / 2, top = FLOOR - h, mid = FLOOR - h * 0.66;
+    b.rect(x0 + 8, top + 8, x0 + w - 8, mid - 4, WHITE, 4, [235, 245, 255], 255); for (const f of [0.45, 0.8]) b.line([[x0 + 14, top + (mid - top) * f], [x0 + w - 14, top + (mid - top) * f]], WHITE, 3);
+    const cs = [RED, GREEN, ORANGE, BLUE]; for (let i = 0; i < 4; i++) { const bx = x0 + 30 * s + i * 42 * s, by = top + (mid - top) * 0.45; b.rect(bx, by - 52 * s, bx + 24 * s, by - 2, WHITE, 3, cs[i], 255); } b.circle(x0 + w * 0.35, top + (mid - top) * 0.8 - 22 * s, 22 * s, WHITE, 3, YEL, 180, 360, 9);
+    const dw = w * (1 - 0.82 * k); b.rect(x0 - dw * 0.35 * k, top, x0 - dw * 0.35 * k + dw, mid, WHITE, 5, COLS[it.c] || [200, 210, 225], 255); b.line([[x0 - dw * 0.35 * k + 14, top + 40], [x0 - dw * 0.35 * k + 14, top + 110]], WHITE, 4); },
+  kitchen(b, it, st) { const k = Math.max(0, Math.min(1, st.stove || 0)); if (k <= 0.01) return; const s = it.s || 1, w = 700 * s, x0 = it.x - 700 * s / 2, top = FLOOR - 250, gx = x0 + w * 0.25, t = st.t || 0;
+    for (const d of [-45, 45]) { const fl = 0.75 + 0.25 * Math.sin(t * 17 + d); for (let j = -2; j <= 2; j++) b.line([[gx + d + j * 9, top - 30], [gx + d + j * 7, top - 30 - (18 + 10 * ((j + 3) % 2)) * fl * k]], [255, 140 + 40 * ((j + 2) % 2), 40], 4, 0.3); }
+    b.circle(gx - 45, top - 58, 40, WHITE, 5, [120, 120, 130], 180, 360, 30); for (let j = 0; j < 3; j++) { const ph = (t * 0.6 + j / 3) % 1; b.circle(gx - 45 + Math.sin((ph + j) * 6) * 12, top - 100 - ph * 120, 10 + ph * 18, [230, 230, 240], 2, null, 0, 360, 10); } },
   fan(b, it, st) { const x = it.x, a0 = st.fan || 0; const bl = [0, 1, 2].map((j) => { const a = a0 + j * 2.0944; return { c: Math.cos(a), s: Math.sin(a) }; }).sort((p, q) => p.s - q.s);
     for (const { c, s } of bl) { if (s >= 0) continue; b.circle(x + 70 * c, 103 + 3 * s, 10 + 64 * Math.abs(c), WHITE, 3, [170, 170, 182], 0, 360, 11 + 3 * s); }
     b.circle(x, 100, 26, WHITE, 5, [150, 150, 160], 0, 360, 14);
@@ -217,9 +225,9 @@ export function liveRoom(L, baseImg, w = 1280, h = 720) {
   const lampG = dry.glows.filter((x) => x[4] === 'lamp'), tvG = dry.glows.filter((x) => x[4] === 'tv');
   const lampL = lampG.length ? glowLayer(lampG, w, h, Math.round(25 * k)) : null, tvL = tvG.length ? glowLayer(tvG, w, h, Math.round(25 * k)) : null;
   const pen = new Chalk(night, w, h); const moving = items.filter((it) => LIVE[it.k] && it.k !== 'tv'); const tvs = items.filter((it) => it.k === 'tv'); let last = '';
-  const has = { fan: items.some((it) => it.k === 'fan'), tv: tvs.length > 0, lamp: lampG.length > 0, clock: items.some((it) => it.k === 'clock'), door: items.some((it) => it.k === 'door') };
+  const has = { fridge: items.some((it) => it.k === 'fridge'), stove: items.some((it) => it.k === 'kitchen'), fan: items.some((it) => it.k === 'fan'), tv: tvs.length > 0, lamp: lampG.length > 0, clock: items.some((it) => it.k === 'clock'), door: items.some((it) => it.k === 'door') };
   function update(st) {
-    const dark = 1 - Math.max(0, Math.min(1, st.lights ?? 1)); const key = [has.fan ? Math.round((st.fan || 0) * 40) : 0, has.clock ? Math.floor(st.t || 0) : 0, has.tv && st.tv > 0 ? Math.floor((st.t || 0) * 15) : 0, (st.tv || 0).toFixed(2), dark.toFixed(2), JSON.stringify(st.doors || {})].join('|');
+    const dark = 1 - Math.max(0, Math.min(1, st.lights ?? 1)); const key = [has.fan ? Math.round((st.fan || 0) * 40) : 0, has.clock ? Math.floor(st.t || 0) : 0, has.tv && st.tv > 0 ? Math.floor((st.t || 0) * 15) : 0, (st.tv || 0).toFixed(2), dark.toFixed(2), JSON.stringify(st.doors || {}), has.fridge ? (st.fridge || 0).toFixed(2) : 0, has.stove && st.stove > 0.01 ? Math.floor((st.t || 0) * 12) + ':' + st.stove.toFixed(2) : 0].join('|');
     if (key === last) return false; last = key;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(baseImg, 0, 0, w, h);
     pen.reset(); for (const it of moving) { pen.seed((it.id || it.k) + 'live'); LIVE[it.k](pen, it, st); } pen.paint(g, night ? 0.8 : 1);
@@ -233,15 +241,21 @@ export function liveRoom(L, baseImg, w = 1280, h = 720) {
 
 // ---- what the room does at time t (pure: used by the engine and by the sound mixer) ----
 // events: the scene's story actions ({ kind: 'gesture', name, t0, t1 }); the switch is pressed a little after the gesture starts
-export const ROOM_ACTS = ['tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off'];
+export const ROOM_ACTS = ['tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close'];
+// v1.54.61 a story action done AT a thing in the room: the person walks there first (only if the room has that thing)
+export const PROP_PLACE = { fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
 export const pressAt = (e) => e.t0 + Math.min(0.55, (e.t1 - e.t0) * 0.45);
-export function roomSwitches(L, events) { const items = L?.items || []; const S = { tv: [], lights: [], fan: [] }; const init = { tv: items.some((it) => it.k === 'tv' && it.on) ? 1 : 0, lights: 1, fan: items.some((it) => it.k === 'fan') && !items.some((it) => it.k === 'fan' && it.on === false) ? 1 : 0 };
-  for (const e of events || []) if (e.kind === 'gesture' && ROOM_ACTS.includes(e.name)) { const [what, v] = e.name.split('_'); S[what].push([pressAt(e), v === 'on' ? 1 : 0]); }
+export function roomSwitches(L, events) { const items = L?.items || []; const S = { tv: [], lights: [], fan: [], fridge: [], stove: [] }; const init = { tv: items.some((it) => it.k === 'tv' && it.on) ? 1 : 0, lights: 1, fan: items.some((it) => it.k === 'fan') && !items.some((it) => it.k === 'fan' && it.on === false) ? 1 : 0 };
+  for (const e of events || []) { if (e.kind !== 'gesture') continue; if (e.name === 'fridge_open') { S.fridge.push([pressAt(e), 1]); if (!(events || []).some((x) => x.name === 'fridge_close' && x.t0 > e.t0)) S.fridge.push([e.t1 + 0.6, 0]); continue; } if (e.name === 'fridge_close') { S.fridge.push([pressAt(e), 0]); continue; }
+    if ((e.name === 'cook' || e.name === 'chop') && items.some((it) => it.k === 'kitchen')) { if (e.name === 'cook') { S.stove.push([e.t0 + 0.3, 1]); S.stove.push([e.t1 + 0.5, 0]); } continue; }
+    if (ROOM_ACTS.includes(e.name)) { const [what, v] = e.name.split('_'); S[what].push([pressAt(e), v === 'on' ? 1 : 0]); } }
   for (const k of Object.keys(S)) S[k].sort((a, b) => a[0] - b[0]); return { S, init }; }
 const valAt = (list, v0, t, ramp) => { let v = v0, from = v0, at = -1e9; for (const [ti, to] of list) { if (ti > t) break; from = v; v = to; at = ti; } if (ramp <= 0 || at < -1e8) return v; return from + (v - from) * sm(at, at + ramp, t); };
 export function roomStateAt(L, sw, t, t0) { const { S, init } = sw; const fanSpeed = (x) => valAt(S.fan, init.fan, x, 1.8);
   let a = 0; if (init.fan || S.fan.length) { const dt = 1 / 30; for (let x = t0; x < t; x += dt) a += fanSpeed(x) * Math.min(dt, t - x) * 7.5; }
-  return { t: t - t0, fan: a, fanSpeed: fanSpeed(t), lights: valAt(S.lights, init.lights, t, 0.12), tv: valAt(S.tv, init.tv, t, 0.3) }; }
+  return { t: t - t0, fan: a, fanSpeed: fanSpeed(t), lights: valAt(S.lights, init.lights, t, 0.12), tv: valAt(S.tv, init.tv, t, 0.3), fridge: valAt(S.fridge || [], 0, t, 0.45), stove: valAt(S.stove || [], 0, t, 0.4) }; }
+// v1.54.61 where a person stands to use a thing (fridge, stove, TV): marks next to the seats
+export function propSpots(L) { const out = []; for (const it of L?.items || []) { const s = it.s || 1; if (it.k === 'fridge') out.push({ type: 'fridge', x: (it.x + 175 * s) / W, y: 0.88, face: -1 }); else if (it.k === 'kitchen') out.push({ type: 'stove', x: (it.x - 700 * s / 2 + 700 * s * 0.25 + 175) / W, y: 0.88, face: -1 }); /* beside the stove, so the flame shows */ else if (it.k === 'tv') out.push({ type: 'tv', x: (it.x - 330 * s) / W, y: 0.88, face: 1 }); } return out.map((m) => ({ ...m, x: Math.max(0.04, Math.min(0.96, m.x)) })); }
 
 // ---- ready-made starting rooms ----
 export const START = {

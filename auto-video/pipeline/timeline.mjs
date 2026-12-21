@@ -8,8 +8,10 @@ const DUR = { enter: 3.0, exit: 2.6, run_exit: 1.6, walk_to: 2.2, sit: 1.1, stan
   go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4 };
 const GESTURE = ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'drink', 'phone', 'look_around',
   'hands_up', 'salute', 'namaste', 'cry', 'examine', 'test_tube', 'torch', 'read', 'file', 'write', 'gavel', 'clap', 'angry',
-  'cook', 'chop', 'eat', 'serve', 'sweep', 'aarti', 'pray', 'dance', 'knock', 'shiver', 'type', 'umbrella', 'pichkari', 'sparkler', 'diya', 'gulal', 'salaam', 'hold_cup', 'cower', 'sip', 'put_down', 'scroll_phone', 'tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off'];
-const LONG = { tv_on: 1.4, tv_off: 1.4, lights_off: 1.4, lights_on: 1.4, fan_on: 1.4, fan_off: 1.4, scroll_phone: 4, sip: 3.4, drink: 3.4, hold_cup: 3, cower: 3, put_down: 1.2, cook: 5, chop: 4, eat: 4, sweep: 4, aarti: 4, dance: 5, type: 4, pray: 3, umbrella: 8, pichkari: 5, sparkler: 6, diya: 5, gulal: 4 };
+  'cook', 'chop', 'eat', 'serve', 'sweep', 'aarti', 'pray', 'dance', 'knock', 'shiver', 'type', 'umbrella', 'pichkari', 'sparkler', 'diya', 'gulal', 'salaam', 'hold_cup', 'cower', 'sip', 'put_down', 'scroll_phone', 'tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close', 'doorbell', 'write_board'];
+// v1.54.61 actions done AT a thing in the room: the person first walks there (dropped in finalize if the room has no such thing)
+const PROP_PLACE = { fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
+const LONG = { fridge_open: 2.2, fridge_close: 1.4, doorbell: 2.2, write_board: 4, tv_on: 1.4, tv_off: 1.4, lights_off: 1.4, lights_on: 1.4, fan_on: 1.4, fan_off: 1.4, scroll_phone: 4, sip: 3.4, drink: 3.4, hold_cup: 3, cower: 3, put_down: 1.2, cook: 5, chop: 4, eat: 4, sweep: 4, aarti: 4, dance: 5, type: 4, pray: 3, umbrella: 8, pichkari: 5, sparkler: 6, diya: 5, gulal: 4 };
 const VEH = ['car', 'taxi', 'police_jeep', 'ambulance', 'auto', 'van', 'bike', 'scooter', 'cycle', 'horse', 'boat', 'train', 'helicopter', 'plane'];
 const ANIMALS = ['dog', 'cow', 'horse', 'goat', 'cat', 'elephant', 'birds', 'monkey', 'tiger'];
 const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 2.0, neigh: 1.8, graze: 4, sit: 1.2, follow: 3.0, fly: 6, bleat: 1.6, meow: 1.2, trumpet: 2.2, jump: 2.4, chatter: 1.6, roar: 2.2 };
@@ -95,6 +97,7 @@ export function buildTimeline(story, opts) { MVC = null;
       } else if (b.type === 'action' && (b.action === 'move' || (b.move && !GESTURE.includes(b.action)))) { // v1.47 library move (3D bodies)
         const m = resolveMove(b.move || b.name, MVC ||= movesCatalog()); if (m && b.char) events.push({ kind: 'gesture', name: `mv:${m.pack}/${m.id}`, char: b.char, target: b.target || null, d: Math.max(0.8, Math.min(20, Number(b.seconds) || (m.loop ? 3 : m.dur + 0.3))), overlap: true });
       } else if (GESTURE.includes(b.action)) {
+        if (stage && b.char && PROP_PLACE[b.action] && b.walk !== false) events.push({ kind: 'go_to', char: b.char, place: PROP_PLACE[b.action], soft: true, rel: true, d: 2.0 });
         events.push({ kind: 'gesture', name: b.action, char: b.char, d: Math.max(1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
       }
     }
@@ -157,6 +160,15 @@ function director(sc, l, n, prev, story) {
 
 // Second pass once every line has a duration: lay out the real times.
 export function finalize(tl) {
+  { const has = (sc, pl) => { const b = tl.backgrounds?.[sc.background]; if (!b) return false; if ((b.seats || []).some((m) => m.type === pl)) return true; const k = { fridge: 'fridge', stove: 'kitchen', tv: 'tv', door: 'door' }[pl]; return !!k && (b.builder?.items || []).some((it) => it.k === k); };
+    for (const sc of tl.scenes) if (sc._events) sc._events = sc._events.filter((e) => !(e.kind === 'go_to' && e.soft && !has(sc, e.place))); } /* v1.54.61 no fridge in this room: no walk to it */
+  /* v1.54.61 rooms of one home, one after the other: whoever is in both scenes leaves the first room through its door and comes into the next through that room's door (Life & motion → off) */
+  if (tl.mode === 'stage' && tl.edits?.linkRooms !== false) for (let i = 1; i < tl.scenes.length; i++) { const A = tl.scenes[i - 1], B = tl.scenes[i]; if (!A._events || !B._events || B._linked) continue;
+    const door = (b) => !!(b?.builder && !b.builder.out && (b.builder.items || []).some((it) => it.k === 'door')); if (A.background === B.background || !door(tl.backgrounds?.[A.background]) || !door(tl.backgrounds?.[B.background])) continue;
+    const firstLine = (c) => { const k = B._events.findIndex((e) => e.kind === 'line' && e.ref?.char === c); return k < 0 ? 1e9 : k; };
+    const who = (B.initial || []).filter((c) => (A.cast || []).includes(c) && !(A.standing || []).includes(c)).sort((x, y) => firstLine(x) - firstLine(y)).slice(0, 2); if (!who.length) continue; B._linked = true;
+    for (const c of who) { if (!A._events.some((e) => e.char === c && (e.kind === 'exit' || e.kind === 'run_exit'))) A._events.push({ kind: 'exit', char: c, rel: true, d: DUR.exit, link: true });
+      B.initial = B.initial.filter((x) => x !== c); } B._events.unshift(...who.map((c) => ({ kind: 'enter', char: c, rel: true, d: DUR.enter, link: true }))); }
   tl.cards = []; tl.blacks = []; tl.texts = []; tl.poses = [];
   let t = titleSecOf(tl.buildOpts); const shots = []; const cues = [];
   for (const sc of tl.scenes) {

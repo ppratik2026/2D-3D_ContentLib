@@ -216,6 +216,10 @@ function gesture(name, kk, t, ph, P) {
     case 'twirl_mustache': { const a_ = t * 9; g.F = { x: mouth.x + 0.02 * s + Math.cos(a_) * 0.012 * s, y: mouth.y + 0.035 * s + Math.sin(a_) * 0.01 * s }; g.face = 'proud'; g.tilt = -0.06; break; }
     case 'wave': g.F = T(0.08 + Math.sin(t * 10) * 0.07, 0.38); g.face = 'happy'; break;
     case 'point': g.F = T(0.46, 0.06); break;
+    case 'fridge_open': { const pl = sm(0.15, 0.35, ph) * (1 - sm(0.45, 0.6, ph)); g.F = T(0.46 - 0.1 * sm(0.3, 0.45, ph), 0.02); g.B = T(0.1, -0.3); g.tilt = 0.06 - 0.08 * pl; break; } /* v1.54.61 pull the fridge door, look inside */
+    case 'fridge_close': { const pu = sm(0.2, 0.5, ph); g.F = T(0.3 + 0.18 * pu, 0.0); g.tilt = 0.08 * pu; break; }
+    case 'doorbell': { const pr = sm(0.2, 0.35, ph) * (1 - sm(0.5, 0.65, ph)); g.F = T(0.42 + 0.04 * pr, 0.28); g.tilt = 0.04; break; }
+    case 'write_board': g.F = T(0.4 + Math.sin(t * 9) * 0.04, 0.42 + Math.sin(t * 5) * 0.05); g.B = T(0.12, -0.25); g.tilt = 0.05; break;
     case 'tv_on': case 'tv_off': { const pr = sm(0.3, 0.45, ph) * (1 - sm(0.6, 0.8, ph)); g.F = T(0.44 + 0.03 * pr, -0.02); g.tilt = 0.05; break; } /* v1.54.57 remote at the TV */
     case 'lights_off': case 'lights_on': case 'fan_on': case 'fan_off': { const up = sm(0, 0.3, ph) * (1 - sm(0.75, 1, ph)); g.F = T(0.38 + 0.04 * sm(0.3, 0.45, ph), 0.14 * up); break; } /* the switch on the wall */
     case 'think': g.F = { x: mouth.x - 0.02 * s, y: mouth.y - 0.06 * s }; g.tilt = 0.12; break;

@@ -21,7 +21,7 @@ export function storyEvents(tl, sc) {
   const H = new Set(hid), S = new Set(solo); const M = Object.fromEntries(mv.filter(([k, m]) => { const e = (sc.events || [])[+k.split('|')[1]]; return e && m && (Math.abs(sc.start + (+m.at) - e.t0) > 0.04 || (m.dur != null && Math.abs(+m.dur - ((e.t1 ?? e.t0 + 1) - e.t0)) > 0.04)); }));
   // 1) groups on the story's own timing: an entry that starts when the one before it ends (or at the same time)
   const grpOf = new Map(); let cur = null;
-  if (E.groupWalk !== false) src.forEach((e, i) => { if (!GK.has(e.kind) || H.has(pre + i) || S.has(pre + i)) { if (e.kind !== 'gesture' && !LEAD.has(e.kind) && !GK.has(e.kind)) cur = null; return; }
+  if (E.groupWalk !== false) src.forEach((e, i) => { if (!GK.has(e.kind) || e.link || H.has(pre + i) || S.has(pre + i)) { /* v1.54.61 room-to-room walks go one by one, through the door */ if (e.kind !== 'gesture' && !LEAD.has(e.kind) && !GK.has(e.kind)) cur = null; return; }
     const last = cur && src[cur[cur.length - 1]];
     if (last && last.kind === e.kind && (Math.abs(e.t0 - last.t1) < 0.06 || Math.abs(e.t0 - last.t0) < 0.06) && !cur.some((j) => src[j].char === e.char)) cur.push(i); else { cur = [i]; }
     grpOf.set(i, cur); });

@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.61 — Using things in a room, rooms joined by doors, old rooms move, 2 new scene checks
+
+- **Using things in a room (chalk rooms you built):** new story actions `fridge_open` / `fridge_close`, `doorbell`, `write_board`. With these and `cook` / `chop`, the person first walks to the thing, but only if the room has it: the fridge, the stove in the kitchen platform, the door, the board. The fridge door swings open (light, bottles and a bowl inside) and closes again by itself after a moment if the story doesn't close it. When someone cooks, the stove flames flicker and steam rises from the pot; the cook stands beside the stove so the flame shows. Sounds: the fridge seal and hum, a soft thud when it closes, the doorbell ding-dong, sizzling on the stove. They are in the editor palette (Room) and the AI story knows them.
+- **Rooms of one home joined by doors:** when two scenes in a row are two different built rooms that both have a door, whoever is in both scenes leaves the first room through its door and walks into the next room through that room's door. To stop it for one scene, delete that walk on the timeline like any story action.
+- **Old rooms move too:** rooms built before v1.54.57 had no moving parts. Now the fan turns, the clock ticks and the TV and lights work in them too, with no need to save them again.
+- **Video Doctor, 2 new checks:** *Nothing to sit on* (someone sits or lies down where there is no chair, sofa, bench or bed; Fix leaves that action out) and *Night scene, day picture* (or the other way round; Fix uses the night or day copy of the place).
+
 ## v1.54.60 — Crowd sounds, weather in chalk places, traffic, 5 more festivals
 
 - **👥🔊 The chalk crowd has its own sound** (it plays even with clean sound; Life & motion → **Room, crowd & weather sounds**, 0 = off):

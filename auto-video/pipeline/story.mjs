@@ -167,7 +167,7 @@ function actionHelp(stage) { let mv = ''; try { mv = movesHelp(); } catch {} ret
 ${mv}
 - "enter"/"exit"/"run_exit" = comes in / leaves; "sit"/"stand"; "walk_to" needs "target" = another character id.
 - Gestures: wave, nod, laugh, point, think, shock, drink, phone, look_around, hands_up, salute, namaste, cry, angry, clap, examine (magnifying glass), test_tube (lab), torch (flashlight at night), read/file (reads a file), write (notes), gavel (judge).
-- Room (in a room made with the chalk room builder: TV, lamp, fan): tv_on / tv_off (remote), lights_off / lights_on (switch — the room goes dark at night), fan_on / fan_off.
+- Room (in a room made with the chalk room builder: TV, lamp, fan): tv_on / tv_off (remote), lights_off / lights_on (switch — the room goes dark at night), fan_on / fan_off. Using things in a room (the person walks there first if the room has it): fridge_open / fridge_close (kitchen fridge), cook / chop (at the stove), doorbell (rings the bell at the door), write_board (writes on the classroom board).
 - Daily life (optional "seconds"): cook (pan at the stove), chop (vegetables), eat, serve (tray with tea), sweep (broom), aarti (temple thali), pray, dance, knock (door), shiver (cold / fear), type (laptop), sleep (lies down asleep; "stand" wakes up). Kitchen/shop/lab: use {"action":"go_to","place":"counter"} first.
 - With another person ("target" = their id): hug, fight, push, slap, give (optional "item":"gift|money").
 - Two-wheelers and horse riding use the vehicle actions with "vehicle":"bike|scooter|cycle|horse" (drive_in / get_in / get_out / drive_away; a thief can run away on a bike in a car_chase).
