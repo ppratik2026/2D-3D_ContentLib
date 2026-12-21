@@ -163,6 +163,7 @@ async function pump() {
     if (r.review) { Object.assign(job, { status: 'review', plan: r.plan, story: r.story, title: r.story.title, msg: 'Plan ready — check characters, backgrounds and props', progress: 0 }); job.stages.story.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     STAGES.forEach((k) => (job.stages[k].state = 'done'));
     Object.assign(job, { status: 'done', folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
+    try { const T = JSON.parse(fs.readFileSync(path.join(r.folder, 'timeline.json'), 'utf8')); if (T.edits?.render?.vertical) { job.msg = 'Making the 9:16 copy…'; broadcast(true); await makeShortFor(r.folder, { start: 0, dur: 0, mode: 'follow', subs: true }); job.msg = 'Done — with a 9:16 copy in the shorts folder'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
   } catch (e) {
     if (job.run !== myRun) return;
     const msg = String(e.message || e);
@@ -183,7 +184,7 @@ ipcMain.handle('render:chunk', (e, pos, data) => sessions.get(e.sender.id)?.chun
 ipcMain.on('render:progress', (e, f, n, secs) => sessions.get(e.sender.id)?.progress(f, n, secs));
 ipcMain.on('render:done', (e, info) => sessions.get(e.sender.id)?.done(info));
 ipcMain.on('render:fail', (e, msg) => sessions.get(e.sender.id)?.fail(msg));
-function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null }) {
+function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null }) {
   return new Promise((resolve, reject) => {
     const win = new BrowserWindow({ show: false, width: 1280, height: 720, webPreferences: { preload: path.join(APP_DIR, 'app', 'render', 'preload.cjs'), backgroundThrottling: false } });
     const id = win.webContents.id; const tmp = out + '.video.mp4'; const fd = fs.openSync(tmp, 'w'); let finished = false;
@@ -192,11 +193,11 @@ function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal,
     win.webContents.on('render-process-gone', (_e, d) => end(new Error('Renderer crashed: ' + d.reason)));
     win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) console.log('[render]', msg); });
     sessions.set(id, {
-      ready: () => win.webContents.send('render:job', { tl, only, range }),
+      ready: () => win.webContents.send('render:job', { tl, only, range, track }),
       chunk: (pos, data) => { const b = Buffer.from(data.buffer || data, data.byteOffset || 0, data.byteLength); fs.writeSync(fd, b, 0, b.length, pos); },
       progress: (f, n, secs) => onProgress(f / n, f, secs),
       fail: (msg) => end(new Error(msg)),
-      done: async (info) => { if (only) return end(null, info); try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
+      done: async (info) => { if (only || track) { if (track) fs.rmSync(tmp, { force: true }); return end(null, info); } try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
         try { await ffmpeg(['-y', '-i', tmp, '-i', mixFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]); fs.rmSync(tmp, { force: true }); end(null, info); }
         catch (e) { end(e); } },
     });
@@ -253,6 +254,15 @@ async function importChars(paths, meta, e) { const out = [];
   return out; }
 const syncEleven = () => { try { const k = dec(readSettings().eleven?.key || {}); if (k) process.env.AV_ELEVEN_KEY = k; else delete process.env.AV_ELEVEN_KEY; } catch {} }; /* the voice engine reads the ElevenLabs key from here */
 const vDir = (dir) => path.join(OUTPUT, path.basename(String(dir || '')));
+// v1.54.62 a 9:16 copy: 'follow' first asks the renderer where the person talking is (every half second), then the crop glides after them
+async function makeShortFor(folder, o, onP = () => {}) { let track = null;
+  if (o.mode === 'follow') { const T = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')); let br = {}; try { br = JSON.parse(fs.readFileSync(path.join(folder, 'brand.json'), 'utf8')); } catch {} const branded = shortsLib.sourceOf(folder, o.subs !== false).endsWith('final.mp4'); const off = branded && br.intro ? br.introSec || 3 : 0;
+    const end = o.dur > 0 ? o.start + o.dur : 1e9; const L = (T.lines || []).filter((l) => l.char && l.char !== 'narrator' && l.end + off > o.start && l.start + off < end);
+    const at = []; for (const [k, l] of L.entries()) { const n = Math.max(1, Math.round((l.end - l.start) / 1.5)); for (let m = 0; m < n; m++) at.push({ k, t: l.start + ((m + 0.5) * (l.end - l.start)) / n }); } /* a long line: a few looks, in case they walk while talking */
+    onP(0.01, 'Finding who talks…'); fs.mkdirSync(path.join(folder, 'shorts'), { recursive: true });
+    const info = at.length ? await chromeRender({ tl: T, out: path.join(folder, 'shorts', '.track.mp4'), track: at.map((a) => a.t), onProgress: () => {} }) : { track: [] };
+    track = at.map((a, i) => { const l = L[a.k]; const n = at.filter((b) => b.k === a.k); const j = n.indexOf(a); const t0 = j === 0 ? l.start : a.t - 0.75; return { t0: t0 + off - o.start, t1: (j === n.length - 1 ? l.end : a.t + 0.75) + off - o.start, x: info.track?.[i] ?? null }; }); }
+  return shortsLib.makeShort({ ffmpegPath, folder, ...o, track, onProgress: (p) => onP(p) }); }
 const edWork = (id) => path.join(OUTPUT, '.work', id);
 const edSnap = (id, tl, force) => { const d = path.join(edWork(id), 'history'); fs.mkdirSync(d, { recursive: true }); const E = tl.edits || {}; const body = { edits: E, mix: tl.mix || {}, chars: tl.story?.characters, bgs: (tl.scenes || []).map((s) => s.background) }; const txt = JSON.stringify(body);
   const list = fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort(); if (!force && list.length) { try { const last = JSON.parse(fs.readFileSync(path.join(d, list[list.length - 1]), 'utf8')); delete last.when; delete last.n; if (JSON.stringify(last) === txt) return; } catch {} }
@@ -308,8 +318,8 @@ const H = {
   // ---- Shorts ----
   'shorts:suggest': (o) => shortsLib.suggest(vDir(o.dir), Number(o.len) || 45),
   'shorts:list': (dir) => shortsLib.listShorts(vDir(dir)).map((f) => ({ name: f, url: `av://videos/${encodeURIComponent(path.basename(dir))}/shorts/${encodeURIComponent(f)}?${Date.now()}` })),
-  'shorts:make': async (o, e) => { e.sender.send('busy', { title: 'Making the Short', label: 'Cutting and framing 9:16…', i: 0, n: 100 });
-    try { await shortsLib.makeShort({ ffmpegPath, folder: vDir(o.dir), start: Number(o.start) || 0, dur: Math.max(5, Math.min(60, Number(o.dur) || 45)), mode: o.mode, focus: Number(o.focus ?? 0.5), subs: o.subs !== false, title: o.title || '', onProgress: (p) => e.sender.send('busy', { title: 'Making the Short', label: 'Cutting and framing 9:16…', i: Math.round(p * 100), n: 100 }) }); }
+  'shorts:make': async (o, e) => { const busy = (i, label = 'Cutting and framing 9:16…') => e.sender.send('busy', { title: 'Making the Short', label, i, n: 100 }); busy(0);
+    try { await makeShortFor(vDir(o.dir), { start: Number(o.start) || 0, dur: o.whole ? 0 : Math.max(5, Math.min(60, Number(o.dur) || 45)), mode: o.mode, focus: Number(o.focus ?? 0.5), subs: o.subs !== false, title: o.title || '' }, (p, lb) => busy(Math.round(p * 100), lb)); }
     finally { e.sender.send('busy', null); } return H['shorts:list'](o.dir); },
   'shorts:open': (dir) => { const d = path.join(vDir(dir), 'shorts'); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); },
   // ---- YouTube kit ----
@@ -319,6 +329,7 @@ const H = {
   'yt:saveTexts': (o) => yt.saveTexts(vDir(o.dir), o.texts),
   'yt:chapters': (dir) => yt.chapters(vDir(dir)),
   'yt:moments': (dir) => yt.thumbMoments(vDir(dir)),
+  'yt:info': (dir) => { try { const T = JSON.parse(fs.readFileSync(path.join(vDir(dir), 'timeline.json'), 'utf8')); return { bean: !!T.bean }; } catch { return { bean: false }; } }, /* v1.54.62 chalk videos get a chalk thumbnail */
   'yt:frame': async (o) => { await yt.grabFrame(ffmpegPath, vDir(o.dir), Number(o.t) || 0); return `av://videos/${encodeURIComponent(path.basename(o.dir))}/thumb_frame.jpg?${Date.now()}`; },
   'yt:saveThumb': (o) => { const f = path.join(vDir(o.dir), 'thumbnail.jpg'); fs.writeFileSync(f, Buffer.from(String(o.dataUrl).split(',')[1], 'base64')); return { ok: true, file: f }; },
   'yt:thumbUrl': (dir) => (fs.existsSync(path.join(vDir(dir), 'thumbnail.jpg')) ? `av://videos/${encodeURIComponent(path.basename(dir))}/thumbnail.jpg?${Date.now()}` : null),

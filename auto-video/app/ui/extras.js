@@ -6,8 +6,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 
 // ---------------- Shorts ----------------
 let SH = null;
-window.AVShorts = async (dir, title) => { SH = { dir, mode: 'crop' }; $('#shTitleV').textContent = title; $('#shVideo').src = `av://videos/${encodeURIComponent(dir)}/final.mp4`; $('#shModal').hidden = false; $('#shTitle').value = '';
-  const sug = await api.call('shorts:suggest', { dir, len: +$('#shLen').value }); $('#shSug').innerHTML = sug.length ? sug.map((x) => `<span class="chip" data-s="${x.start}" title="${esc(x.text)}">${mmss(x.start)} · ${esc(x.text.slice(0, 34))}…</span>`).join('') : '<span class="small muted">No dialogue found — pick a start yourself.</span>';
+window.AVShorts = async (dir, title) => { SH = { dir, mode: 'follow' }; $$('#shMode .chip').forEach((x) => x.classList.toggle('on', x.dataset.m === 'follow')); $('#shFocusL').hidden = true; $('#shTitleV').textContent = title; $('#shVideo').src = `av://videos/${encodeURIComponent(dir)}/final.mp4`; $('#shModal').hidden = false; $('#shTitle').value = '';
+  const sug = await api.call('shorts:suggest', { dir, len: +$('#shLen').value || 45 }); $('#shSug').innerHTML = sug.length ? sug.map((x) => `<span class="chip" data-s="${x.start}" title="${esc(x.text)}">${mmss(x.start)} · ${esc(x.text.slice(0, 34))}…</span>`).join('') : '<span class="small muted">No dialogue found — pick a start yourself.</span>';
   if (sug[0]) setStart(sug[0].start); drawList(); box(); };
 function setStart(t) { $('#shStart').value = Math.round(t); $('#shVideo').currentTime = t; }
 function box() { const v = $('#shVideo'); const b = $('#shBox'); if (SH?.mode !== 'crop') { b.hidden = true; return; } b.hidden = false; const w = v.clientWidth, h = (w * 9) / 16; const bw = (h * 9) / 16; const f = +$('#shFocus').value; b.style.width = bw + 'px'; b.style.height = h + 'px'; b.style.left = (w - bw) * f + 'px'; }
@@ -18,7 +18,7 @@ $('#shStart').oninput = (e) => { $('#shVideo').currentTime = +e.target.value || 
 $('#shMode').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; SH.mode = c.dataset.m; $$('#shMode .chip').forEach((x) => x.classList.toggle('on', x === c)); $('#shFocusL').hidden = SH.mode !== 'crop'; box(); };
 $('#shFocus').oninput = box; window.addEventListener('resize', () => SH && box()); $('#shVideo').onloadedmetadata = box;
 $('#shList').onclick = (e) => { const u = e.target.dataset.play; if (u) { $('#playerVideo').src = u; $('#player').hidden = false; $('#playerVideo').play(); } };
-$('#shMake').onclick = async () => { const b = $('#shMake'); b.disabled = true; try { await api.call('shorts:make', { dir: SH.dir, start: +$('#shStart').value, dur: +$('#shLen').value, mode: SH.mode, focus: +$('#shFocus').value, title: $('#shTitle').value, subs: $('#shSubs').checked }); await drawList(); } catch (e) { alert(err(e)); } finally { b.disabled = false; } };
+$('#shMake').onclick = async () => { const b = $('#shMake'); b.disabled = true; try { await api.call('shorts:make', { dir: SH.dir, start: +$('#shStart').value, dur: +$('#shLen').value, whole: +$('#shLen').value === 0, mode: SH.mode, focus: +$('#shFocus').value, title: $('#shTitle').value, subs: $('#shSubs').checked }); await drawList(); } catch (e) { alert(err(e)); } finally { b.disabled = false; } };
 $('#shFolder').onclick = () => api.call('shorts:open', SH.dir); $('#shClose').onclick = () => { $('#shVideo').pause(); $('#shModal').hidden = true; };
 
 // ---------------- YouTube kit ----------------
@@ -27,16 +27,38 @@ window.AVYouTube = async (dir, title) => { YT = { dir, title, texts: null }; $('
   $('#ytL1').value = title.toUpperCase().slice(0, 18); $('#ytL2').value = '';
   const ms = await api.call('yt:moments', dir);
   $('#ytMoments').innerHTML = ms.map((t) => `<button class="ghost small-btn" data-t="${t}" title="an emotional moment">⭐ ${mmss(t)}</button>`).join('');
+  const inf = await api.call('yt:info', dir).catch(() => ({})); $('#ytLook').value = inf?.bean ? 'chalk' : 'bold'; $('#ytZoom').value = 1; $('#ytZx').value = 0.5;
   await grab(ms[0] ?? 5); loadTexts(); upStatus(); };
 async function grab(t) { $('#ytT').value = Math.round(t); const u = await api.call('yt:frame', { dir: YT.dir, t }); img.onload = drawThumb; img.src = u; }
-function drawThumb() { const c = $('#ytCanvas'), x = c.getContext('2d'); x.clearRect(0, 0, 1280, 720); if (img.complete && img.naturalWidth) x.drawImage(img, 0, 0, 1280, 720);
+// v1.54.62 chalk look: handwritten chalk letters (with a dark edge so they read on any picture), a chalk frame, an underline, an arrow to the people and a few doodles
+let RS = 1; const rnd = () => ((RS = (RS * 16807) % 2147483647) / 2147483647);
+function chalkify(cv, k = 0.22) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'destination-out'; RS = 7; for (let i = 0; i < cv.width * cv.height * 0.004; i++) { g.globalAlpha = 0.3 + rnd() * 0.7 * k * 3; g.fillRect(rnd() * cv.width, rnd() * cv.height, 1 + rnd() * 2.2, 1 + rnd() * 1.4); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return cv; }
+function wob(g, pts, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; for (let pass = 0; pass < 2; pass++) { g.beginPath(); pts.forEach(([px, py], i) => { const jx = px + (rnd() - 0.5) * 3, jy = py + (rnd() - 0.5) * 3; i ? g.lineTo(jx, jy) : g.moveTo(jx, jy); }); g.globalAlpha = pass ? 0.55 : 1; g.stroke(); } g.globalAlpha = 1; }
+function chalkThumb(x, lines, pos, sz) { const L = document.createElement('canvas'); L.width = 1280; L.height = 720; const g = L.getContext('2d'); RS = 3;
+  /* the frame */ const fr = (x0, y0, x1, y1) => { const P = []; for (let i = 0; i <= 20; i++) P.push([x0 + (x1 - x0) * i / 20, y0]); for (let i = 0; i <= 12; i++) P.push([x1, y0 + (y1 - y0) * i / 12]); for (let i = 0; i <= 20; i++) P.push([x1 - (x1 - x0) * i / 20, y1]); for (let i = 0; i <= 12; i++) P.push([x0, y1 - (y1 - y0) * i / 12]); return P; };
+  wob(g, fr(16, 16, 1264, 704), 7, '#f4f1e8');
+  g.textBaseline = 'top'; const tot = lines.reduce((a, l) => a + l[2] * 1.08, 0); let y = pos === 'top' ? 46 : pos === 'bottom' ? 690 - tot : (720 - tot) / 2; let box = null;
+  for (const [t, col, s] of lines) { let s2 = s * 1.05; g.font = `700 ${s2}px Kalam, AVKalamUI, cursive`; let w = g.measureText(t).width; while (w > 1150 && s2 > 30) { s2 -= 4; g.font = `700 ${s2}px Kalam, AVKalamUI, cursive`; w = g.measureText(t).width; }
+    const tx = pos === 'right' ? 1236 - w : pos === 'left' ? 44 : (1280 - w) / 2; g.lineJoin = 'round'; g.lineWidth = Math.max(10, s2 * 0.16); g.strokeStyle = 'rgba(18,22,26,0.88)'; g.strokeText(t, tx, y); g.fillStyle = col; g.fillText(t, tx, y);
+    if (!box) { box = { x0: tx, x1: tx + w, y1: y + s2 * 1.02 }; } else { box.x0 = Math.min(box.x0, tx); box.x1 = Math.max(box.x1, tx + w); box.y1 = y + s2 * 1.02; } y += s2 * 1.08; }
+  if (box) { const P = []; for (let i = 0; i <= 24; i++) { const u = i / 24; P.push([box.x0 + (box.x1 - box.x0) * u, box.y1 + Math.sin(u * 9) * 5]); } wob(g, P, 8, lines[0][1]); /* underline */
+    /* an arrow from the text to the people (aimed where the zoom points, on the side away from the text) */ const zx = +($('#ytZx')?.value ?? 0.5); let bx = Math.max(220, Math.min(1060, zx * 1280)); if (pos === 'left') bx = Math.max(bx, box.x1 + 160); if (pos === 'right') bx = Math.min(bx, box.x0 - 160); if (pos === 'bottom' || pos === 'top' || pos === 'center') { if (Math.abs(bx - (box.x0 + box.x1) / 2) < 200) bx = bx < 640 ? Math.max(120, box.x0 - 40) : Math.min(1160, box.x1 + 40); } bx = Math.max(120, Math.min(1160, bx)); const by = pos === 'bottom' ? Math.max(170, box.y1 - tot - 50) : Math.min(640, Math.max(box.y1 + 150, 470));
+    const ax = pos === 'left' ? box.x1 + 20 : pos === 'right' ? box.x0 - 20 : pos === 'bottom' ? (bx < 640 ? box.x0 - 10 : box.x1 + 10) : bx < 640 ? box.x0 + 60 : box.x1 - 60, ay = pos === 'bottom' ? box.y1 - tot * 0.5 : pos === 'left' || pos === 'right' ? box.y1 - 20 : box.y1 + 24;
+    const bend = (bx > ax ? 1 : -1) * 50; const A = []; for (let i = 0; i <= 16; i++) { const u = i / 16; A.push([ax + (bx - ax) * u, ay + (by - ay) * u - Math.sin(u * Math.PI) * bend * 0.6]); } wob(g, A, 9, '#f4f1e8'); const an = Math.atan2(by - A[13][1], bx - A[13][0]); for (const d of [2.55, -2.55]) wob(g, [[bx, by], [bx + 46 * Math.cos(an + d), by + 46 * Math.sin(an + d)]], 9, '#f4f1e8');
+    /* doodles: stars and !! */ const star = (cx, cy, r, col) => { const P = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; P.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } wob(g, P, 5, col); };
+    star(box.x1 + 40 > 1230 ? box.x0 - 46 : box.x1 + 40, (pos === 'bottom' ? box.y1 - tot : box.y1 - tot) + 30, 26, '#ffd400'); star(pos === 'right' ? 80 : 1190, pos === 'top' ? 640 : 80, 20, '#f4f1e8');
+    g.font = `700 ${Math.round(sz * 0.6)}px Kalam, AVKalamUI, cursive`; g.fillStyle = '#ff6b6b'; g.lineWidth = 8; g.strokeStyle = 'rgba(18,22,26,0.88)'; const ex = Math.max(20, Math.min(1180, bx + (bx > ax ? 30 : -110))), ey = by + (pos === 'bottom' ? -40 : -sz * 0.75); g.strokeText('!!', ex, ey); g.fillText('!!', ex, ey); }
+  x.drawImage(chalkify(L), 0, 0); }
+function drawThumb() { const c = $('#ytCanvas'), x = c.getContext('2d'); x.clearRect(0, 0, 1280, 720); if (img.complete && img.naturalWidth) { const z = +($('#ytZoom')?.value || 1), zx = +($('#ytZx')?.value ?? 0.5); const iw = img.naturalWidth, ih = img.naturalHeight, sw = iw / z, sh = ih / z; x.drawImage(img, (iw - sw) * zx, (ih - sh) * 0.35, sw, sh, 0, 0, 1280, 720); }
   const pos = $('#ytPos').value, sz = +$('#ytSz').value; if ($('#ytDark').checked) { const g = pos === 'left' ? x.createLinearGradient(0, 0, 900, 0) : pos === 'right' ? x.createLinearGradient(1280, 0, 380, 0) : pos === 'top' ? x.createLinearGradient(0, 0, 0, 500) : x.createLinearGradient(0, 720, 0, 220); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 1280, 720); }
   const lines = [[$('#ytL1').value, $('#ytC1').value, sz], [$('#ytL2').value, $('#ytC2').value, sz * 0.8]].filter((l) => l[0].trim());
+  if ($('#ytLook')?.value === 'chalk') { chalkThumb(x, lines, pos, sz); badge(x, pos); return; }
   x.textBaseline = 'top'; x.lineJoin = 'round'; const tot = lines.reduce((a, l) => a + l[2] * 1.05, 0); let y = pos === 'top' ? 40 : pos === 'bottom' ? 700 - tot : (720 - tot) / 2;
   for (const [t, col, s] of lines) { x.font = `900 ${s}px Poppins, 'Arial Black', sans-serif`; let w = x.measureText(t.toUpperCase()).width; let s2 = s; while (w > 1180 && s2 > 30) { s2 -= 4; x.font = `900 ${s2}px Poppins, 'Arial Black', sans-serif`; w = x.measureText(t.toUpperCase()).width; }
     const tx = pos === 'right' ? 1240 - w : pos === 'left' ? 40 : (1280 - w) / 2; x.lineWidth = Math.max(8, s2 * 0.12); x.strokeStyle = '#000'; x.strokeText(t.toUpperCase(), tx, y); x.fillStyle = col; x.fillText(t.toUpperCase(), tx, y); y += s2 * 1.05; }
-  const bd = $('#ytBadge').value.trim(); if (bd) { x.font = '900 54px Poppins, sans-serif'; const w = x.measureText(bd).width + 40; const bx = pos === 'right' ? 30 : 1250 - w; x.fillStyle = '#e53935'; x.beginPath(); x.roundRect(bx, 30, w, 80, 16); x.fill(); x.fillStyle = '#fff'; x.fillText(bd, bx + 20, 42); } }
-['ytL1', 'ytL2', 'ytC1', 'ytC2', 'ytSz', 'ytPos', 'ytBadge', 'ytDark'].forEach((id) => { $('#' + id).addEventListener('input', drawThumb); });
+  badge(x, pos); }
+function badge(x, pos) { const bd = $('#ytBadge').value.trim(); if (bd) { x.font = '900 54px Poppins, sans-serif'; const w = x.measureText(bd).width + 40; const bx = pos === 'right' ? 30 : 1250 - w; x.fillStyle = '#e53935'; x.beginPath(); x.roundRect(bx, 30, w, 80, 16); x.fill(); x.fillStyle = '#fff'; x.fillText(bd, bx + 20, 42); } }
+['ytL1', 'ytL2', 'ytC1', 'ytC2', 'ytSz', 'ytPos', 'ytBadge', 'ytDark', 'ytLook', 'ytZoom', 'ytZx'].forEach((id) => { $('#' + id).addEventListener('input', drawThumb); });
 $('#ytMoments').onclick = (e) => { const t = e.target.dataset.t; if (t != null) grab(+t); };
 $('#ytGrab').onclick = () => grab(+$('#ytT').value || 0);
 $('#ytSaveThumb').onclick = async () => { drawThumb(); const d = $('#ytCanvas').toDataURL('image/jpeg', 0.9); await api.call('yt:saveThumb', { dir: YT.dir, dataUrl: d }); $('#ytThumbMsg').textContent = 'Saved ✓ thumbnail.jpg'; };

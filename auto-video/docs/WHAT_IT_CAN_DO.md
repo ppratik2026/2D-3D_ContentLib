@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.62 — Shorts that follow who is talking, a 9:16 copy of the whole video, chalk thumbnail
+
+- **Shorts follow the speaker.** In *Shorts*, the new default *🎯 Follow who talks* moves the 9:16 frame to the person speaking each line. The move glides in just before the line starts, so the speaker is already in frame when they talk.
+- **Whole video as 9:16.** Pick *📱 Whole video (9:16 copy)* as the length to turn the full video into one vertical copy (`vertical_full_follow.mp4`).
+- **Make the 9:16 copy at render.** In the editor, under *Final video quality*, tick *📱 Also make a 9:16 copy of the whole video*. When the render finishes, the vertical copy is made on its own and saved in the video's *shorts* folder.
+- **Chalk thumbnail.** In *YouTube → Thumbnail* there is a new *Look* choice: *✏️ Chalk*. It uses handwritten chalk letters, a chalk frame, an underline, an arrow towards the people, stars and "!!". Chalk (bean) videos open in this look by default. The new *Zoom in* and *Zoom on* sliders make the characters bigger and choose which side to zoom on. Pick a dramatic moment from the moments list as before.
+- **Known limit:** speech bubbles drawn into a chalk video can get cut at the edge of the 9:16 frame. The Short's own subtitles stay fully readable.
+
 ## v1.54.61 — Using things in a room, rooms joined by doors, old rooms move, 2 new scene checks
 
 - **Using things in a room (chalk rooms you built):** new story actions `fridge_open` / `fridge_close`, `doorbell`, `write_board`. With these and `cook` / `chop`, the person first walks to the thing, but only if the room has it: the fridge, the stove in the kitchen platform, the door, the board. The fridge door swings open (light, bottles and a bowl inside) and closes again by itself after a moment if the story doesn't close it. When someone cooks, the stove flames flicker and steam rises from the pot; the cook stands beside the stove so the flame shows. Sounds: the fridge seal and hum, a soft thud when it closes, the doorbell ding-dong, sizzling on the stove. They are in the editor palette (Room) and the AI story knows them.

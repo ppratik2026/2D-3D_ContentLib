@@ -14,6 +14,10 @@ async function run(job) {
   const eng = await createEngine({ canvas: gl, width: W * AA, height: H * AA, tl, url });
   const acc = MB > 1 ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : null; const actx = acc?.getContext('2d');
   const compose = makeComposer(W, H); await loadTextFonts();
+  if (job.track) { /* v1.54.62 where the person talking is on screen (0–1), for a 9:16 copy that follows them */ const xs = []; let last = null;
+    for (const t of job.track) { eng.renderAt(t); const I = eng.inspect?.(t); const sp = I?.speaker && I.speaker !== 'narrator' ? I.speaker : null; if (sp) last = sp; const id = sp || last; const h = id ? eng.poseHandles?.(id) : null;
+      let x = h?.head ? h.head.x : null; if (x == null && I?.chars?.length) x = I.chars.reduce((a, c) => a + c.x, 0) / I.chars.length; xs.push(x == null || !isFinite(x) ? null : +x.toFixed(3)); }
+    return window.av.done({ track: xs }); }
   if (job.only) { const shots = []; for (const f of job.only) { eng.renderAt(f / FPS); compose(ctx, gl, tl, f / FPS, f); shots.push(out.toDataURL('image/jpeg', 0.85)); } return window.av.done({ shots }); }
   const codec = ['avc1.640028', 'avc1.4d0028', 'avc1.42002a'];
   let cfg = null; for (const c of codec) { const test = { codec: c, width: W, height: H, bitrate: 6_000_000, framerate: OUTF, latencyMode: 'quality', avc: { format: 'avc' } }; if ((await VideoEncoder.isConfigSupported(test)).supported) { cfg = test; break; } }

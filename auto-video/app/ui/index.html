@@ -421,10 +421,10 @@ Dadi: Beta, khana kha lo.
     <div>
       <div class="small"><b>1. Pick the moment</b> — the app suggests the liveliest parts:</div><div id="shSug" class="chips"></div>
       <div class="row"><label>Start (seconds)<input type="number" id="shStart" min="0" step="1" value="0"></label><button id="shNow" class="ghost" type="button">Use the video's current time</button></div>
-      <label>Length<select id="shLen"><option value="15">15 s</option><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option></select></label>
+      <label>Length<select id="shLen"><option value="15">15 s</option><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="0">📱 Whole video (9:16 copy)</option></select></label>
       <div class="small"><b>2. Framing</b></div>
-      <div class="chips" id="shMode"><span class="chip on" data-m="crop">Crop to fill (bigger people)</span><span class="chip" data-m="fit">Fit + blurred background (whole picture)</span></div>
-      <label id="shFocusL">Crop position (left ↔ right)<input type="range" id="shFocus" min="0" max="1" step="0.01" value="0.5"></label>
+      <div class="chips" id="shMode"><span class="chip on" data-m="follow">🎯 Follow who talks (the picture glides to the speaker)</span><span class="chip" data-m="crop">Crop to fill (bigger people)</span><span class="chip" data-m="fit">Fit + blurred background (whole picture)</span></div>
+      <label id="shFocusL" hidden>Crop position (left ↔ right)<input type="range" id="shFocus" min="0" max="1" step="0.01" value="0.5"></label>
       <div class="small"><b>3. Text</b></div>
       <label>Title on top (optional)<input id="shTitle" placeholder="e.g. Usne aisa kyun kiya? 😱"></label>
       <label class="check"><input type="checkbox" id="shSubs" checked> Big subtitles</label>
@@ -442,6 +442,7 @@ Dadi: Beta, khana kha lo.
         <div class="small"><b>Big text</b></div><label>Line 1<input id="ytL1" placeholder="e.g. 3 BAJE RAAT"></label><label>Line 2 (optional)<input id="ytL2" placeholder="e.g. KYA HUA?"></label>
         <div class="row"><label>Text colour<input type="color" id="ytC1" value="#ffd400"></label><label>Line 2 colour<input type="color" id="ytC2" value="#ffffff"></label><label>Size<input type="range" id="ytSz" min="60" max="200" value="130"></label></div>
         <div class="row"><label>Place<select id="ytPos"><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label><label>Corner badge<input id="ytBadge" placeholder="e.g. EP 2"></label></div>
+        <div class="row"><label>Look<select id="ytLook"><option value="bold">Bold block letters</option><option value="chalk">✏️ Chalk (handwritten, chalk frame, arrow, doodles)</option></select></label><label>Zoom in<input type="range" id="ytZoom" min="1" max="1.8" step="0.05" value="1"></label><label>Zoom on (left ↔ right)<input type="range" id="ytZx" min="0" max="1" step="0.01" value="0.5"></label></div>
         <label class="check"><input type="checkbox" id="ytDark" checked> Darken the picture behind the text</label>
         <div class="btns"><button id="ytSaveThumb" class="primary" type="button">Save thumbnail</button><span id="ytThumbMsg" class="small"></span></div></div></div>
   </div>
