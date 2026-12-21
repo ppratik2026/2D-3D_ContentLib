@@ -7,6 +7,8 @@ import { GRADES } from '../render/compose.js';
 import { POSE_PRESETS, FACE_LIST, LOOK_DIRS } from '../../remotion/engine/pose.js';
 import { WALK_STYLES } from '../../remotion/engine/flat.js';
 import { storyTimes } from '../../remotion/engine/storyev.js';
+import * as CHALK from '../../remotion/engine/chalkroom.js';
+window.AVChalk = CHALK; /* v1.54.57 the room builder draws with the same code as the video */
 
 let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');

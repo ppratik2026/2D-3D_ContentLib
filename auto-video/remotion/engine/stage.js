@@ -9,6 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { storyEvents } from './storyev.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
+import { liveRoom, roomSwitches, roomStateAt, drawQuilt } from './chalkroom.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { emphAt, talkKind, startle, dramaLines } from './acting.js';
@@ -63,6 +64,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
     const ia = t.image.width / t.image.height; if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
     bgTex[id] = t; fit[id] = { rx: t.repeat.x, ry: t.repeat.y, ox: t.offset.x, oy: t.offset.y }; }
+  // v1.54.57 rooms made in the chalk room builder: the fan turns, the clock ticks, the TV plays, the door opens, the lights go off
+  const lives = {}; for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (!b.builder || !b.liveFile || !bgTex[id]) continue; try { const t0 = await loadBg(url(b.liveFile)); const R = liveRoom(b.builder, t0.image, 1280, 720); t0.dispose?.();
+      const t = new THREE.CanvasTexture(R.canvas); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.copy(bgTex[id].repeat); t.offset.copy(bgTex[id].offset); bgTex[id].dispose?.(); bgTex[id] = t; lives[id] = { R, tex: [t], sw: new Map() }; } catch (e) { console.warn('live room', e.message); } }
+  const liveTex = (id, t) => { if (lives[id]) lives[id].tex.push(t); return t; };
   // v1.26 props: your own PNG pictures (chair, table, bed…) placed in a scene, at a depth row, so people can be in front of or behind them
   const propTex = {}; const propMesh = new WeakMap(); const propAll = new Set();
   const loadProp = async (file) => { if (propTex[file]) return propTex[file]; const t = await loadBg(url(file)); t.colorSpace = THREE.SRGBColorSpace; propTex[file] = t; return t; };
@@ -143,7 +148,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const bCache = new Map();
   const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = sc.index + '|' + sc.background + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
     const tx = (x) => (x - 0.5) * e.z + 0.5 + e.dx, ty = (y) => (y == null ? y : (y - 0.5) * e.z + 0.5 + e.dy);
-    const b = { ...b0, groundNear: ty(b0.groundNear), groundFar: ty(b0.groundFar), heightNear: b0.heightNear * e.z, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}) })) };
+    const b = { ...b0, groundNear: ty(b0.groundNear), groundFar: ty(b0.groundFar), heightNear: b0.heightNear * e.z, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}), ...(m.cx0 != null ? { cx0: tx(m.cx0), cx1: tx(m.cx1) } : {}) })) };
     bCache.set(key, b); return b; };
   const marks = (b) => (b.seats || []).map((m, i) => ({ type: 'seat', ...m, i }));
   const farScaleOf = (b) => Math.max(0.45, 1 - (b.groundNear - b.groundFar) * 1.9);
@@ -155,7 +160,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const coverGroups = {};
   for (const [id, b] of Object.entries(tl.backgrounds || {})) {
     const g = new THREE.Group(); g.visible = false; scene.add(g); coverGroups[id] = g; const f = fit[id]; if (!f) continue;
-    const tex = bgTex[id].clone(); tex.repeat.set(1, 1); tex.offset.set(0, 0); tex.needsUpdate = true;
+    const tex = liveTex(id, bgTex[id].clone()); tex.repeat.set(1, 1); tex.offset.set(0, 0); tex.needsUpdate = true;
     for (const m of marks(b)) {
       const w = m.w || ({ judge: 0.26, desk: 0.22, bed: 0.3, witness: 0.12, counter: 0.22, cell: 0.24 })[m.type] || 0;
       if (m.type === 'cell') { // iron bars in front of the prisoner
@@ -166,13 +171,18 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         continue;
       }
       if (m.cover == null || !w || m.type === 'window' || m.type === 'climb') continue;
-      const x0 = m.x - w / 2, x1 = m.x + w / 2, y0 = m.cover, y1 = Math.min(1, m.y + (m.type === 'bed' ? 0.2 : 0.04));
+      const x0 = m.cx0 ?? m.x - w / 2, x1 = m.cx1 ?? m.x + w / 2, y0 = m.cover, y1 = Math.min(1, m.y + (m.type === 'bed' ? (m.quilt ? 0.06 : 0.2) : 0.04)); /* v1.54.57 cx0 / cx1: the part to draw in front (sofa cushions, the quilt without the pillow) */
+      if (m.cx0 != null && g.children.some((o) => o.userData.cx === x0 + ':' + x1 + ':' + y0)) continue; /* two places on one sofa share the cushion patch */
       const geo = new THREE.PlaneGeometry((x1 - x0) * AR, y1 - y0); const uv = geo.attributes.uv;
       for (let k = 0; k < uv.count; k++) { const u = uv.getX(k) ? x1 : x0, v = uv.getY(k) ? y0 : y1; uv.setXY(k, f.ox + f.rx * u, f.oy + f.ry * (1 - v)); }
-      const p = noOutline(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }))); p.position.set(((x0 + x1) / 2) * AR, 1 - (y0 + y1) / 2, zOf(m.y) + 0.6); g.add(p);
+      const p = noOutline(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }))); p.position.set(((x0 + x1) / 2) * AR, 1 - (y0 + y1) / 2, zOf(m.y) + (m.tight ? 0.08 : 0.6)); /* tight: only the one sitting / lying there is behind it — people walking in front of the sofa stay in front */ p.userData.cx = x0 + ':' + x1 + ':' + y0; g.add(p);
     }
   }
 
+  // v1.54.57 built beds: a quilt over the one asleep (drawn in front of them, the head stays out on the pillow)
+  const quilts = []; for (const [id, L0] of Object.entries(lives)) { const b = tl.backgrounds[id]; for (const m of marks(b)) { if (!m.quilt) continue; const tx = new THREE.CanvasTexture(drawQuilt(m.qc, !!b.builder.night)); tx.colorSpace = THREE.SRGBColorSpace;
+      const thick = heightAt(b, b.groundNear) * 0.42, top = m.y - thick, bot = m.qb ?? m.y + 0.05; const q = noOutline(new THREE.Mesh(new THREE.PlaneGeometry((m.cx1 - m.cx0) * AR, bot - top), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false })));
+      q.position.set(((m.cx0 + m.cx1) / 2) * AR, 1 - (top + bot) / 2, zOf(m.y) + 0.1); q.visible = false; coverGroups[id].add(q); quilts.push({ id, i: m.i, q }); } }
   // actors
   const kit = tl.flat ? null : await loadActorKit(url); const actors = {}; const holders = {};
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }); shadowMat.userData.outlineParameters = { visible: false };
@@ -417,6 +427,11 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
             let lx = cx; const half = ((G.n - 1) / 2) * dx * Number(tl.edits?.groupGap?.[sc.index]?.spread ?? 1); if (lx - half < 0.08) lx = 0.08 + half; if (lx + half > 0.92) lx = 0.92 - half;
             /* walking: the formation the editor chose (side by side by default) */ const spr = Number(GG.spread ?? 1); const offS = dir * ((G.n - 1) / 2 - G.i) * dx * spr; /* standing: a little apart so nobody hides anybody */
             go(c, xs, lx, false); c.x += lerp(offA, offS, sm(0.72, 1, k)); c.walkDist = (Math.abs(lx - xs) * k * AR) / Math.max(0.05, hh / 1.7); c.inGroup = !done ? G.lead : null; if (done) c.home = { x: lx + offS, row }; c.leaving = !done; break; }
+          { const dm = lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 in through the door of a built room: it opens, they step in, it closes behind them */
+            const q1 = 0.26, kd = Math.min(1, k / q1); (FX.doors ||= {})[dm.id] = Math.max(FX.doors[dm.id] || 0, sm(0, 0.3, kd) * (1 - sm(q1 + 0.12, q1 + 0.26, k)));
+            if (k < q1) { c.x = dm.x; c.feetY = lerp(dm.y - 0.03, dm.y, sm(0.3, 1, kd)); c.fade = 1 - sm(0.25, 0.75, kd); c.walk = 1; c.face = c.home.x >= dm.x ? 1 : -1; c.walkDist = kd * 0.8; }
+            else { const kk = (k - q1) / (1 - q1); go(c, dm.x, c.home.x, false, kk); c.walkDist += 0.8; c.feetY = kk < 1 ? lerp(dm.y, rowY(b, c.row ?? 0), sm(0, 0.6, kk)) : null; }
+            c.leaving = !done; break; } }
           go(c, side(c.home.x), c.home.x, false); c.leaving = !done; break;
         case 'exit': case 'run_exit': { if (c.anchor && c.anchor.type === 'door' && e.kind === 'exit') { const m = c.anchor; c.walk = done ? 0 : 1; c.back = true; c.x = m.x; c.feetY = lerp(m.y, m.y - 0.035, k); c.walkDist = k * 1.2; c.fade = sm(0.55, 1, k); if (done) c.visible = false; break; }
           if (e._grp && e._grp.n > 1) { /* v1.54.47 people who leave together: they gather into the same formation as when walking in, then walk out side by side, in step */
@@ -431,6 +446,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
             if (kB <= 0) { c.x = lerp(me.x, ax, kA); c.row = lerp(me.row, row, kA); if (kA < 1 && dA > 0.004) { c.face = dir; c[run ? 'run' : 'walk'] = 1; } else { c.face = dir; c.walk = c.run = 0; } /* the one in front turns to the door and waits */ c.walkDist = wd(dA * kA); }
             else { c.row = row; c.x = lerp(ax, xe + offA, kB); c.face = dir; c[run ? 'run' : 'walk'] = done ? 0 : 1; c.walkDist = lerp(wd(dA), 0, sm(tA, tA + 0.12, k)) + wd(dB * kB); /* steps fall into time with the others */ }
             c.inGroup = !done ? G.lead : null; if (done) c.visible = false; break; }
+          { const dm = e.kind === 'exit' && lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 out through the door of a built room: walk to it, it opens, through, it closes */
+            c.leaving = true; const x0 = c.x, y0 = feet(c); free(c); const q1 = Math.min(0.7, Math.max(0.3, Math.abs(dm.x - x0) * 1.6)); const wd0 = (Math.abs(dm.x - x0) * AR) / Math.max(0.05, heightAt(b, dm.y) / 1.7);
+            if (k < q1) { const kk = k / q1; go(c, x0, dm.x, false, kk); c.feetY = lerp(y0, dm.y, kk); } else { const kd = (k - q1) / (1 - q1); c.x = dm.x; c.walk = done ? 0 : 1; c.back = true; c.feetY = lerp(dm.y, dm.y - 0.03, kd); c.walkDist = wd0 + kd * 0.8; c.fade = sm(0.25, 0.85, kd); }
+            (FX.doors ||= {})[dm.id] = Math.max(FX.doors[dm.id] || 0, sm(q1 - 0.1, q1, k) * (1 - sm(0.88, 1, k))); if (done) c.visible = false; break; } }
           c.leaving = true; const x0 = c.x, fy = c.feetY; free(c); c.feetY = fy; go(c, x0, side(x0), e.kind === 'run_exit'); if (done) c.visible = false; break; }
         case 'walk_to': { const tc = e.target && C[e.target]; const x0 = c.x; if (e.toX != null) { const r0 = c.row; free(c); c.visible = true; const f0 = c.face; const ke = easeK(e.ease, k); go(c, x0, e.toX, !!e.run, ke); /* v1.54.34 the old squeeze turn is replaced by the smooth turn (_turnIn) */ if (!done && e.style) c.wstyle = e.style; if (e.toRow != null) c.row = lerp(r0, e.toRow, ke); if (done && e.face) c.face = e.face; break; } /* editor: walk to a spot */ const x1 = tc ? tc.x + (x0 < tc.x ? -0.11 : 0.11) : c.home.x; free(c); c.row = tc ? tc.row : c.home.row; go(c, x0, x1, false); if (k < 1) { const lo = Math.min(x0, x1) + 0.03, hi = Math.max(x0, x1) - 0.03, r1 = c.row; if (Object.entries(C).some(([oid, o]) => o !== c && oid !== e.target && o.visible && !o.inV && o.x > lo && o.x < hi && Math.abs((o.row ?? 0) - r1) < 0.2)) c.row = r1 - 0.22 * Math.sin(Math.PI * Math.min(1, Math.max(0, k))); } /* v1.54.37 someone stands in the way: walk past in front of them (not through them) */ if (done && tc) c.face = tc.x > c.x ? 1 : -1; break; }
         case 'go_to': { const m = p.ms.find((x) => x.type === e.place) || p.ms.find((x) => x.type === 'seat'); if (!m) break; const x0 = c.x, y0 = feet(c); c.anchor = null; c.lie = 0;
@@ -528,7 +547,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         case 'thoughts': { const until = e._until ?? e.t1; if (t < until + 0.5) { FX.thoughts = { char: e.char, t0: e.t0, until, items: e.items || [] }; if (t < until) { c.worry = true; c._g = { name: 'cower', k: sm(e.t0, e.t0 + 0.6, t) * 0.6 }; } } break; }
         case 'dream': { const until = e._until ?? e.t1; if (t < until + 0.6) FX.dream = { char: e.char, t0: e.t0, until, bg: e.dreamBg, with: e.with || [] }; break; }
         case 'sleep': { const bed = p.ms.find((m) => m.type === 'bed'); if (bed && !c.inV && !(c.anchor && c.anchor.type === 'bed')) { /* walk to the bed, then lie down on it */ const x0 = c.x, x1 = bed.x - (bed.w || 0.3) * 0.3; const wd = Math.min(3.5, Math.abs(x1 - x0) * 4.5); const kw = wd > 0.05 ? Math.min(1, (t - e.t0) / wd) : 1;
-            if (kw < 1) { free(c); go(c, x0, x1, false, kw); break; } c.anchor = bed; c.feetY = bed.y; c.x = bed.x; c.sit = 0; c.walk = c.run = 0; c.lie = sm(e.t0 + wd, e.t0 + wd + 0.6, t); c.sleeping = true; break; }
+            if (kw < 1) { free(c); go(c, x0, x1, false, kw); break; } c.anchor = bed; c.feetY = bed.y; c.x = bed.x; if (bed.quilt) c.face = -(bed.face || 1); /* head on the pillow */ c.sit = 0; c.walk = c.run = 0; c.lie = sm(e.t0 + wd, e.t0 + wd + 0.6, t); c.sleeping = true; break; }
           c.lie = sm(0, 0.6, k); c.sit = 0; c.walk = c.run = 0; c.sleeping = true; break; }
         default: break;
       }
@@ -672,7 +691,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
     let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
     { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
-    const tint = TINT[sc.time_of_day] || TINT.day; hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2]; for (const a_ of Object.values(actors)) if (a_?.flat && a_._tint !== tint[0]) { a_._tint = tint[0]; const tc = new THREE.Color(0xffffff).lerp(new THREE.Color(tint[0]), 0.4); a_.o.traverse((o) => { const m = o.material; if (!o.isMesh || !m?.color || m.isSpriteMaterial) return; m.userData.c0 ??= m.color.clone(); m.color.copy(m.userData.c0).multiply(tc); }); } /* v1.54.16 flat people take the scene's light colour (evening warm, night blue) */
+    const LR = lives[sc.background]; let roomDark = 0; if (LR) { let sw = LR.sw.get(sc); if (!sw) { sw = roomSwitches(tl.backgrounds[sc.background].builder, p.ev); LR.sw.set(sc, sw); } const st = roomStateAt(null, sw, t, sc.start); st.doors = S.FX.doors || {}; roomDark = 1 - st.lights; if (LR.R.update(st)) for (const x of LR.tex) x.needsUpdate = true; } /* v1.54.57 the room moves */
+    for (const Q of quilts) { if (Q.id !== sc.background) { Q.q.visible = false; continue; } const c = Object.values(S.C).find((o) => o.visible && o.anchor?.type === 'bed' && o.anchor.i === Q.i && o.lie > 0.3); Q.q.visible = !!c; if (c) { Q.q.material.opacity = sm(0.3, 0.85, c.lie); Q.q.material.color.setScalar(1 - 0.55 * roomDark); } }
+    let tint = TINT[sc.time_of_day] || TINT.day; if (roomDark > 0.01) { const c0 = new THREE.Color(tint[0]).lerp(new THREE.Color(sc.time_of_day === 'night' ? 0x39405c : 0x8a90a8), roomDark); tint = [c0.getHex(), tint[1] * (1 - 0.45 * roomDark), tint[2] * (1 - 0.5 * roomDark)]; } /* lights off: the people get darker too */ hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2]; for (const a_ of Object.values(actors)) if (a_?.flat && a_._tint !== tint[0]) { a_._tint = tint[0]; const tc = new THREE.Color(0xffffff).lerp(new THREE.Color(tint[0]), 0.4); a_.o.traverse((o) => { const m = o.material; if (!o.isMesh || !m?.color || m.isSpriteMaterial) return; m.userData.c0 ??= m.color.clone(); m.color.copy(m.userData.c0).multiply(tc); }); } /* v1.54.16 flat people take the scene's light colour (evening warm, night blue) */
     const line = lineAt(t);
     // vehicles
     for (const [k, m] of Object.entries(vehicles)) { const v = S.V[k]; m.group.visible = !!(v && v.visible); if (!m.group.visible) continue;
@@ -691,14 +712,14 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         else if (m.open) { // riders sit on top: no clipping; hips on the seat, ride pose
           const hip = a.hipY * (s * 1.7 * (a.height / 1.7) / a.height) * 0.94; py = 1 - fy + lerp(0, seat[1] * s - hip, c.inK) + (v.bob ? Math.abs(Math.sin(t * 17)) * 0.004 : 0); pz = zOf(fy) - 0.4 + lerp(0.6, 0.05, c.inK) * s; c.sit = 0; c.ride = c.inK; c.pillion = c.inV.seat > 0; c.rideType = m.type;
         } else clip.constant = -(1 - fy + (v.alt || 0) + (m.floor ?? 0.36) * s); }
-      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? ((c.anchor.w || 0.3) * AR * 0.8) / 1.7 : heightAt(b, fy) / 1.7; px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa && c.sit > 0.05 && !c.lie) { const u = sc_ * 1.7 * Math.min(1, c.sit); px += (Number(pa.sdx) || 0) * u * (c.face || 1); py += (Number(pa.sdy) || 0) * u; } } /* v1.54.29 seat adjust: forward / back, up / down */
+      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? (c.anchor.quilt ? heightAt(b, b.groundNear) / 1.7 : ((c.anchor.w || 0.3) * AR * 0.8) / 1.7) : heightAt(b, fy) / 1.7; /* a built bed: the sleeper keeps their own size */ px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa && c.sit > 0.05 && !c.lie) { const u = sc_ * 1.7 * Math.min(1, c.sit); px += (Number(pa.sdx) || 0) * u * (c.face || 1); py += (Number(pa.sdy) || 0) * u; } } /* v1.54.29 seat adjust: forward / back, up / down */
       if (c.swim && !c.inV) { py -= 0.02 * sc_ * 1.7; if (sc.weather !== 'underwater') clip.constant = -(py + 0.13 * sc_); else py += 0.12; }
       if (c.jump) py += c.jump * 0.05 * sc_ * 1.7; if (S.FX.moving && !c.walk) py += Math.abs(Math.sin(t * 9 + px * 7)) * 0.0025;
       if (sc.weather === 'underwater' && !c.inV) { py += 0.01 + Math.sin(t * 1.3 + px * 5) * 0.006; }
       const sf = showFx(sc, id, t); if (sf && !sf.on) show = false;
       if (!show) continue; h.visible = true; vis.push(id);
       const childK = a.height / 1.7; h.scale.setScalar((sc_ * 1.7 * childK) / a.height); const wk = Number(a.ch?.width) || 1; if (wk !== 1) h.scale.x *= Math.max(0.7, Math.min(1.4, wk)); const lay = Number(tl.edits?.layer?.[sc.index]?.[id]) || 0; h.position.set(px, py, pz + lay * 3 + (sc.cast.indexOf(id) % 8) * 0.004); /* tiny fixed order so people at the same depth never flicker */ h.rotation.y = 0;
-      { const k = sf ? sf.k : 1; setAlpha(a, sf && (sf.fx === 'fade' || sf.fx === 'spin') ? k : 1); if (sf && k < 1) { if (sf.fx === 'pop') { const e = k < 1 ? 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) : 1; h.scale.multiplyScalar(Math.max(0.01, e)); } if (sf.fx === 'spin') { h.scale.x *= Math.cos((1 - k) * Math.PI * 3); h.scale.y *= 0.4 + 0.6 * k; } } sh.material = shadowMat; sh.scale.set(k, 0.45 * k, 1); }
+      { const k = sf ? sf.k : 1; setAlpha(a, (sf && (sf.fx === 'fade' || sf.fx === 'spin') ? k : 1) * (c.fade > 0 ? Math.max(0, 1 - c.fade) : 1)); /* v1.54.57 c.fade: going through a door */ if (sf && k < 1) { if (sf.fx === 'pop') { const e = k < 1 ? 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2) : 1; h.scale.multiplyScalar(Math.max(0.01, e)); } if (sf.fx === 'spin') { h.scale.x *= Math.cos((1 - k) * Math.PI * 3); h.scale.y *= 0.4 + 0.6 * k; } } sh.material = shadowMat; sh.scale.set(k, 0.45 * k, 1); }
       // lying down: roll the body flat, head towards the left
       pivot.rotation.z = c.swim ? -c.face * Math.PI / 2 * 0.92 : c.lie * Math.PI / 2; pivot.position.set(c.swim ? -c.face * 0.8 : c.lie * 0.85, c.swim ? 0.15 : c.lie * 0.12, 0);
     }
@@ -924,7 +945,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       else { rigCam.fov = shot.type === 'react' ? 24 : 26; rigCam.position.set(RIG.x + side * 0.45, hp.y + 0.06, 2.15); look.y = hp.y - 0.06; }
       rigCam.aspect = AR; rigCam.updateProjectionMatrix(); rigCam.lookAt(look);
       if (bgTex[sc.background]) { // close shots: the real background, sharp, cropped around the people talking (no blur)
-        const id = sc.background; sharpTex[id] ||= (() => { const c = bgTex[id].clone(); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[id]; const f = fit[id];
+        const id = sc.background; sharpTex[id] ||= (() => { const c = liveTex(id, bgTex[id].clone()); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[id]; const f = fit[id];
         const fyS = st[sid].feetY ?? rowY(b, st[sid].row); const hS = heightAt(b, fyS); const cw = ots ? 0.62 : 0.44, ch = cw;
         let cx = ots && lid ? (st[sid].x * 0.65 + st[lid].x * 0.35) : st[sid].x, cy = fyS - hS * 0.62; cx = Math.min(1 - cw / 2, Math.max(cw / 2, cx)); cy = Math.min(1 - ch / 2, Math.max(ch / 2, cy));
         tx.repeat.set(f.rx * cw, f.ry * ch); tx.offset.set(f.ox + f.rx * (cx - cw / 2), f.oy + f.ry * (1 - (cy + ch / 2)));

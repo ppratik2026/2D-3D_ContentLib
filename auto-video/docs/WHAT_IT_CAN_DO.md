@@ -616,6 +616,25 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.57 — Living chalk rooms
+
+- **Rooms you build now move.** In a room made with 🧱 Build a chalk room:
+  - the **fan** turns (it speeds up and slows down smoothly), the **clock** hands tick, a **bulb** shines;
+  - the **TV** plays a channel when it is on: cricket, news (with a moving ticker), cartoon or a serial. It changes channel every few seconds, or you pick one channel;
+  - the **door** opens. A person who **enters** comes in through the door, and a person who **exits** walks to the door and goes out. The door closes behind them.
+- **New actions** (editor → actions, group "Room (built chalk rooms)"; the AI story can use them too):
+  - `tv_on`, `tv_off`: the person points the remote and the TV turns on or off.
+  - `lights_off`, `lights_on`: the person presses the switch. The room and the people get dark; the TV and lamps still glow.
+  - `fan_on`, `fan_off`.
+- **Room sounds**: fan hum, clock tick, TV sound while it is on, and the click of the switch or remote.
+- **Sit inside the sofa**: people sit in the sofa (the front cushion is in front of them), not on top of it.
+- **Sleep under a quilt**: a person who sleeps on a built bed lies with the head on the pillow and a quilt over the body.
+- **In the builder**:
+  - **▶ See it move**: a 9-second preview. The fan turns, the door opens, the TV turns on and, at night, the lights go off.
+  - TV: **starts ON** and a **channel** choice. Fan: **starts OFF**.
+  - Drag the yellow seat dots to move where people sit. **↺ Seats back** puts them back.
+- A room you saved before this version has no moving parts. Open it with **✏️ Edit this room** and save it again.
+
 ## v1.54.56 — Build your own chalk room
 
 - **🧱 Build a chalk room** (editor → Backgrounds panel). A drawing board opens:

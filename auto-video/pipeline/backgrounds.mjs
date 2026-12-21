@@ -52,9 +52,10 @@ export function saveDrawn(o = {}) {
   const name = String(o.name || 'My chalk room').slice(0, 60); let id = o.id && /^bg_[a-z0-9_]+$/.test(o.id) && fs.existsSync(meta(o.id)) ? o.id : null;
   if (!id) { const base = 'room_' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'chalk'); id = 'bg_' + base; let k = 1; while (fs.existsSync(path.join(BG_DIR, id))) id = `bg_${base}_${++k}`; fs.mkdirSync(path.join(BG_DIR, id), { recursive: true }); }
   const made = Date.now(), fn = `image_${made}.jpg`; /* a new file name on every save: no old picture from a cache */ fs.writeFileSync(path.join(BG_DIR, id, fn), buf); let old = {}; try { old = JSON.parse(fs.readFileSync(meta(id), 'utf8')); } catch {}
-  for (const f of fs.readdirSync(path.join(BG_DIR, id))) if (/^image(_\d+)?\.(jpg|png|webp)$/.test(f) && f !== fn) fs.rmSync(path.join(BG_DIR, id, f), { force: true });
+  /* v1.54.57 the still parts of the room (the video draws the fan, clock, TV, door and lamp light on top) */ let liveFile = null; if (o.base) { const lb = Buffer.from(String(o.base).replace(/^data:image\/[a-z]+;base64,/, ''), 'base64'); if (lb.length > 2000) { const ln = `live_${made}.jpg`; fs.writeFileSync(path.join(BG_DIR, id, ln), lb); liveFile = `backgrounds/${id}/${ln}`; } }
+  for (const f of fs.readdirSync(path.join(BG_DIR, id))) if (/^(image|live)(_\d+)?\.(jpg|png|webp)$/.test(f) && f !== fn && `backgrounds/${id}/${f}` !== liveFile) fs.rmSync(path.join(BG_DIR, id, f), { force: true });
   const b = { ...old, id, name, file: `backgrounds/${id}/${fn}`, place: old.place || 'home', time: o.night ? 'night' : 'day', indoor: true, tags: ['bean', 'doodle', 'chalk', 'room', 'home', 'ghar', 'my room', o.night ? 'night' : 'day'],
-    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: Array.isArray(o.seats) ? o.seats : [], builder: o.builder || null, made };
+    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: Array.isArray(o.seats) ? o.seats : [], builder: o.builder || null, liveFile, made };
   fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return b;
 }
 export function updateBackground(id, patch) { const f = meta(id); const b = { ...JSON.parse(fs.readFileSync(f, 'utf8')), ...patch, id }; fs.writeFileSync(f, JSON.stringify(b, null, 2)); return b; }

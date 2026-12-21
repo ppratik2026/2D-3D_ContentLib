@@ -4,6 +4,7 @@ import path from 'path';
 // all generated/mixed in code into one track. Free: no samples needed. Music ducks under dialogue.
 import { readWav, writeWav } from './wav.mjs';
 import { dramaLines, laughTimes } from '../remotion/engine/acting.js';
+import { roomSwitches, roomStateAt, ROOM_ACTS, pressAt } from '../remotion/engine/chalkroom.js';
 import { spanOf, DT_SNAP } from '../remotion/engine/pose.js';
 import { transIn } from '../remotion/engine/camfx.js';
 
@@ -259,6 +260,14 @@ export function mixAll(tl, mood, outFile) {
   // v1.54.16 room tone: a very soft air bed indoors so silence never sounds dead
   for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`); if (!indoor) continue;
     const k = Math.ceil((sc.end - sc.start) * SR), o = new Float32Array(k); let a = 0; for (let i = 0; i < k; i++) { a += 0.01 * (noise() - a); o[i] = a * Math.min(1, i / SR / 0.5, (k - i) / SR / 0.5); } add(mix, o, sc.start, 0.12); }
+  // v1.54.57 rooms from the chalk room builder: the fan hums, the clock ticks, the TV talks, switches click
+  for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background]; const L = bi?.builder; if (!L || !bi.liveFile) continue; const items = L.items || [];
+    const ev = [...(sc.events || []), ...(tl.edits?.acts || []).filter((a) => a.scene === sc.index).map((a) => { const t0 = sc.start + (Number(a.at) || 0); return { kind: 'gesture', name: a.name, t0, t1: t0 + Math.max(0.4, Number(a.dur) || 1.4) }; })];
+    const sw = roomSwitches(L, ev); const d = sc.end - sc.start; const n = Math.ceil(d * SR);
+    if (items.some((it) => it.k === 'fan')) { const o = new Float32Array(n); let a = 0, b = 0, v = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (i % 441 === 0) v = roomStateAt(L, sw, t, t - 1e-3).fanSpeed; a += 0.03 * (noise() - a); b += 0.004 * (noise() - b); o[i] = (a * 0.6 + b * 2) * v * (0.8 + 0.2 * Math.sin(2 * Math.PI * 4 * (t - sc.start))) * Math.min(1, i / SR / 0.4, (n - i) / SR / 0.4); } add(mix, o, sc.start, 0.5); }
+    if (items.some((it) => it.k === 'clock')) for (let t = sc.start + 0.3; t < sc.end - 0.1; t += 1) { const o = new Float32Array(Math.floor(0.03 * SR)); for (let i = 0; i < o.length; i++) o[i] = noise() * Math.exp(-i / (0.004 * SR)); add(mix, o, t, 0.05); }
+    if (items.some((it) => it.k === 'tv')) { const tvOn = (t) => { let v = sw.init.tv; for (const [ti, to] of sw.S.tv) if (ti <= t) v = to; return v; }; const o = new Float32Array(n); let a = 0, ph = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (!tvOn(t)) continue; a += 0.05 * (noise() - a); const syl = 0.5 + 0.5 * Math.sin(2 * Math.PI * 4.3 * t + Math.sin(t * 1.7) * 3); ph += (180 + 40 * Math.sin(t * 2.3)) / SR; o[i] = (a * 1.2 * syl + Math.sin(2 * Math.PI * ph) * 0.05 * syl) * 0.9; } add(mix, lowpass(o, 0.25), sc.start, 0.22); }
+    for (const e of ev) if (e.kind === 'gesture' && ROOM_ACTS.includes(e.name)) { const at = pressAt(e); const o = new Float32Array(Math.floor(0.05 * SR)); const f = e.name.startsWith('tv') ? 2400 : 900; for (let i = 0; i < o.length; i++) o[i] = (noise() * 0.6 + Math.sin(2 * Math.PI * f * i / SR)) * Math.exp(-i / (0.006 * SR)); add(mix, o, at, 0.45); } }
   // ambience per scene
   for (const sc of tl.scenes) {
     const d = sc.end - sc.start + 0.6; const fade = (x) => { for (let i = 0; i < x.length; i++) { const tt = i / SR; x[i] *= Math.min(1, tt / 0.6, (x.length / SR - tt) / 0.6); } return x; };
