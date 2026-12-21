@@ -4,7 +4,7 @@ import path from 'path';
 // all generated/mixed in code into one track. Free: no samples needed. Music ducks under dialogue.
 import { readWav, writeWav } from './wav.mjs';
 import { dramaLines, laughTimes } from '../remotion/engine/acting.js';
-import { roomSwitches, roomStateAt, ROOM_ACTS, pressAt } from '../remotion/engine/chalkroom.js';
+import { roomSwitches, roomStateAt, ROOM_ACTS, pressAt, folkFromCrowd, thunderTimes } from '../remotion/engine/chalkroom.js';
 import { spanOf, DT_SNAP } from '../remotion/engine/pose.js';
 import { transIn } from '../remotion/engine/camfx.js';
 
@@ -182,6 +182,21 @@ function tenseHit() { const o = new Float32Array(Math.floor(2.2 * SR)); add(o, b
 function sting() { const o = new Float32Array(Math.floor(3 * SR)); for (const m of [50, 57, 62, 66]) add(o, tone(mtof(m), 3, { type: 'bell', decay: 1.1 }), 0, 0.15); return o; }
 
 // v1.54.17 comedy sounds (all made in code)
+// v1.54.60 crowd sounds: many soft voices without words, claps, horns, a vendor calling out
+function babble(dur, { voices = 8, f0 = 150, spread = 0.35, rate = 4.5, talk = 0.7 } = {}) { const n = Math.ceil(dur * SR), o = new Float32Array(n);
+  for (let v = 0; v < voices; v++) { const base = f0 * (1 - spread / 2 + rnd() * spread); let t = rnd() * 1.5;
+    while (t < dur) { const syl = 3 + Math.floor(rnd() * 7); for (let s = 0; s < syl && t < dur; s++) { const d = (0.6 + rnd() * 0.8) / rate, k = Math.floor(d * SR), seg = new Float32Array(k); let ph = 0; const fA = base * (0.9 + rnd() * 0.25), fB = fA * (0.85 + rnd() * 0.3);
+        for (let i = 0; i < k; i++) { const u = i / k; ph += (fA + (fB - fA) * u) / SR; seg[i] = ((ph % 1) * 2 - 1) * Math.sin(Math.PI * u) ** 0.8 + noise() * 0.08; }
+        const y = reson(seg, 350 + rnd() * 450, 5), z = reson(seg, 900 + rnd() * 1400, 7); for (let i = 0; i < k; i++) seg[i] = y[i] + z[i] * 0.6; add(o, seg, t, 0.5 + rnd() * 0.5); t += d; }
+      t += (0.3 + rnd() * 1.4) / talk; } }
+  lowpass(o, 0.35); return scale(o, 1); }
+function clap1() { const k = Math.floor(0.05 * SR), o = new Float32Array(k); for (let i = 0; i < k; i++) o[i] = noise() * Math.exp(-i / SR * 90); return reson(o, 1300 + rnd() * 1000, 1.3); }
+function claps(dur, ppl = 10, cont = false) { const o = new Float32Array(Math.ceil(dur * SR)); let t = 0.3; while (t < dur) { const len = cont ? dur : 2 + rnd() * 2.5, rate = cont ? 1 / 0.36 : 2 + rnd() * 0.6;
+    for (let p = 0; p < ppl; p++) { const off = rnd() * (cont ? 0.03 : 0.2); for (let x = t + off; x < Math.min(dur, t + len); x += (1 / rate) * (cont ? 1 : 0.95 + rnd() * 0.1)) add(o, clap1(), x, 0.3 + rnd() * 0.4); } t += len + (cont ? 0 : 3 + rnd() * 5); } return scale(o, 1); }
+function horn(two = 0) { const d = two ? 0.2 : 0.38, reps = two ? 2 : 1; const o = new Float32Array(Math.floor(reps * (d + 0.14) * SR)); for (let r = 0; r < reps; r++) { const s0 = Math.floor(r * (d + 0.12) * SR); for (let i = 0; i < d * SR; i++) { const t = i / SR; o[s0 + i] += (Math.sign(Math.sin(2 * Math.PI * 420 * t)) + Math.sign(Math.sin(2 * Math.PI * 528 * t))) * 0.5 * Math.min(1, t / 0.01, (d - t) / 0.02); } } return scale(lowpass(o, 0.3), 1); }
+function vendor() { const d = 1.1 + rnd() * 0.5, k = Math.floor(d * SR), seg = new Float32Array(k); let ph = 0; const f0 = 170 + rnd() * 60;
+  for (let i = 0; i < k; i++) { const u = i / k; ph += f0 * (1 + 0.35 * Math.sin(Math.PI * Math.min(1, u * 1.6)) - 0.15 * u) / SR; seg[i] = ((ph % 1) * 2 - 1) * (0.55 + 0.45 * Math.abs(Math.sin(Math.PI * u * 3))) * Math.min(1, u / 0.05, (1 - u) / 0.15); }
+  const y = reson(seg, 750, 5), z = reson(seg, 1150, 6); for (let i = 0; i < k; i++) seg[i] = y[i] + z[i] * 0.7; return scale(seg, 1); }
 function reson(x, f, q) { const w = 2 * Math.PI * f / SR, r = Math.exp(-w / (2 * q)), a1 = 2 * r * Math.cos(w), a2 = -r * r; const o = new Float32Array(x.length); let y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const y = (1 - r) * x[i] + a1 * y1 + a2 * y2; o[i] = y; y2 = y1; y1 = y; } return o; }
 function boing() { const n = Math.floor(0.9 * SR), o = new Float32Array(n); let ph = 0; for (let i = 0; i < n; i++) { const t = i / SR; const f = 140 + 260 * Math.exp(-t * 5) + 55 * Math.sin(2 * Math.PI * 16 * t) * Math.exp(-t * 2.5); ph += 2 * Math.PI * f / SR; o[i] = (Math.sin(ph) + 0.3 * Math.sin(2 * ph)) * Math.min(1, t / 0.005) * Math.exp(-t * 3.2); } return o; }
 function dhanHit() { const n = Math.floor(0.9 * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; const env = Math.min(1, t / 0.004) * Math.exp(-t * 4.5); let v = Math.sin(2 * Math.PI * (48 + 30 * Math.exp(-t * 25)) * t) * 1.1;
@@ -256,24 +271,54 @@ export function mixAll(tl, mood, outFile) {
   { const TS = { chalk: () => rubSnd(0.6), tear: () => ripSnd(0.5), page: () => scale(paperSnd(), 0.5), iris: () => slideWhistle(false) }; const g_ = 0.32 * vol('sfx'); /* v1.54.54 doodle transitions bring their sound */
     for (let i = 1; i < (tl.scenes || []).length; i++) { const k = transIn(tl, i); if (TS[k]) add(mix, TS[k](), tl.scenes[i].start - (k === 'iris' ? 0.45 : 0.5), g_); }
     for (const sp of tl.edits?.splits || []) if (TS[sp.kind]) add(mix, TS[sp.kind](), Number(sp.t) - 0.45, g_); }
+  // v1.54.60 scene sounds that come from what you put in the scene (built room, chalk crowd, festival decor, weather): kept in clean sound too (Life & motion → Room, crowd & weather sounds; 0 = off)
+  sceneSnd: { const SS = Math.max(0, Number(tl.edits?.life?.sceneSfx ?? 1)); if (!(SS > 0)) break sceneSnd; const snd0 = mix.slice();
+    // v1.54.57 rooms from the chalk room builder: the fan hums, the clock ticks, the TV talks, switches click
+    for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background]; const L = bi?.builder; if (!L || !bi.liveFile) continue; const items = L.items || [];
+      const ev = [...(sc.events || []), ...(tl.edits?.acts || []).filter((a) => a.scene === sc.index).map((a) => { const t0 = sc.start + (Number(a.at) || 0); return { kind: 'gesture', name: a.name, t0, t1: t0 + Math.max(0.4, Number(a.dur) || 1.4) }; })];
+      const sw = roomSwitches(L, ev); const d = sc.end - sc.start; const n = Math.ceil(d * SR);
+      if (items.some((it) => it.k === 'fan')) { const o = new Float32Array(n); let a = 0, b = 0, v = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (i % 441 === 0) v = roomStateAt(L, sw, t, t - 1e-3).fanSpeed; a += 0.03 * (noise() - a); b += 0.004 * (noise() - b); o[i] = (a * 0.6 + b * 2) * v * (0.8 + 0.2 * Math.sin(2 * Math.PI * 4 * (t - sc.start))) * Math.min(1, i / SR / 0.4, (n - i) / SR / 0.4); } add(mix, o, sc.start, 0.5); }
+      if (items.some((it) => it.k === 'clock')) for (let t = sc.start + 0.3; t < sc.end - 0.1; t += 1) { const o = new Float32Array(Math.floor(0.03 * SR)); for (let i = 0; i < o.length; i++) o[i] = noise() * Math.exp(-i / (0.004 * SR)); add(mix, o, t, 0.05); }
+      if (items.some((it) => it.k === 'tv')) { const tvOn = (t) => { let v = sw.init.tv; for (const [ti, to] of sw.S.tv) if (ti <= t) v = to; return v; }; const o = new Float32Array(n); let a = 0, ph = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (!tvOn(t)) continue; a += 0.05 * (noise() - a); const syl = 0.5 + 0.5 * Math.sin(2 * Math.PI * 4.3 * t + Math.sin(t * 1.7) * 3); ph += (180 + 40 * Math.sin(t * 2.3)) / SR; o[i] = (a * 1.2 * syl + Math.sin(2 * Math.PI * ph) * 0.05 * syl) * 0.9; } add(mix, lowpass(o, 0.25), sc.start, 0.22); }
+      for (const e of ev) if (e.kind === 'gesture' && ROOM_ACTS.includes(e.name)) { const at = pressAt(e); const o = new Float32Array(Math.floor(0.05 * SR)); const f = e.name.startsWith('tv') ? 2400 : 900; for (let i = 0; i < o.length; i++) o[i] = (noise() * 0.6 + Math.sin(2 * Math.PI * f * i / SR)) * Math.exp(-i / (0.006 * SR)); add(mix, o, at, 0.45); } }
+    if (SS !== 1) for (let i = 0; i < n; i++) mix[i] = snd0[i] + (mix[i] - snd0[i]) * SS; /* the built-room sounds follow the slider too */
+    // chalk crowd + festival sounds, softer under the dialogue (kids go almost quiet)
+    const duckAt = (i, p) => Math.pow(Math.max(0.05, duck[Math.min(n - 1, Math.max(0, i))]), p);
+    const put = (buf, at, gain, p = 0.8) => { const i0 = Math.floor(at * SR); for (let i = 0; i < buf.length; i++) { const j = i0 + i; if (j >= 0 && j < n) mix[j] += buf[i] * gain * duckAt(j, p); } };
+    const fadeIO = (x, a = 0.8) => { const L = x.length / SR; for (let i = 0; i < x.length; i++) { const tt = i / SR; x[i] *= Math.min(1, tt / a, (L - tt) / a); } return x; };
+    const decorOf = (sc) => { const d = tl.edits?.decor?.[sc.index]; return d === 'none' ? null : d || sc.decor || null; };
+    for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const chalkBg = (bi.tags || []).includes('chalk'); const spans = []; const fe = tl.edits?.folk?.[sc.index];
+      if (fe) { if (fe.kind && fe.kind !== 'none') spans.push([sc.start, sc.end, fe.kind]); }
+      else { const cr = (sc.events || []).filter((e) => e.kind === 'crowd').sort((p, q) => p.t0 - q.t0); cr.forEach((e, i) => { const fo = folkFromCrowd(e, tl.bean, chalkBg); if (fo) spans.push([e.t0, i + 1 < cr.length ? cr[i + 1].t0 : sc.end, fo.kind]); }); }
+      const dec = decorOf(sc);
+      for (const [a, b, kind] of spans) { const d = Math.max(0.5, b - a + 0.4);
+        if (kind === 'guests') { put(fadeIO(babble(d, { voices: 9, f0: 165, rate: 4.4 })), a, 0.15 * SS); put(fadeIO(claps(d, 10)), a, 0.16 * SS, 0.6); if (dec === 'wedding') put(fadeIO(dhol(d)), a, 0.16 * SS, 0.6); }
+        else if (kind === 'class') put(fadeIO(babble(d, { voices: 10, f0: 290, rate: 6, talk: 1.3, spread: 0.3 })), a, 0.16 * SS, 2.2);
+        else if (kind === 'bazaar') { put(fadeIO(babble(d, { voices: 10, f0: 150, rate: 4.2, talk: 0.9 })), a, 0.16 * SS); for (let x = a + 1 + rnd() * 2; x < b - 1; x += 4 + rnd() * 4) put(vendor(), x, 0.1 * SS); for (let x = a + 3 + rnd() * 3; x < b - 0.5; x += 7 + rnd() * 6) put(rnd() < 0.5 ? cycleBell() : horn(1), x, 0.05 * SS); }
+        else if (kind === 'garba') { put(fadeIO(garbaMusic(d)), a, 0.4 * SS, 0.6); put(fadeIO(claps(d, 6, true)), a, 0.05 * SS, 0.6); }
+        else if (kind === 'traffic') { for (let x = a + 0.3; x < b - 0.6; x += 1.8 + rnd() * 2.2) { const L = 2.6 + rnd(); const e2 = rnd() < 0.5 ? smallEngine(L) : engine(L, 1.2); for (let i = 0; i < e2.length; i++) e2[i] *= Math.sin(Math.PI * i / e2.length) ** 2; put(e2, x, 0.16 * SS); } for (let x = a + 1.5 + rnd() * 2; x < b - 0.5; x += 4 + rnd() * 5) put(horn(rnd() < 0.5 ? 1 : 0), x, 0.07 * SS); }
+        else put(fadeIO(babble(d, { voices: 7, f0: 160, rate: 4, talk: 0.6 })), a, ['cheer', 'clap'].includes(kind) ? 0.09 * SS : 0.06 * SS); }
+      if (dec && !(sc.events || []).some((e) => e.kind === dec)) { const a = sc.start, b = sc.end, d = b - a + 0.4;
+        if (dec === 'diwali') for (let x = a + 1.5 + rnd() * 2; x < b - 1; x += 4 + rnd() * 5) put(popWhistle(), x, 0.09 * SS);
+        else if (dec === 'holi') { put(fadeIO(dhol(d)), a, 0.12 * SS, 0.6); put(fadeIO(cheer(d)), a, 0.03 * SS); }
+        else if (dec === 'wedding' && !spans.some((p) => p[2] === 'guests')) put(fadeIO(shehnai(d)), a, 0.12 * SS, 0.6);
+        else if (dec === 'navratri' && !spans.some((p) => p[2] === 'garba')) put(fadeIO(garbaMusic(d)), a, 0.22 * SS, 0.6);
+        else if (dec === 'ganesh') { put(fadeIO(dhol(d)), a, 0.12 * SS, 0.6); for (let x = a + 1; x < b - 1; x += 6 + rnd() * 4) put(templeBell(1.5), x, 0.12 * SS); }
+        else if (dec === 'christmas') put(fadeIO(jingle(d)), a, 0.18 * SS, 0.6);
+        else if (dec === 'eid' || dec === 'rakhi') put(fadeIO(shehnai(d)), a, 0.06 * SS, 0.6); }
+      // rain / storm / wind / snow of the scene (thunder at the lightning)
+      const d = sc.end - sc.start + 0.6; const wv = sc.weather;
+      if (wv === 'rain' || wv === 'storm') { const indoor = !!(bi.builder && !bi.builder.out); const r_ = rainLoop(d, wv === 'storm'); if (indoor) lowpass(r_, 0.25); add(mix, fadeIO(r_, 0.6), sc.start - 0.3, (wv === 'storm' ? 0.22 : 0.16) * (indoor ? 0.7 : 1) * SS); if (wv === 'storm') for (const x of thunderTimes(sc)) add(mix, thunder(), x + 0.35, 0.55 * SS); }
+      if (['wind', 'storm', 'snow', 'fog'].includes(wv)) add(mix, fadeIO(windLoop(d), 0.6), sc.start - 0.3, (wv === 'fog' ? 0.08 : 0.12) * SS); }
+  }
   const clean = MX.clean !== false; const pre = clean ? mix.slice() : null; /* v1.51 clean sound: only your dialogue, your music and the sounds you add yourself */
   // v1.54.16 room tone: a very soft air bed indoors so silence never sounds dead
   for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`); if (!indoor) continue;
     const k = Math.ceil((sc.end - sc.start) * SR), o = new Float32Array(k); let a = 0; for (let i = 0; i < k; i++) { a += 0.01 * (noise() - a); o[i] = a * Math.min(1, i / SR / 0.5, (k - i) / SR / 0.5); } add(mix, o, sc.start, 0.12); }
-  // v1.54.57 rooms from the chalk room builder: the fan hums, the clock ticks, the TV talks, switches click
-  for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background]; const L = bi?.builder; if (!L || !bi.liveFile) continue; const items = L.items || [];
-    const ev = [...(sc.events || []), ...(tl.edits?.acts || []).filter((a) => a.scene === sc.index).map((a) => { const t0 = sc.start + (Number(a.at) || 0); return { kind: 'gesture', name: a.name, t0, t1: t0 + Math.max(0.4, Number(a.dur) || 1.4) }; })];
-    const sw = roomSwitches(L, ev); const d = sc.end - sc.start; const n = Math.ceil(d * SR);
-    if (items.some((it) => it.k === 'fan')) { const o = new Float32Array(n); let a = 0, b = 0, v = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (i % 441 === 0) v = roomStateAt(L, sw, t, t - 1e-3).fanSpeed; a += 0.03 * (noise() - a); b += 0.004 * (noise() - b); o[i] = (a * 0.6 + b * 2) * v * (0.8 + 0.2 * Math.sin(2 * Math.PI * 4 * (t - sc.start))) * Math.min(1, i / SR / 0.4, (n - i) / SR / 0.4); } add(mix, o, sc.start, 0.5); }
-    if (items.some((it) => it.k === 'clock')) for (let t = sc.start + 0.3; t < sc.end - 0.1; t += 1) { const o = new Float32Array(Math.floor(0.03 * SR)); for (let i = 0; i < o.length; i++) o[i] = noise() * Math.exp(-i / (0.004 * SR)); add(mix, o, t, 0.05); }
-    if (items.some((it) => it.k === 'tv')) { const tvOn = (t) => { let v = sw.init.tv; for (const [ti, to] of sw.S.tv) if (ti <= t) v = to; return v; }; const o = new Float32Array(n); let a = 0, ph = 0; for (let i = 0; i < n; i++) { const t = sc.start + i / SR; if (!tvOn(t)) continue; a += 0.05 * (noise() - a); const syl = 0.5 + 0.5 * Math.sin(2 * Math.PI * 4.3 * t + Math.sin(t * 1.7) * 3); ph += (180 + 40 * Math.sin(t * 2.3)) / SR; o[i] = (a * 1.2 * syl + Math.sin(2 * Math.PI * ph) * 0.05 * syl) * 0.9; } add(mix, lowpass(o, 0.25), sc.start, 0.22); }
-    for (const e of ev) if (e.kind === 'gesture' && ROOM_ACTS.includes(e.name)) { const at = pressAt(e); const o = new Float32Array(Math.floor(0.05 * SR)); const f = e.name.startsWith('tv') ? 2400 : 900; for (let i = 0; i < o.length; i++) o[i] = (noise() * 0.6 + Math.sin(2 * Math.PI * f * i / SR)) * Math.exp(-i / (0.006 * SR)); add(mix, o, at, 0.45); } }
   // ambience per scene
   for (const sc of tl.scenes) {
     const d = sc.end - sc.start + 0.6; const fade = (x) => { for (let i = 0; i < x.length; i++) { const tt = i / SR; x[i] *= Math.min(1, tt / 0.6, (x.length / SR - tt) / 0.6); } return x; };
-    if (sc.weather === 'rain' || sc.weather === 'storm') add(mix, fade(rainLoop(d, sc.weather === 'storm')), sc.start - 0.3, sc.weather === 'storm' ? 0.22 : 0.16);
     if (sc.weather === 'underwater') add(mix, fade(bubbles(d)), sc.start - 0.3, 0.3);
-    if (['wind', 'storm', 'fog', 'snow'].includes(sc.weather)) add(mix, fade(windLoop(d)), sc.start - 0.3, sc.weather === 'fog' ? 0.08 : 0.12);
     for (const e of sc.events || []) if (e.kind === 'gesture' && e.name === 'shock' && /horror|thriller|crime|mystery/.test(mood)) add(mix, heartbeat(), e.t0, 0.5);
     for (const e of sc.events || []) if (e.kind === 'gesture' && e.name === 'gavel') add(mix, gavel(), e.t0 + 0.25, 0.7);
     for (const e of sc.events || []) { if (e.kind !== 'gesture') continue; const d = e.t1 - e.t0;
@@ -281,7 +326,6 @@ export function mixAll(tl, mood, outFile) {
       if (e.name === 'aarti') add(mix, templeBell(d), e.t0, 0.5); if (e.name === 'knock') add(mix, knockSnd(), e.t0 + 0.2, 0.7); if (e.name === 'dance') add(mix, dhol(d), e.t0, 0.5); if (e.name === 'type') add(mix, typing(d), e.t0, 0.25); }
     if (tl.backgrounds?.[sc.background]?.seats?.some((m) => m.type === 'cell')) add(mix, clank(), sc.start + 0.3, 0.4);
   }
-  for (const c of tl.cues) if (c.kind === 'thunder') add(mix, thunder(), c.t, 0.55);
   // editor: sound effects dropped on the timeline (library files or built-in sounds)
   const GEN = { door: () => door(), knock: () => knockSnd(), thud: () => thud(), whoosh: () => whoosh(), sting: () => sting(), slap: () => slapSnd(), boom: () => boom(), bark: () => bark(), meow: () => meow(), cheer: () => cheer(3), clank: () => clank(), gavel: () => gavel(), click: () => metalClick(), screech: () => screech(), brake: () => brake(), cardoor: () => carDoor(true), heartbeat: () => heartbeat(), step: () => step(), thunder: () => thunder(), bell: () => templeBell(2), boing: () => boing(), dhandhan: () => dhanDhan(), laugh: () => laughTrack(2.4), ding: () => ding(), crickets: () => scale(crickets(3), 0.45), wahwah: () => wahWah(), tadaa: () => scale(tadaa(), 0.8), pop: () => popSnd(), alarm: (d) => alarmSnd(d || 4), hum: (d) => humSnd(d || 6), paper: () => paperSnd(), hit: () => tenseHit(), scratch: () => scratchSnd(), slide: () => slideWhistle(true), slidedown: () => slideWhistle(false) };
   for (const c of tl.cues || []) if (c.kind === 'gen' && GEN[c.name]) add(mix, GEN[c.name](c.dur), c.t, c.gain || 0.85); // [SFX: …] from the script

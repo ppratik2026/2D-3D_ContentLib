@@ -109,6 +109,7 @@ function normalizeOutline(o, totalSec) {
     location: LOCATIONS[s.location] ? s.location : 'street', time_of_day: TIMES_OF_DAY.includes(s.time_of_day) ? s.time_of_day : 'day',
     background: s.background ? String(s.background) : '', weather: ['rain', 'storm', 'fog', 'wind', 'snow', 'underwater'].includes(s.weather) ? s.weather : 'none',
     present: (Array.isArray(s.present) ? s.present : []).map((x) => matchId(x, o.characters)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).slice(0, 6),
+    ...(s.decor && /^(diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi)$/i.test(String(s.decor)) ? { decor: String(s.decor).toLowerCase() } : {}), /* v1.54.60 the decor reaches the video */
     summary: String(s.summary || ''), seconds: Math.max(12, Number(s.seconds) || 30) }));
   if (!o.scenes.length) throw new Error('Gemini returned no scenes');
   for (const s of o.scenes) if (!s.present.length) s.present = idList.slice(0, 2);
@@ -172,8 +173,9 @@ ${mv}
 - Two-wheelers and horse riding use the vehicle actions with "vehicle":"bike|scooter|cycle|horse" (drive_in / get_in / get_out / drive_away; a thief can run away on a bike in a car_chase).
 - Animals: {"type":"action","action":"animal","animal":"dog|cow|horse","act":"enter|exit|run|bark|moo|neigh|graze|sit|follow","target":"char id for follow"}.
 - Crowd in the background: {"type":"action","action":"crowd","mood":"dance|cheer|clap|watch|walk|queue|none","count":8} (walk = people passing behind, both ways; queue = a line of people waiting at the counter).
-- Chalk crowd (chalk / Bean style): mood "class" = school kids at desks (they raise hands), "bazaar" = people walking with bags, "guests" = wedding / party guests clapping and dancing; count up to 20.
-- Festival decoration of a scene: add "decor":"diwali|holi|birthday|wedding" to the scene (toran, diyas and blinking lights / colour splashes / balloons and a HAPPY BIRTHDAY banner / marigold garlands and lights).
+- Chalk crowd (chalk / Bean style): mood "class" = school kids at desks (they raise hands), "bazaar" = people walking with bags, "guests" = wedding / party guests clapping and dancing, "garba" = dancers going round in a circle with dandiya sticks, "traffic" = cars, autos, bikes, cycles and a bus driving past on the road (count up to 8); count up to 20. Each crowd brings its own sound (claps, kids' chatter, bazaar noise, garba music, horns).
+- Festival decoration of a scene: add "decor":"diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi" to the scene (toran, diyas and blinking lights / colour splashes / balloons and a HAPPY BIRTHDAY banner / marigold garlands and lights / Navratri lanterns / a flower mandap with modaks / Eid moon and lanterns / a Christmas tree with gifts / a rakhi thali).
+- Weather and evening in chalk places: "weather":"rain|storm|snow|fog" shows in the windows of a built room (and over the whole sky outside, lightning in a storm); "time_of_day":"evening" gives an orange evening sky.
 - Fire and blasts: {"type":"action","action":"fire","where":"left|center|right","size":1} (keeps burning, crackling) / {"type":"action","action":"fire_out"} / {"type":"action","char":"id","action":"explosion","where":"right"} (flash, fireball, smoke, debris, everybody near is shocked).
 - Rain: use "weather":"rain" or "storm" for the scene and the gesture {"action":"umbrella","seconds":8} for people holding umbrellas.
 - Games: {"type":"action","char":"batsman / kid id","action":"game","game":"cricket|ball|skip|kite|tag","with":["bowler / other kids"],"seconds":10} (cricket = bowling, shot, ball flying, fielders clap; ball = throw and catch; skip = skipping rope; kite = kite flying; tag = pakdam-pakdai, running around). Lines can be spoken during the game.

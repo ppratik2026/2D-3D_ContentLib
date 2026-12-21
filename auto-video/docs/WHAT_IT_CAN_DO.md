@@ -616,6 +616,33 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.60 — Crowd sounds, weather in chalk places, traffic, 5 more festivals
+
+- **👥🔊 The chalk crowd has its own sound** (it plays even with clean sound; Life & motion → **Room, crowd & weather sounds**, 0 = off):
+  - **guests**: people chatting and clapping; at a wedding also a dhol.
+  - **class**: kids chattering. They go almost quiet while someone speaks.
+  - **bazaar**: chatter, a vendor calling out, a cycle bell or a horn now and then.
+  - **garba**: garba music and claps on the beat.
+  - **traffic**: engines passing by and horns.
+  - Every crowd gets softer while someone speaks, so the dialogue stays clear.
+- **Festival sounds** with the decoration: Diwali whistles and pops, Holi dhol, wedding shehnai, Navratri garba music, Ganesh dhol and temple bells, Christmas jingle bells.
+- **Fix:** the sounds of built rooms (fan, clock, TV, switches) only played when "Automatic sounds" was on. They now always play (same slider).
+- **🌦 Weather & time** (editor → Backgrounds panel, or `"weather"` / `"time_of_day"` in the story):
+  - In a **built chalk room** the rain, storm, snow or fog shows **only in its windows**. The room gets a little darker. In a storm the window flashes with the lightning and the thunder comes right after.
+  - **Outside** (built street, park, school ground, bazaar): dark rain clouds cover the sky and the sun, the ground gets darker, and the rain falls over everything.
+  - **🌇 Evening**: an orange-pink sky outside, or in the windows of a built room with a low sun.
+  - Words work too: `room: chhota ghar, sofa, baarish, shaam` gives the room, rain and an evening. Also: toofan / storm, kohra / fog, baraf / snow.
+- **🚗 Chalk traffic** (Chalk crowd → **Traffic**, or crowd mood `"traffic"`): cars, autos, bikes with riders, cycles and a bus drive past both ways on the road. Headlights glow at night.
+- **💃 Garba dancers** (Chalk crowd → **Garba**, or crowd mood `"garba"`): dancers go round in a circle with dandiya sticks, in ghagras.
+- **🎉 5 more festival decorations**:
+  - **Navratri**: flag bunting and hanging lanterns.
+  - **Ganesh Chaturthi**: a marigold flower mandap and plates of modaks.
+  - **Eid**: green and white bunting, lanterns, a moon and a star.
+  - **Christmas**: a tree with blinking lights and a star, gifts and a garland.
+  - **Raksha Bandhan**: a marigold garland and a rakhi thali with a diya.
+  - The festival words are written on a cloth banner, so they read well over a window or a board.
+- **Fix:** a `"decor"` written by the AI story was lost before it reached the video. It now reaches the scene.
+
 ## v1.54.59 — Outdoor builder, festival decor, chalk crowd, Shorts rooms
 
 - **🏘 Build outside places** in the chalk builder. Start from **Street**, **Park**, **School ground** or **Bazaar**:

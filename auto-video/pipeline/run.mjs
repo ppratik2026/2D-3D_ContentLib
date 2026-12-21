@@ -17,6 +17,7 @@ import { mixAll, mixAuto } from './audio.mjs';
 import { estimate, fmt } from './estimate.mjs';
 import { actorsFor, assignActors, listCharacters } from './library.mjs';
 import { listBackgrounds, pickBackground, seedProps, roomFromStory } from './backgrounds.mjs';
+import { weatherWords } from '../remotion/engine/chalkroom.js';
 import { getCast, toStoryChar, saveFromStory } from './cast.mjs';
 import { seriesContext, addEpisode } from './series.mjs';
 import { makeStoryBackground } from './bgmake.mjs';
@@ -98,7 +99,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
       catch (e) { step('story', `⚠ Could not paint "${d.slice(0, 50)}": ${e.message} — using the closest existing background`); if (/not reachable|no painter/.test(e.message)) break; } }
     for (const sc of story.scenes) { const d = (sc.background || '').replace(/^new\s*:\s*/i, '').trim(); if (made[d]) sc.background = made[d]; } story.newBackgrounds = (story.newBackgrounds || []).filter((d) => !made[d.trim()]); }
   if (isStage) { const rooms = {}; /* v1.54.58 "room: chhota ghar, sofa, TV, mandir" → a chalk room built from the words (same words → same room, kept for the next episodes) */
-    for (const sc of story.scenes) { const m = /^room\s*:\s*(.+)/i.exec(sc.background || ''); if (!m) continue; const nt = /night|raat/i.test(sc.time_of_day || '') ? true : null; const k = m[1].trim().toLowerCase() + (nt ? '#n' : '');
+    for (const sc of story.scenes) { const m = /^room\s*:\s*(.+)/i.exec(sc.background || ''); if (!m) continue; { const ww = weatherWords(m[1]); if (ww.weather && (!sc.weather || sc.weather === 'none')) sc.weather = ww.weather; if (ww.evening && !/night/.test(sc.time_of_day || '')) sc.time_of_day = 'evening'; if (ww.rest) m[1] = ww.rest; } /* v1.54.60 "room: ghar, baarish, shaam" */ const nt = /night|raat/i.test(sc.time_of_day || '') ? true : null; const k = m[1].trim().toLowerCase() + (nt ? '#n' : '');
       if (!rooms[k]) { try { const r = roomFromStory(m[1], { night: nt, series: opts.seriesId || null }); rooms[k] = r.bg.id; step('story', `${r.reused ? 'Reused' : 'Built'} chalk room: ${r.bg.name}`); } catch (e) { step('story', `⚠ Could not build the room "${m[1].slice(0, 40)}": ${e.message}`); continue; } }
       sc.background = rooms[k]; } }
   if (isStage) { const all = [...new Map([...styleBgs(), ...listBackgrounds().filter((b) => story.scenes.some((sc) => sc.background === b.id))].map((b) => [b.id, b])).values()]; if (!all.length) throw new Error('2D Cartoon Stage needs backgrounds. Add some in the Backgrounds tab.');

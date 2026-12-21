@@ -1,4 +1,5 @@
 import { transIn, rawShot } from '../../remotion/engine/camfx.js';
+import { thunderTimes } from '../../remotion/engine/chalkroom.js';
 import { drawTexts, textsOf, loadTextFonts, FONTS } from './textfx.js';
 // Canvas-2D compositor for the Chrome renderer: 3D frame + look (filters, grain, vignette, bars) + subtitles + title/end cards.
 // Same looks and subtitle styles as the Remotion version (remotion/Story.jsx).
@@ -223,7 +224,7 @@ export function makeComposer(W, H) {
   // ---------- weather & horror effects ----------
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
   const sceneAt = (tl, t) => { let s = tl.scenes[0]; for (const sc of tl.scenes) if (t >= sc.start - 0.001) s = sc; return s; };
-  function flashAt(tl, t) { let f = 0; for (const c of tl.cues || []) if (c.kind === 'thunder') { const d = t - c.t; if (d >= 0 && d < 0.12) f = Math.max(f, 0.9); else if (d >= 0.2 && d < 0.3) f = Math.max(f, 0.5); } return f; }
+  function flashAt(tl, t) { let f = 0; const sc = sceneAt(tl, t); const T = sc?.weather === 'storm' ? thunderTimes(sc) : []; /* v1.54.60 also a storm picked in the editor */ for (const ct of T) { const d = t - ct; if (d >= 0 && d < 0.12) f = Math.max(f, 0.9); else if (d >= 0.2 && d < 0.3) f = Math.max(f, 0.5); } return f; }
   function shakeAt(tl, sc, t, frame) { let k = 0; for (const e of sc.events || []) if (e.kind === 'gesture' && e.name === 'shock' && t >= e.t0 && t < e.t0 + 0.6) k = 1; for (const c of tl.cues || []) if (c.kind === 'thunder' && t >= c.t && t < c.t + 0.5) k = Math.max(k, 0.7);
     return k ? [(hash(frame, 1) - 0.5) * 12 * k, (hash(frame, 2) - 0.5) * 8 * k] : [0, 0]; }
   function rain(ctx, frame, n, a) { ctx.save(); ctx.strokeStyle = `rgba(200,212,255,${a})`; ctx.lineWidth = 1.4; ctx.beginPath();
@@ -286,14 +287,14 @@ export function makeComposer(W, H) {
     if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
     const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
     if (GR) { if (Number(GR.vignette) > 0) vignette(ctx, Math.min(0.9, Number(GR.vignette) * 0.45)); if (Number(GR.grain) > 0) grain(ctx, frame, Math.min(0.5, Number(GR.grain) * 0.12)); }
-    const wx = sc.weather || 'none';
+    const bR = tl.backgrounds?.[sc.background]?.builder; const inRoom = !!(bR && !bR.out); const wx = inRoom && ['rain', 'storm', 'snow', 'fog'].includes(sc.weather) ? 'none' : sc.weather || 'none'; /* v1.54.60 inside a built chalk room the weather is only in its windows */
     if (wx === 'rain' || wx === 'storm') { ctx.fillStyle = 'rgba(20,30,60,0.18)'; ctx.fillRect(0, 0, W, H); rain(ctx, frame, wx === 'storm' ? 320 : 200, wx === 'storm' ? 0.45 : 0.32); }
     if (wx === 'underwater') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(40,140,190,0.55)'; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'screen';
       for (let i = 0; i < 6; i++) { const x0 = ((i * 260 + Math.sin(t * 0.4 + i) * 60) % (W + 200)) - 100; const g = ctx.createLinearGradient(x0, 0, x0 + 120, H); g.addColorStop(0, 'rgba(200,240,255,0.18)'); g.addColorStop(1, 'rgba(200,240,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + 90, 0); ctx.lineTo(x0 + 260, H); ctx.lineTo(x0 + 120, H); ctx.fill(); } ctx.restore();
       ctx.save(); ctx.strokeStyle = 'rgba(230,248,255,0.75)'; ctx.lineWidth = 1.5; for (let i = 0; i < 50; i++) { const sp = 0.5 + hash(i, 3); const x = hash(i, 4) * W + Math.sin(frame * 0.05 + i) * 8; const y = H - ((hash(i, 5) * H + frame * 2.2 * sp) % (H + 20)); ctx.beginPath(); ctx.arc(x, y, 2 + sp * 4, 0, Math.PI * 2); ctx.stroke(); } ctx.restore(); }
     if (wx === 'snow') { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < 160; i++) { const sp = 0.4 + hash(i, 2) * 0.6; const x = ((hash(i, 8) * W + Math.sin(frame * 0.03 + i) * 30) % W + W) % W, y = ((hash(i, 1) * H + frame * 3 * sp) % (H + 20)) - 10; ctx.beginPath(); ctx.arc(x, y, 1.5 + sp * 2.5, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
     if (wx === 'fog') fog(ctx, t); if (wx === 'wind') wind(ctx, frame);
-    const fl = flashAt(tl, t); if (fl) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(225,232,255,${fl * 0.7})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    const fl = flashAt(tl, t) * (inRoom ? 0.25 : 1); if (fl) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(225,232,255,${fl * 0.7})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (look === 'film') { vignette(ctx, 0.35); grain(ctx, frame, 0.18); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.08); ctx.fillRect(0, H * 0.92, W, H * 0.08); }
     if (look === 'oldfilm') { vignette(ctx, 0.6); grain(ctx, frame, 0.45); const fl = 0.08 * Math.sin(frame * 1.7) + 0.05 * Math.sin(frame * 4.1); if (fl > 0) { ctx.fillStyle = `rgba(255,240,200,${fl})`; ctx.fillRect(0, 0, W, H); }
       if (frame % 11 < 3) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect((frame * 397) % W, 0, 2, H); } }

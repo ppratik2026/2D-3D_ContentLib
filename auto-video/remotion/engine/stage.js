@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { storyEvents } from './storyev.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
-import { liveRoom, roomSwitches, roomStateAt, drawQuilt, drawRoom, sceneLayer, DECOR } from './chalkroom.js';
+import { liveRoom, roomSwitches, roomStateAt, drawQuilt, drawRoom, sceneLayer, DECOR, folkFromCrowd, thunderTimes } from './chalkroom.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { emphAt, talkKind, startle, dramaLines } from './acting.js';
@@ -72,12 +72,13 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const liveTex = (id, t) => { if (lives[id]) lives[id].tex.push(t); return t; };
   // v1.54.59 festival decor + chalk crowd for a scene, put on top of its background (behind the people)
   const layers = {}; let curLayer = null; const decorOf = (sc) => { const d = tl.edits?.decor?.[sc.index]; return d === 'none' ? null : DECOR[d] ? d : DECOR[sc.decor] ? sc.decor : null; };
-  function layerFor(sc, S, t, srcChanged) { const id = sc.background, base = bgTex[id]; if (!base?.image) return null; const dec = decorOf(sc), fe = tl.edits?.folk?.[sc.index], fk = fe ? (fe.kind && fe.kind !== 'none' ? fe : null) : S.FX.folk || null; if (!dec && !fk) return null;
-    const key = `${id}|${dec || ''}|${fk ? fk.kind + ':' + fk.n : ''}|${sc.index}`; let Lr = layers[key];
+  function layerFor(sc, S, t, srcChanged) { const id = sc.background, base = bgTex[id]; if (!base?.image) return null; const dec = decorOf(sc), fe = tl.edits?.folk?.[sc.index], fk = fe ? (fe.kind && fe.kind !== 'none' ? fe : null) : S.FX.folk || null; const bb = tl.backgrounds[id] || {};
+    const wx = ['rain', 'storm', 'snow', 'fog'].includes(sc.weather) ? sc.weather : null, eve = sc.time_of_day === 'evening'; const wxOn = (wx || eve) && (bb.builder || isOut(sc)); if (!dec && !fk && !wxOn) return null; /* v1.54.60 weather + evening */
+    const key = `${id}|${dec || ''}|${fk ? fk.kind + ':' + fk.n : ''}|${wxOn ? (wx || '') + (eve ? 'eve' : '') : ''}|${sc.index}`; let Lr = layers[key];
     if (!Lr) { const src = base.image, sw = Math.min(1600, src.width), sh = Math.round((src.height * sw) / src.width); const c = Object.assign(document.createElement('canvas'), { width: sw, height: sh }); const tx = new THREE.CanvasTexture(c);
       tx.colorSpace = THREE.SRGBColorSpace; tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; tx.wrapS = base.wrapS; tx.repeat.copy(base.repeat); tx.offset.copy(base.offset); const f = fit[id], b = tl.backgrounds[id] || {};
       const vx = f.ox * sw, vw = f.rx * sw, vy = (1 - f.oy - f.ry) * sh, vh = f.ry * sh; const night = sc.time_of_day === 'night' || b.time === 'night';
-      const SL = sceneLayer({ decor: dec, folk: fk && { ...fk, seed: 11 + sc.index * 7 }, night, gFar: b.groundFar, gNear: b.groundNear, hNear: b.heightNear }, Math.max(64, Math.round(Math.min(1280, vw))), Math.max(36, Math.round(Math.min(720, vh))));
+      const SL = sceneLayer({ decor: dec, folk: fk && { ...fk, seed: 11 + sc.index * 7 }, night, gFar: b.groundFar, gNear: b.groundNear, hNear: b.heightNear, ...(wxOn ? { weather: wx, evening: eve, room: b.builder || null, outdoor: isOut(sc), flashes: wx === 'storm' ? thunderTimes(sc).map((x) => x - sc.start) : [] } : {}) }, Math.max(64, Math.round(Math.min(1280, vw))), Math.max(36, Math.round(Math.min(720, vh))));
       Lr = layers[key] = { key, id, c, g: c.getContext('2d'), tex: [tx], SL, vx, vy, vw, vh, sw, sh, first: true }; }
     const ch = Lr.SL.update(Math.max(0, t - sc.start)); if (ch || srcChanged || Lr.first) { Lr.first = false; Lr.g.drawImage(base.image, 0, 0, Lr.sw, Lr.sh); Lr.g.drawImage(Lr.SL.canvas, Lr.vx, Lr.vy, Lr.vw, Lr.vh); for (const x of Lr.tex) x.needsUpdate = true; }
     Lr.tex[0].offset.copy(base.offset); return Lr; }
@@ -125,9 +126,10 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       const dfy = Number(f.depth ?? Math.max(f.y0, f.y1)); m.scale.set((u1 - u0) * AR, v1 - v0, 1); m.position.set(((u0 + u1) / 2) * AR - AR / 2, 0.5 - (v0 + v1) / 2, zOf(dfy) + 100 + 0.05); m.visible = true; }); }
   // v1.32 background life: clouds, birds, leaves, cars, butterflies, fireflies, dust, steam, rain, snow — per scene: add / remove / speed / amount
   const AMB_TYPES = ['clouds', 'birds', 'leaves', 'cars', 'butterflies', 'fireflies', 'dust', 'steam', 'rain', 'snow'];
-  function ambAuto(sc) { const bi = tl.backgrounds?.[sc.background] || {}; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase(); const night = sc.time_of_day === 'night'; const L = [];
-    const out = /street|road|park|garden|village|market|city|outside|_out|beach|field|forest|roof|ground|bus|station|temple|farm/.test(s) && !/_in\b|inside|room|office|class|kitchen/.test(s);
-    if (out) { if (!night) L.push({ type: 'clouds' }, { type: 'birds' }); else L.push({ type: 'fireflies' }); if (/park|garden|forest|village|field|farm/.test(s)) { L.push({ type: 'leaves' }); if (!night) L.push({ type: 'butterflies' }); } if (/street|road|city|market|bus/.test(s)) L.push({ type: 'cars' }); }
+  function isOut(sc) { const bi = tl.backgrounds?.[sc.background] || {}; if (bi.builder) return !!bi.builder.out; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase(); return /street|road|park|garden|village|market|city|outside|_out|beach|field|forest|roof|ground|bus|station|temple|farm/.test(s) && !/_in\b|inside|room|office|class|kitchen/.test(s); }
+  function ambAuto(sc) { const night = sc.time_of_day === 'night'; const L = []; const bi = tl.backgrounds?.[sc.background] || {}; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase();
+    const out = isOut(sc);
+    const wet = ['rain', 'storm', 'snow'].includes(sc.weather); if (out) { if (!night && !wet) L.push({ type: 'clouds' }, { type: 'birds' }); else if (!wet) L.push({ type: 'fireflies' }); if (/park|garden|forest|village|field|farm/.test(s)) { L.push({ type: 'leaves' }); if (!night && !wet) L.push({ type: 'butterflies' }); } if (/street|road|city|market|bus/.test(s)) L.push({ type: 'cars' }); }
     else { L.push({ type: 'dust' }); if (/cafe|kitchen|tea|restaurant|dhaba|canteen/.test(s)) L.push({ type: 'steam' }); } return L; }
   const ambOf = (sc) => (tl.edits?.ambient?.[sc.index] ?? ambAuto(sc)).filter((x) => x && x.on !== false && AMB_TYPES.includes(x.type));
   const ambPool = {}; const ambMat = (c, o = 1) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), transparent: true, opacity: o, depthWrite: false, toneMapped: false }); m.userData.outlineParameters = { visible: false }; return m; };
@@ -424,8 +426,8 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (e.kind === 'explosion') { const tc = e.target && C[e.target]; const x = tc ? tc.x + 0.18 : e.x ?? 0.65; FX.booms.push({ x, row: 0.45, dt: t - e.t0 }); if (t - e.t0 < 1.2) shake = 1.6;
         for (const c2 of Object.values(C)) if (c2.visible && Math.abs(c2.x - x) < 0.35 && t - e.t0 < 2.2) c2._g = { name: 'shock', k: sm(e.t0, e.t0 + 0.2, t) * (1 - sm(e.t0 + 1.8, e.t0 + 2.2, t)) };
         if (!e.small) FX.fires.push({ x, row: 0.5, k: sm(e.t0 + 0.3, e.t0 + 1.5, t) * 0.9, size: 1.3 }); continue; }
-      if (e.kind === 'crowd') { const md = e.mood === 'none' ? null : e.mood || 'watch'; const chalkBg = (tl.backgrounds?.[sc.background]?.tags || []).includes('chalk'); /* v1.54.59 chalk crowd: classroom kids, bazaar people, wedding guests */
-        if (md && (['class', 'bazaar', 'guests'].includes(md) || (tl.bean && chalkBg && ['watch', 'cheer', 'clap', 'dance', 'walk'].includes(md)))) { FX.folk = { kind: md === 'walk' ? 'bazaar' : md, n: Math.max(4, Math.min(24, Math.round((e.count || 8) * (['class', 'bazaar', 'guests'].includes(md) ? 1 : 1.5)))) }; crowd = { mood: null, count: 0 }; continue; }
+      if (e.kind === 'crowd') { const md = e.mood === 'none' ? null : e.mood || 'watch'; const chalkBg = (tl.backgrounds?.[sc.background]?.tags || []).includes('chalk'); /* v1.54.59 chalk crowd: classroom kids, bazaar people, wedding guests; v1.54.60 garba, traffic */
+        const fo = folkFromCrowd(e, tl.bean, chalkBg); if (fo) { FX.folk = fo; crowd = { mood: null, count: 0 }; continue; }
         FX.folk = null; crowd = { mood: md, count: Math.min(extras.length, e.count || 8) }; continue; }
       if (e.kind === 'baraat') { const v = V[e.vehicle]; const until = e._until ?? e.t1; const active = t < until; const tt = Math.min(t, until);
         if (v) { v.visible = true; v.row = 0.55; v.x = 0.6 + 0.02 * Math.sin((tt - e.t0) * 0.6); v.spin = (tt - e.t0) * 1.1; v.bob = active ? 1 : 0; }

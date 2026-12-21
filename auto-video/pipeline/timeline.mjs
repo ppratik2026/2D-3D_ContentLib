@@ -65,7 +65,7 @@ export function buildTimeline(story, opts) { MVC = null;
         if (b.action === 'fly_by') e.vehicle = vkey(['plane', 'helicopter'].includes(b.vehicle) ? b.vehicle : 'plane', b.color);
         events.push(e);
       } else if (b.type === 'action' && b.action === 'crowd') {
-        if (!stage) continue; const count = Math.max(3, Math.min(['class', 'bazaar', 'guests'].includes(b.mood) ? 24 : 14, Number(b.count) || 8)); crowdMax = Math.max(crowdMax, count); events.push({ kind: 'crowd', mood: b.mood || 'watch', count, d: 0 });
+        if (!stage) continue; const count = Math.max(3, Math.min(b.mood === 'traffic' ? 8 : ['class', 'bazaar', 'guests', 'garba'].includes(b.mood) ? 24 : 14, Number(b.count) || 8)); crowdMax = Math.max(crowdMax, count); events.push({ kind: 'crowd', mood: b.mood || 'watch', count, d: 0 });
       } else if (b.type === 'card') {
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
@@ -99,7 +99,7 @@ export function buildTimeline(story, opts) { MVC = null;
       }
     }
     tag_();
-    scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), ...(sc.standing?.length ? { standing: sc.standing } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, ...(sc.decor && /^(diwali|holi|birthday|wedding)$/i.test(sc.decor) ? { decor: String(sc.decor).toLowerCase() } : {}), summary: sc.summary, initial, cast: all, start, _events: events });
+    scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), ...(sc.standing?.length ? { standing: sc.standing } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, ...(sc.decor && /^(diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi)$/i.test(sc.decor) ? { decor: String(sc.decor).toLowerCase() } : {}), summary: sc.summary, initial, cast: all, start, _events: events });
   });
   return { story, style, look, subs, scenes, lines, shots, cues, vehicles, animals, crowdMax, _tStart: t };
 }
