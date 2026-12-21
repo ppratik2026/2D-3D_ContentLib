@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.63 — A render that gets stuck no longer hangs for ever
+
+- **Stuck render is caught.** If the video stops moving (for example at "Frames 0/5953") for 2 minutes, the app stops that part by itself. It then makes the part again with the software video encoder, without the graphics card's encoder (some PCs' encoders stop answering). Parts that were already finished are kept.
+- **Clear message if it gets stuck twice.** If the part gets stuck on the second try as well, the job shows *Render stuck … (frame N)*, with what it was doing at that moment. Restart the app and press *Start*: it continues from the last finished part.
+- The step name in the queue now says *Drawing the video* (it used to say *3D render*, even for 2D videos).
+
 ## v1.54.62 — Shorts that follow who is talking, a 9:16 copy of the whole video, chalk thumbnail
 
 - **Shorts follow the speaker.** In *Shorts*, the new default *🎯 Follow who talks* moves the 9:16 frame to the person speaking each line. The move glides in just before the line starts, so the speaker is already in frame when they talk.

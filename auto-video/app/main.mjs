@@ -183,21 +183,25 @@ ipcMain.on('render:ready', (e) => sessions.get(e.sender.id)?.ready());
 ipcMain.handle('render:chunk', (e, pos, data) => sessions.get(e.sender.id)?.chunk(pos, data));
 ipcMain.on('render:progress', (e, f, n, secs) => sessions.get(e.sender.id)?.progress(f, n, secs));
 ipcMain.on('render:done', (e, info) => sessions.get(e.sender.id)?.done(info));
+ipcMain.on('render:note', (e, m) => sessions.get(e.sender.id)?.note(m));
 ipcMain.on('render:fail', (e, msg) => sessions.get(e.sender.id)?.fail(msg));
-function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null }) {
+function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null, soft = false }) {
   return new Promise((resolve, reject) => {
+    /* v1.54.63 watchdog: the hidden page must report something at least every 2 minutes (5 while loading); otherwise it is stopped with a clear reason instead of hanging for ever */
+    let doing = 'opening the render page', lastFrame = null, beat = Date.now(), loaded = false; const dog = setInterval(() => { const lim = loaded ? 120e3 : 300e3; if (Date.now() - beat > lim) { const er = new Error(`Render stuck: nothing happened for ${Math.round(lim / 60e3)} min while ${doing}${lastFrame != null ? ' (frame ' + lastFrame + ')' : ''}`); er.stuck = true; end(er); } }, 5000);
     const win = new BrowserWindow({ show: false, width: 1280, height: 720, webPreferences: { preload: path.join(APP_DIR, 'app', 'render', 'preload.cjs'), backgroundThrottling: false } });
     const id = win.webContents.id; const tmp = out + '.video.mp4'; const fd = fs.openSync(tmp, 'w'); let finished = false;
-    const end = (err, val) => { if (finished) return; finished = true; sessions.delete(id); try { fs.closeSync(fd); } catch {} if (!win.isDestroyed()) win.destroy(); err ? reject(err) : resolve(val); };
+    const end = (err, val) => { if (finished) return; finished = true; clearInterval(dog); sessions.delete(id); try { fs.closeSync(fd); } catch {} if (!win.isDestroyed()) win.destroy(); err ? reject(err) : resolve(val); };
     signal?.addEventListener('abort', () => end(new Error('Cancelled')));
     win.webContents.on('render-process-gone', (_e, d) => end(new Error('Renderer crashed: ' + d.reason)));
     win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) console.log('[render]', msg); });
     sessions.set(id, {
-      ready: () => win.webContents.send('render:job', { tl, only, range, track }),
+      ready: () => { beat = Date.now(); doing = 'starting'; win.webContents.send('render:job', { tl, only, range, track, soft }); },
+      note: (m) => { beat = Date.now(); doing = String(m).slice(0, 120); },
       chunk: (pos, data) => { const b = Buffer.from(data.buffer || data, data.byteOffset || 0, data.byteLength); fs.writeSync(fd, b, 0, b.length, pos); },
-      progress: (f, n, secs) => onProgress(f / n, f, secs),
-      fail: (msg) => end(new Error(msg)),
-      done: async (info) => { if (only || track) { if (track) fs.rmSync(tmp, { force: true }); return end(null, info); } try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
+      progress: (f, n, secs) => { beat = Date.now(); loaded = true; doing = 'drawing the frames'; lastFrame = (range ? range[0] : 0) + f; onProgress(f / n, f, secs); },
+      fail: (msg) => { const er = new Error(msg); er.stuck = /ENCODER_STUCK/.test(msg); end(er); },
+      done: async (info) => { beat = Date.now(); loaded = true; doing = 'saving'; if (only || track) { if (track) fs.rmSync(tmp, { force: true }); return end(null, info); } try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
         try { await ffmpeg(['-y', '-i', tmp, '-i', mixFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]); fs.rmSync(tmp, { force: true }); end(null, info); }
         catch (e) { end(e); } },
     });
@@ -211,7 +215,8 @@ async function segmentedRender({ tl, mixFile, out, onProgress, onSave = () => {}
   for (let a = 0, k = 0; a < N; a += SEG, k++) {
     const f = path.join(dir, `part_${String(k).padStart(3, '0')}.mp4`); files.push(f); const b = Math.min(N, a + SEG);
     if (fs.existsSync(f + '.ok')) { onProgress(b / N, b, (Date.now() - t0) / 1000); continue; } /* done before the restart */
-    const r = await chromeRender({ tl, mixFile: null, out: f, range: [a, b], signal, onProgress: (p, fr, s) => onProgress((a + fr) / N, a + fr, (Date.now() - t0) / 1000) });
+    const go = (soft) => chromeRender({ tl, mixFile: null, out: f, range: [a, b], signal, soft, onProgress: (p, fr, s) => onProgress((a + fr) / N, a + fr, (Date.now() - t0) / 1000) });
+    let r; try { r = await go(false); } catch (e) { if (!e.stuck || signal?.aborted) throw e; console.warn('render part stuck, trying again with the software encoder:', e.message); onProgress(a / N, a, (Date.now() - t0) / 1000); try { r = await go(true); } catch (e2) { throw new Error(e2.stuck ? e2.message + ' — it also got stuck on the second try. Restart the app and press Start: finished parts are kept. If it stops at the same frame again, send this message with a screenshot.' : e2.message); } } /* v1.54.63 a stuck part is tried once more without the graphics card's encoder */
     fs.writeFileSync(f + '.ok', String(r.frames)); secs += r.seconds; frames += r.frames;
   }
   onSave(); const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
