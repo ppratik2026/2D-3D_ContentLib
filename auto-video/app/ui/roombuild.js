@@ -1,7 +1,7 @@
 // v1.54.56 Chalk room builder (v1.54.57: moving parts, seat dots you can drag, a moving preview): pick a wall colour, drag a window / door / sofa / TV / almari … onto a chalk board,
 // save it as a background. Seats (sofa, chair, bed, stool) and the door are marked by themselves — no AI.
 // the drawing itself lives in remotion/engine/chalkroom.js (the video engine draws the same room); the editor bundle puts it on window.AVChalk
-const { W, H, FLOOR, ITEMS, COLS, TONES, LAYER, boxOf, drawRoom, seatsOf, fromStart, liveRoom, roomStateAt } = window.AVChalk;
+const CH = window.AVChalk; const { W, H, FLOOR, ITEMS, COLS, TONES, LAYER, boxOf, drawRoom, seatsOf, fromStart, liveRoom, roomStateAt, roomFromWords } = CH;
 
 // ---- the window ----
 let M = null;
@@ -13,14 +13,15 @@ function ui() {
       <div id="rbSide" style="display:flex;flex-direction:column;gap:6px;max-height:80vh;overflow:auto"></div>
       <div><canvas id="rbCv" width="1920" height="1080" style="width:100%;border-radius:10px;cursor:grab;background:#222;touch-action:none"></canvas>
         <div id="rbSel" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;min-height:34px"></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><label class="small">Name <input id="rbName" style="width:240px"></label><span class="small muted">In the video: the fan turns, the clock ticks, people come in through the door. Story actions: TV on / off, lights off / on, fan on / off.</span><span style="flex:1"></span><button id="rbSave" class="primary">💾 Save as background</button></div></div></div></div>`;
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><label class="small">Name <input id="rbName" style="width:220px"></label><label class="small" title="Use this room as the home of a series: the AI puts every scene at home in it, episode after episode">🏠 Home of <select id="rbSeries"><option value="">— no series —</option></select></label><input id="rbHome" class="small" placeholder="Raju ka ghar" style="width:130px" hidden><label class="small" title="Saves a second copy: the night room (or the day room). The video picks the right one for night scenes."><input type="checkbox" id="rbTwin"> + <span id="rbTwinL">night</span> copy</label><span class="small muted">In the video: the fan turns, the clock ticks, people come in through the door. Story actions: TV on / off, lights off / on, fan on / off.</span><span style="flex:1"></span><button id="rbSave" class="primary">💾 Save as background</button></div></div></div></div>`;
   document.body.appendChild(M); return M;
 }
 let L = null, sel = null, onSave = null, editId = null, drag = null, raf = 0, play = null;
 const $r = (q) => M.querySelector(q);
 function side() {
   const chip = (attr, v, lab, on) => `<button type="button" ${attr}="${v}" style="text-align:left;padding:5px 8px;${on ? 'outline:2px solid #ffd54a' : ''}">${lab}</button>`;
-  $r('#rbSide').innerHTML = `<b class="small">Start from</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${[['living', '🛋 Drawing room'], ['bedroom', '🛏 Bedroom'], ['kitchen', '🍳 Kitchen'], ['empty', '⬜ Empty']].map(([k, l]) => chip('data-rbstart', k, l)).join('')}</div>
+  $r('#rbSide').innerHTML = `<b class="small">✨ Make it from words</b><div style="display:flex;gap:4px"><input id="rbWords" placeholder="chhota ghar, sofa, TV, mandir" style="flex:1;min-width:0" value="${(L.words || '').replace(/"/g, '&quot;')}"><button type="button" id="rbWordsGo" title="Build the room from these words">Make</button></div>
+    <b class="small">Start from</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${[['living', '🛋 Drawing room'], ['bedroom', '🛏 Bedroom'], ['kitchen', '🍳 Kitchen'], ['empty', '⬜ Empty']].map(([k, l]) => chip('data-rbstart', k, l)).join('')}</div>
     <b class="small">Wall</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${Object.entries(TONES).map(([k, [l]]) => chip('data-rbtone', k, l, L.tone === k)).join('')}</div>
     <b class="small">Floor</b><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px">${[['lines', 'Lines'], ['tiles', 'Tiles'], ['none', 'Plain']].map(([k, l]) => chip('data-rbfloor', k, l, (L.floor || 'lines') === k)).join('')}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">${chip('data-rbnight', '0', '☀️ Day', !L.night)}${chip('data-rbnight', '1', '🌙 Night', L.night)}</div>
@@ -48,12 +49,7 @@ function startPlay() { stopPlay(); const base = drawRoom(L, Object.assign(docume
   play = { raf: requestAnimationFrame(step) }; }
 const toW = (e) => { const r = $r('#rbCv').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
 // put a new thing where it covers the least of what is already there (rugs only look at rugs)
-function freeSpot(it) { const D = ITEMS[it.k]; const same = D.at === 'rug' ? L.items.filter((o) => ITEMS[o.k].at === 'rug') : L.items.filter((o) => ITEMS[o.k].at !== 'rug');
-  const ys = D.at === 'wall' ? [it.y, 150, 260, 90] : [it.y]; let best = null;
-  for (const y of ys) for (let x = D.w / 2 + 20; x <= W - D.w / 2 - 20; x += 40) { const t = { ...it, x, y }; const [a0, b0, a1, b1] = boxOf(t); let cov = 0;
-    for (const o of same) { const [c0, d0, c1, d1] = boxOf(o); cov += Math.max(0, Math.min(a1, c1) - Math.max(a0, c0)) * Math.max(0, Math.min(b1, d1) - Math.max(b0, d0)); }
-    const score = cov + Math.abs(x - W / 2) * 2; if (!best || score < best.s) best = { s: score, x, y }; }
-  if (best) { it.x = best.x; it.y = best.y; } }
+const freeSpot = (it) => CH.freeSpot(L, it);
 function hit(x, y) { const its = [...L.items].map((it, i) => [it, i]).sort((p, q) => LAYER[ITEMS[q[0].k].at] - LAYER[ITEMS[p[0].k].at] || q[1] - p[1]); for (const [it] of its) { const [x0, y0, x1, y1] = boxOf(it); if (x >= x0 - 10 && x <= x1 + 10 && y >= y0 - 10 && y <= y1 + 10) return it; } return null; }
 function bind() {
   M.onclick = (e) => { const t = e.target;
@@ -62,7 +58,8 @@ function bind() {
     const st = t.closest('[data-rbstart]'); if (st) { if (L.items.length && !confirm('Start again from this room? Things you placed will go.')) return; L = fromStart(st.dataset.rbstart); sel = null; side(); selBar(); paint(); return; }
     const tn = t.closest('[data-rbtone]'); if (tn) { L.tone = tn.dataset.rbtone; side(); paint(); return; }
     const fl = t.closest('[data-rbfloor]'); if (fl) { L.floor = fl.dataset.rbfloor; side(); paint(); return; }
-    const nt = t.closest('[data-rbnight]'); if (nt) { L.night = nt.dataset.rbnight === '1'; side(); paint(); return; }
+    const nt = t.closest('[data-rbnight]'); if (nt) { L.night = nt.dataset.rbnight === '1'; side(); paint(); twinLabel(); return; }
+    if (t.id === 'rbWordsGo') { const w = ($r('#rbWords').value || '').trim(); if (!w) return; if (L.items.length && !confirm('Make a new room from these words? Things you placed will go.')) return; const seed = L.seed; L = roomFromWords(w); if (!/night|raat/i.test(w)) L.night = false; sel = null; side(); selBar(); paint(); twinLabel(); if (!$r('#rbName').value) $r('#rbName').value = w.slice(0, 40); return; }
     const ad = t.closest('[data-rbadd]'); if (ad) { const k = ad.dataset.rbadd, D = ITEMS[k]; const it = { id: `${k}${Date.now() % 1e7}`, k, x: W / 2, y: D.y ?? 200, s: 1, face: 1 }; freeSpot(it); L.items.push(it); sel = it.id; selBar(); paint(); return; }
     const op = t.closest('[data-rbop]'); if (op && op.tagName !== 'SELECT') { const i = L.items.findIndex((x) => x.id === sel); if (i < 0) return; const it = L.items[i]; const o = op.dataset.rbop;
       if (o === 'flip') it.face = -(it.face || 1); else if (o === 'smaller') it.s = Math.max(0.6, +(((it.s || 1) - 0.1).toFixed(2))); else if (o === 'bigger') it.s = Math.min(1.6, +(((it.s || 1) + 0.1).toFixed(2)));
@@ -86,13 +83,33 @@ async function save() {
   stopPlay(); const name = ($r('#rbName').value || '').trim() || 'My chalk room'; const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
   const full = drawRoom(L, mk()); /* a clean picture: no selection box, no seat dots */ const base = drawRoom(L, mk(), { base: true }); /* the still parts: the video draws the fan, clock, TV, door and lamp light on top */
   const btn = $r('#rbSave'); btn.disabled = true; btn.textContent = 'Saving…';
-  try { const b = await window.api.call('bg:saveDrawn', { id: editId, name, data: full.toDataURL('image/jpeg', 0.9), base: base.toDataURL('image/jpeg', 0.9), night: !!L.night, seats: seatsOf(L), builder: { v: 2, ...L } }); M.hidden = true; onSave && (await onSave(b)); }
+  const series = $r('#rbSeries').value || null, home = series ? ($r('#rbHome').value || '').trim() || $r('#rbSeries').selectedOptions[0]?.dataset.home || '' : null;
+  try { let b = await window.api.call('bg:saveDrawn', { id: editId, name, data: full.toDataURL('image/jpeg', 0.9), base: base.toDataURL('image/jpeg', 0.9), night: !!L.night, seats: seatsOf(L), builder: { v: 2, ...L }, series, home });
+    if ($r('#rbTwin').checked) { btn.textContent = L.night ? 'Saving the day copy…' : 'Saving the night copy…'; const tw = await saveTwin(b, L); if (tw) b = { ...b, twin: tw.id }; }
+    else if (b.twin) await saveTwin(b, L, true); /* keep its day / night copy the same room */
+    M.hidden = true; onSave && (await onSave(b)); }
   catch (e) { alert('Could not save: ' + (e.message || e)); } finally { btn.disabled = false; btn.textContent = '💾 Save as background'; }
 }
+// v1.54.58 the same room at the other time of day (night ↔ day), linked both ways; the video uses the right one for night scenes
+async function saveTwin(b, L0, onlyIfThere = false) { const L2 = JSON.parse(JSON.stringify(L0)); L2.night = !L0.night; const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+  let twinId = b.twin; if (twinId) { const all = (await window.api.call('bg:list')).list; if (!all.some((x) => x.id === twinId)) twinId = null; } if (onlyIfThere && !twinId) return null;
+  const nm = String(b.name || 'Room').replace(/\s*\((night|day)\)$/i, '') + (L2.night ? ' (night)' : ' (day)');
+  const t = await window.api.call('bg:saveDrawn', { id: twinId, name: nm, data: drawRoom(L2, mk()).toDataURL('image/jpeg', 0.9), base: drawRoom(L2, mk(), { base: true }).toDataURL('image/jpeg', 0.9), night: L2.night, seats: seatsOf(L2), builder: { v: 2, ...L2 }, series: b.series ?? null, home: b.home ?? null, twin: b.id });
+  await window.api.call('bg:update', { id: b.id, patch: { twin: t.id } }); return t; }
+export async function makeTwin(b) { if (!b?.builder) return null; return saveTwin(b, b.builder); }
+// rooms the story asked for in words ("room: chhota ghar, sofa, TV") are saved without a picture: draw and save them now
+export async function fillPending(list = []) { const out = []; const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+  for (const b of list) { if (!b?.pending || !b.builder) continue; try { const L2 = b.builder; out.push(await window.api.call('bg:saveDrawn', { id: b.id, name: b.name, data: drawRoom(L2, mk()).toDataURL('image/jpeg', 0.9), base: drawRoom(L2, mk(), { base: true }).toDataURL('image/jpeg', 0.9), night: !!L2.night, seats: b.seats || seatsOf(L2), builder: L2 })); } catch (e) { console.warn('room picture', e.message); } }
+  return out; }
+function twinLabel() { const l = M && $r('#rbTwinL'); if (l) l.textContent = L.night ? 'day' : 'night'; }
 // open({ edit: background with .builder (optional), onSave(b) })
 export function openRoomBuilder(o = {}) {
   ui(); if (!M._bound) { bind(); M._bound = true; }
   editId = o.edit?.builder ? o.edit.id : null; L = editId ? JSON.parse(JSON.stringify(o.edit.builder)) : fromStart(o.start || 'living'); delete L.v; L.items ||= []; sel = null; onSave = o.onSave || null;
-  $r('#rbName').value = editId ? o.edit.name || '' : o.name || ''; $r('#rbSave').textContent = '💾 Save as background'; M.hidden = false; side(); selBar(); paint();
+  $r('#rbName').value = editId ? o.edit.name || '' : o.name || ''; $r('#rbSave').textContent = '💾 Save as background'; M.hidden = false; side(); selBar(); paint(); twinLabel();
+  if (o.words) { L = roomFromWords(o.words); side(); paint(); twinLabel(); }
+  $r('#rbTwin').checked = !!o.edit?.twin; const ss = $r('#rbSeries'), hm = $r('#rbHome'); hm.value = o.edit?.home || ''; hm.hidden = true;
+  window.api.call('series:list').then((list) => { ss.innerHTML = '<option value="">— no series —</option>' + (list || []).map((x) => `<option value="${x.id}" data-home="${String(x.title).replace(/"/g, '&quot;')} ka ghar">${String(x.title).replace(/</g, '&lt;')}</option>`).join(''); ss.value = o.edit?.series || o.series || ''; hm.hidden = !ss.value; if (ss.value && !hm.value) hm.value = ss.selectedOptions[0]?.dataset.home || ''; }).catch(() => {});
+  ss.onchange = () => { hm.hidden = !ss.value; if (ss.value && !hm.value) hm.value = ss.selectedOptions[0]?.dataset.home || ''; if (ss.value) $r('#rbTwin').checked = true; };
 }
-window.AVRoomBuilder = { open: openRoomBuilder, drawRoom, seatsOf, ITEMS };
+window.AVRoomBuilder = { open: openRoomBuilder, drawRoom, seatsOf, ITEMS, makeTwin, fillPending };

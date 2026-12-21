@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { storyEvents } from './storyev.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
-import { liveRoom, roomSwitches, roomStateAt, drawQuilt } from './chalkroom.js';
+import { liveRoom, roomSwitches, roomStateAt, drawQuilt , drawRoom } from './chalkroom.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { emphAt, talkKind, startle, dramaLines } from './acting.js';
@@ -61,11 +61,12 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const loadBg = async (u) => { const img = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => fail(new Error('background not found: ' + u)); i.src = u; });
     let src = img; if (img.width > 2560) { const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round((img.height * 2560) / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
     const t = new THREE.Texture(src); t.needsUpdate = true; return t; };
-  for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
+  const drawn = (b, base) => drawRoom(b.builder, Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }), base ? { base: true } : {}); /* v1.54.58 a room built from words: drawn here until the app saves its picture */
+  for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = b.pending && b.builder ? Object.assign(new THREE.Texture(drawn(b)), { needsUpdate: true }) : await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
     const ia = t.image.width / t.image.height; if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
     bgTex[id] = t; fit[id] = { rx: t.repeat.x, ry: t.repeat.y, ox: t.offset.x, oy: t.offset.y }; }
   // v1.54.57 rooms made in the chalk room builder: the fan turns, the clock ticks, the TV plays, the door opens, the lights go off
-  const lives = {}; for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (!b.builder || !b.liveFile || !bgTex[id]) continue; try { const t0 = await loadBg(url(b.liveFile)); const R = liveRoom(b.builder, t0.image, 1280, 720); t0.dispose?.();
+  const lives = {}; for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (!b.builder || !(b.liveFile || b.pending) || !bgTex[id]) continue; try { const t0 = b.pending ? { image: drawn(b, true) } : await loadBg(url(b.liveFile)); const R = liveRoom(b.builder, t0.image, 1280, 720); t0.dispose?.();
       const t = new THREE.CanvasTexture(R.canvas); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.copy(bgTex[id].repeat); t.offset.copy(bgTex[id].offset); bgTex[id].dispose?.(); bgTex[id] = t; lives[id] = { R, tex: [t], sw: new Map() }; } catch (e) { console.warn('live room', e.message); } }
   const liveTex = (id, t) => { if (lives[id]) lives[id].tex.push(t); return t; };
   // v1.26 props: your own PNG pictures (chair, table, bed…) placed in a scene, at a depth row, so people can be in front of or behind them

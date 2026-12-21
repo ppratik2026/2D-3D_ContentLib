@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { STATE } from './paths.mjs';
 import { getCast, toStoryChar } from './cast.mjs';
+import { listBackgrounds } from './backgrounds.mjs';
 
 export const SERIES_DIR = path.join(STATE, 'series'); fs.mkdirSync(SERIES_DIR, { recursive: true });
 const file = (id) => path.join(SERIES_DIR, id, 'series.json');
@@ -20,13 +21,14 @@ export function createSeries({ title, category, style, language, bgMode, subsOn,
   return save({ id, title: String(title || 'My series'), category, style, language, bgMode, subsOn, topic, logline, cast: [], backgrounds: [], episodes: [], created: new Date().toISOString() });
 }
 export function updateSeries(id, patch) { const s = getSeries(id); for (const k of ['title', 'category', 'style', 'language', 'bgMode', 'subsOn', 'logline']) if (k in patch) s[k] = patch[k]; return save(s); }
+export const seriesHomes = (id) => listBackgrounds().filter((b) => b.series === id && b.home);
 export function deleteSeries(id) { if (!/^[a-z0-9_]+$/.test(id)) throw new Error('bad id'); fs.rmSync(path.join(SERIES_DIR, id), { recursive: true, force: true }); }
 
 // what the story writer needs to continue the series
 export function seriesContext(id) {
   const s = getSeries(id); const n = s.episodes.length + 1;
   return { id: s.id, title: s.title, episode: n, logline: s.logline, characters: getCast(s.cast).map(toStoryChar), backgrounds: s.backgrounds,
-    previous: s.episodes.slice(-8).map((e) => `Episode ${e.n} "${e.title}": ${e.summary}`), lastEnding: s.episodes.at(-1)?.ending || '' };
+    homes: listBackgrounds().filter((b) => b.series === id && b.home).map((b) => ({ id: b.id, name: b.name, home: b.home, time: b.time })), previous: s.episodes.slice(-8).map((e) => `Episode ${e.n} "${e.title}": ${e.summary}`), lastEnding: s.episodes.at(-1)?.ending || '' };
 }
 // after an episode is made: keep its story, add new characters and backgrounds
 export function addEpisode(id, { story, castMap = {}, folder = '' }) {

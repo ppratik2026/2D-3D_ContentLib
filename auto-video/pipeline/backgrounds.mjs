@@ -3,7 +3,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import { PUBLIC } from './paths.mjs';
+import { roomFromWords, seatsOf, TONES } from '../remotion/engine/chalkroom.js';
 
 export const BG_DIR = path.join(PUBLIC, 'backgrounds');
 fs.mkdirSync(BG_DIR, { recursive: true });
@@ -55,9 +57,25 @@ export function saveDrawn(o = {}) {
   /* v1.54.57 the still parts of the room (the video draws the fan, clock, TV, door and lamp light on top) */ let liveFile = null; if (o.base) { const lb = Buffer.from(String(o.base).replace(/^data:image\/[a-z]+;base64,/, ''), 'base64'); if (lb.length > 2000) { const ln = `live_${made}.jpg`; fs.writeFileSync(path.join(BG_DIR, id, ln), lb); liveFile = `backgrounds/${id}/${ln}`; } }
   for (const f of fs.readdirSync(path.join(BG_DIR, id))) if (/^(image|live)(_\d+)?\.(jpg|png|webp)$/.test(f) && f !== fn && `backgrounds/${id}/${f}` !== liveFile) fs.rmSync(path.join(BG_DIR, id, f), { force: true });
   const b = { ...old, id, name, file: `backgrounds/${id}/${fn}`, place: old.place || 'home', time: o.night ? 'night' : 'day', indoor: true, tags: ['bean', 'doodle', 'chalk', 'room', 'home', 'ghar', 'my room', o.night ? 'night' : 'day'],
-    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: Array.isArray(o.seats) ? o.seats : [], builder: o.builder || null, liveFile, made };
+    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: Array.isArray(o.seats) ? o.seats : [], builder: o.builder || null, liveFile, made, pending: false };
+  if (o.series !== undefined) b.series = o.series || null; if (o.home !== undefined) b.home = String(o.home || '').slice(0, 60) || null; if (o.twin !== undefined) b.twin = o.twin || null; if (b.home) b.tags = [...new Set([...b.tags, 'series home'])];
   fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return b;
 }
+// v1.54.58 a room the story asked for in words ("room: chhota ghar, sofa, TV, mandir"): the layout is saved now and the picture is
+// drawn by the video engine (and saved into the library the next time the app shows its backgrounds). Same words → the same room.
+function solidPng(w, h, [r, g, b]) { const crc = (buf) => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } c = 0xffffffff; for (const x of buf) c = t[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const L = Buffer.alloc(4); L.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const C = Buffer.alloc(4); C.writeUInt32BE(crc(td)); return Buffer.concat([L, td, C]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2; const row = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) row.set([r, g, b], 1 + x * 3);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]); }
+const wordsKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function roomFromStory(words, { night = null, name = '', series = null, home = null } = {}) {
+  const L = roomFromWords(words, night == null ? {} : { night }); const key = wordsKey(words) + (L.night ? ' #night' : ' #day');
+  const old = listBackgrounds().find((b) => b.builder && b.wordsKey === key && (!series || !b.series || b.series === series)); if (old) return { bg: old, reused: true };
+  const nm = String(name || words).replace(/^room\s*:\s*/i, '').trim().slice(0, 48) || 'Room'; const base = 'room_' + (wordsKey(nm).replace(/ /g, '_').slice(0, 20) || 'ai'); let id = 'bg_' + base, k = 1; while (fs.existsSync(path.join(BG_DIR, id))) id = `bg_${base}_${++k}`;
+  fs.mkdirSync(path.join(BG_DIR, id), { recursive: true }); const fn = 'image_pending.png'; fs.writeFileSync(path.join(BG_DIR, id, fn), solidPng(192, 108, (TONES[L.tone] || TONES.board)[1].map((v) => (L.night ? Math.round(v * 0.6) : v))));
+  const b = { id, name: nm.charAt(0).toUpperCase() + nm.slice(1) + (L.night ? ' (night)' : ''), file: `backgrounds/${id}/${fn}`, place: 'home', time: L.night ? 'night' : 'day', indoor: true, tags: ['bean', 'doodle', 'chalk', 'room', 'home', 'ghar', 'ai room', L.night ? 'night' : 'day'],
+    groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: seatsOf(L), builder: { v: 2, ...L }, liveFile: null, made: Date.now(), pending: true, wordsKey: key, series: series || null, home: home || null };
+  fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return { bg: b, reused: false }; }
 export function updateBackground(id, patch) { const f = meta(id); const b = { ...JSON.parse(fs.readFileSync(f, 'utf8')), ...patch, id }; fs.writeFileSync(f, JSON.stringify(b, null, 2)); return b; }
 export function deleteBackground(id) { if (!/^bg_/.test(id)) throw new Error('bad id'); fs.rmSync(path.join(BG_DIR, id), { recursive: true, force: true }); }
 // best background for a scene when the AI's choice is missing

@@ -616,6 +616,20 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.58 — Rooms from words, series home rooms
+
+- **✨ A room from words.** The AI story (Bean / chalk style) can now write `"background":"room: chhota ghar, sofa, TV, mandir"` for a room that is not in your library. The app builds that chalk room by itself: a door to come in by, a window, a fan or bulb, the things you named, and the seats.
+  - It understands Hindi and English words: sofa, TV, mandir/pooja, palang/bed, almari, fridge, rasoi/kitchen, kursi, moodha, table, shelf/kitab, lamp, gamla/plant, dari/rug, ghadi/clock, photo, calendar, pankha/fan, bulb, khidki/window, darwaza/door.
+  - Also: **raat / night** for a night room, **chhota / garib** for a plain room, **bada / amir** for a room with more things, colours (**laal sofa**, **neela palang**), and walls or floors (**maroon wall**, **tiles**).
+  - The same words give the same room, so later scenes and episodes use it again. A night scene gets a night room.
+  - Your own script can use it too: `Background: room: bedroom, palang, almari, pankha`.
+  - The room is saved in your Backgrounds library the next time the app shows it. You can open it with ✏️ Edit this room.
+- **In the room builder**:
+  - **✨ Make it from words**: type the words and click Make.
+  - **🏠 Home of**: pick a series and give the home a name ("Raju ka ghar"). The AI then uses this room for every scene at home in every episode of that series.
+  - **+ night copy** (or **+ day copy**): saves the same room at the other time of day. Night scenes use the night copy by themselves.
+- In the Backgrounds panel, a built room without a copy has **🌙 Make a night copy** (or **☀️ Make a day copy**). A room with a copy has **Make it night / day**.
+
 ## v1.54.57 — Living chalk rooms
 
 - **Rooms you build now move.** In a room made with 🧱 Build a chalk room:

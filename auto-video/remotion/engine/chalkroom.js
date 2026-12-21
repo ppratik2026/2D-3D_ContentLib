@@ -212,3 +212,45 @@ export const START = {
   kitchen: { tone: 'green', floor: 'tiles', items: [['window', 960, 160, { c: 'none' }], ['kitchen', 900], ['fridge', 1500], ['calendar', 1720, 220], ['stool', 300], ['bulb', 960]] },
   empty: { tone: 'board', floor: 'lines', items: [] } };
 export const fromStart = (k) => { const S = START[k] || START.empty; let n = 0; return { tone: S.tone, floor: S.floor, night: false, seed: Math.floor(Math.random() * 1e6), items: S.items.map(([kk, x, y, o]) => ({ id: `${kk}${++n}_${Date.now() % 1e5}`, k: kk, x, y: y ?? ITEMS[kk].y ?? 200, s: 1, face: 1, ...(o || {}) })) }; };
+
+// ---- v1.54.58 put a new thing where it does not cover the others (builder "Add", rooms from words) ----
+export function freeSpot(L, it) { const D = ITEMS[it.k]; const same = D.at === 'rug' ? L.items.filter((o) => o !== it && ITEMS[o.k].at === 'rug') : L.items.filter((o) => o !== it && ITEMS[o.k].at !== 'rug');
+  const ys = D.at === 'wall' ? [it.y, 150, 260, 90] : [it.y]; let best = null;
+  for (const y of ys) for (let x = D.w / 2 + 20; x <= W - D.w / 2 - 20; x += 40) { const t = { ...it, x, y }; const [a0, b0, a1, b1] = boxOf(t); let cov = 0;
+    for (const o of same) { const [c0, d0, c1, d1] = boxOf(o); cov += Math.max(0, Math.min(a1, c1) - Math.max(a0, c0)) * Math.max(0, Math.min(b1, d1) - Math.max(b0, d0)); }
+    const score = cov + Math.abs(x - (it.want ?? W / 2)) * 2; if (!best || score < best.s) best = { s: score, x, y }; }
+  if (best) { it.x = best.x; it.y = best.y; } delete it.want; return it; }
+
+// ---- v1.54.58 a room from a few words: "chhota ghar, sofa, TV, mandir, raat" → a builder layout ----
+const WORDS = [ // [item, words, how many, where it likes to be (x)]
+  ['bed', /\b(bed|palang|palung|khaat|khat|charpai|charpaai|bistar|bedroom|sone ka kamra)\b/, 1, 640], ['kitchen', /\b(kitchen|rasoi|rasoda|platform|stove|gas|chulha|chula)\b/, 1, 900],
+  ['sofa', /\b(sofa|couch|settee|divan|diwan)\b/, 1, 520], ['tv', /\b(tv|t\.v\.?|television|tele ?vision)\b/, 1, 1500], ['almari', /\b(almari|almira|almirah|wardrobe|cupboard)\b/, 1, 1720],
+  ['fridge', /\b(fridge|refrigerator|frij)\b/, 1, 1500], ['shelf', /\b(shelf|bookshelf|books?|kitab|kitaab|library)\b/, 1, 1650], ['table', /\b(table|mez|mej|dining|desk|padhai)\b/, 1, 1000],
+  ['chair', /\b(chairs?|kursi|kursiyan)\b/, 1, 1250], ['stool', /\b(stool|moodha|mudha|peedha|pidha)\b/, 1, 300], ['lamp', /\b(lamp|lalten|lantern)\b/, 1, 90], ['plant', /\b(plant|paudha|paudhe|gamla|tulsi)\b/, 1, 1840],
+  ['rug', /\b(rug|dari|durrie|carpet|chatai)\b/, 1, 960], ['clock', /\b(clock|ghadi|ghari)\b/, 1, 1350], ['photo', /\b(photo|frame|tasveer|tasvir|picture)\b/, 1, 1600], ['calendar', /\b(calendar|calender)\b/, 1, 1720],
+  ['mandir', /\b(mandir|pooja|puja|temple|bhagwan|bhagvan|bhagwan ji)\b/, 1, 1700], ['fan', /\b(fan|pankha|pankhaa)\b/, 1, 960], ['bulb', /\b(bulb|light|batti)\b/, 1, 960],
+  ['window', /\b(window|khidki|khidkee)\b/, 1, 960], ['door', /\b(door|darwaza|darwaja|darvaza|darvaja|gate|entrance)\b/, 1, 120]];
+const COLW = { red: 'red', laal: 'red', lal: 'red', blue: 'blue', neela: 'blue', nila: 'blue', green: 'green', hara: 'green', pink: 'pink', gulabi: 'pink', yellow: 'yellow', peela: 'yellow', pila: 'yellow', orange: 'orange', brown: 'brown', bhura: 'brown', white: 'white', safed: 'white' };
+const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export function roomFromWords(text, o = {}) {
+  const s = ' ' + String(text || '').toLowerCase().replace(/[,;:/|+&]/g, ' , ').replace(/\s+/g, ' ') + ' ';
+  const night = o.night ?? /\b(night|raat|rat ko|andhera|midnight)\b/.test(s);
+  const small = /\b(chhota|chota|chhoti|choti|small|tiny|garib|gareeb|poor|kholi|jhopdi|jhonpdi|chawl)\b/.test(s), rich = /\b(bada|badi|big|rich|amir|ameer|bungalow|bangla|haveli|luxury)\b/.test(s);
+  const want = WORDS.filter(([, re]) => re.test(s)).map(([k, , , x]) => [k, x]);
+  const kind = want.some(([k]) => k === 'bed') || /\b(bedroom|sone)\b/.test(s) ? 'bedroom' : want.some(([k]) => k === 'kitchen') ? 'kitchen' : 'living';
+  const L = want.length ? { tone: kind === 'bedroom' ? 'blue' : kind === 'kitchen' ? 'green' : 'board', floor: kind === 'kitchen' ? 'tiles' : 'lines', night: false, seed: 0, items: [] } : fromStart(kind);
+  L.night = !!night; L.seed = hash(s) % 1e6; L.words = String(text || '').slice(0, 200);
+  for (const [k, re] of [['maroon', /\b(maroon|laal deewar|red wall)\b/], ['green', /\b(green wall|hari deewar|hara kamra)\b/], ['blue', /\b(blue wall|neeli deewar)\b/], ['brown', /\b(brown wall|lakdi|wooden)\b/], ['purple', /\b(purple|jamuni)\b/]]) if (re.test(s)) L.tone = k;
+  if (/\b(tiles?|marble)\b/.test(s)) L.floor = 'tiles'; else if (/\b(plain floor|kachcha|mitti)\b/.test(s)) L.floor = 'plain';
+  if (want.length) { const has = (k) => want.some(([x]) => x === k);
+    if (!has('window')) want.push(['window', kind === 'bedroom' ? 1340 : 960]); if (!has('door')) want.push(['door', 120]); /* every room: a window and a door to come in by */
+    if (!small && !has('fan') && !has('bulb')) want.push([kind === 'kitchen' ? 'bulb' : 'fan', 960]); if (small && !has('bulb') && !has('fan')) want.push(['bulb', 960]);
+    if (rich) for (const [k, x] of [['lamp', 90], ['plant', 1840], ['rug', 960], ['photo', 1600], ['clock', 1350]]) if (!has(k)) want.push([k, x]);
+    const order = (k) => ({ floor: 0, rug: 2, wall: 1, ceil: 1 })[ITEMS[k].at] ?? 0; const big = (k) => -(ITEMS[k].w || 0);
+    want.sort((a, b) => (a[0] === 'door' ? -1 : b[0] === 'door' ? 1 : order(a[0]) - order(b[0]) || big(a[0]) - big(b[0])));
+    let n = 0; for (const [k, x] of want) { const D = ITEMS[k]; const it = { id: `${k}${++n}_${L.seed % 1e5}`, k, x, y: D.y ?? 200, s: 1, face: 1 };
+      const cm = new RegExp(`\\b(${Object.keys(COLW).join('|')})\\s+(\\w+\\s+)?` + (WORDS.find((w) => w[0] === k)?.[1].source.replace(/^\\b\(|\)\\b$/g, '') || k)).exec(s); if (cm && ['sofa', 'chair', 'stool', 'bed', 'lamp', 'window', 'almari'].includes(k)) it.c = COLW[cm[1]];
+      if (k === 'door') { it.x = 120; } else if (D.at === 'ceil') { it.x = n % 2 ? 960 : 700; } else { it.want = x; freeSpot(L, it); }
+      if (k === 'tv' && /\b(tv (chal|on)|tv chalu|watching tv|tv dekh)/.test(s)) it.on = true; if (k === 'bed' && it.x > W / 2) it.face = -1;
+      L.items.push(it); } }
+  return L; }

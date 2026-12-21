@@ -257,6 +257,7 @@ const MK = { seat: ['Seat', '#ff6b6b'], desk: ['Behind desk (sits)', '#ffb547'],
 const COVER = new Set(['desk', 'judge', 'witness', 'counter', 'cell', 'window']); const WDEF = { judge: 0.26, desk: 0.22, bed: 0.3, witness: 0.12, counter: 0.22, cell: 0.24, window: 0.3 };
 async function loadBgs() {
   BG = await api.call('bg:list');
+  if (window.AVRoomBuilder?.fillPending && BG.list.some((b) => b.pending)) { await window.AVRoomBuilder.fillPending(BG.list); BG = await api.call('bg:list'); } /* v1.54.58 rooms built from words */
   $('#bgList').innerHTML = BG.list.length ? BG.list.map((b) => `<div class="bgc${bsel === b.id ? ' on' : ''}" data-id="${b.id}"><img src="${b.url}" loading="lazy" decoding="async"><div class="t">${esc(b.name)}</div><div class="tags">${esc((BG.places[b.place] || b.place || '').split(' (')[0])} · ${esc(b.time)}${b.tags?.length ? ' · ' + esc(b.tags.join(', ')) : ''}</div></div>`).join('')
     : '<div class="muted">No backgrounds yet. Import empty painted scenes (see the prompts file).</div>';
   $('#bgForm').place.innerHTML = Object.entries(BG.places).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
