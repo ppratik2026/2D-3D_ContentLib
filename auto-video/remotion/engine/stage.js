@@ -9,7 +9,7 @@ import { makeVehicle } from './vehicles.js';
 import { storyEvents } from './storyev.js';
 import { createFlatActor, poseFlat, makeFlatCup, makeFlatWallet } from './flat.js';
 import { createBeanActor } from './bean.js';
-import { liveRoom, roomSwitches, roomStateAt, drawQuilt , drawRoom } from './chalkroom.js';
+import { liveRoom, roomSwitches, roomStateAt, drawQuilt, drawRoom, sceneLayer, DECOR } from './chalkroom.js';
 import { setupMoves, isMove } from './moves.js';
 import { shotAt as sharedShot, autoShots } from './camfx.js';
 import { emphAt, talkKind, startle, dramaLines } from './acting.js';
@@ -61,6 +61,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const loadBg = async (u) => { const img = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => fail(new Error('background not found: ' + u)); i.src = u; });
     let src = img; if (img.width > 2560) { const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round((img.height * 2560) / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
     const t = new THREE.Texture(src); t.needsUpdate = true; return t; };
+  if (Object.values(tl.backgrounds || {}).some((b) => b.pending)) await document.fonts.load('40px AVKalam').catch(() => {});
   const drawn = (b, base) => drawRoom(b.builder, Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }), base ? { base: true } : {}); /* v1.54.58 a room built from words: drawn here until the app saves its picture */
   for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = b.pending && b.builder ? Object.assign(new THREE.Texture(drawn(b)), { needsUpdate: true }) : await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
     const ia = t.image.width / t.image.height; if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
@@ -69,6 +70,17 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
   const lives = {}; for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (!b.builder || !(b.liveFile || b.pending) || !bgTex[id]) continue; try { const t0 = b.pending ? { image: drawn(b, true) } : await loadBg(url(b.liveFile)); const R = liveRoom(b.builder, t0.image, 1280, 720); t0.dispose?.();
       const t = new THREE.CanvasTexture(R.canvas); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.copy(bgTex[id].repeat); t.offset.copy(bgTex[id].offset); bgTex[id].dispose?.(); bgTex[id] = t; lives[id] = { R, tex: [t], sw: new Map() }; } catch (e) { console.warn('live room', e.message); } }
   const liveTex = (id, t) => { if (lives[id]) lives[id].tex.push(t); return t; };
+  // v1.54.59 festival decor + chalk crowd for a scene, put on top of its background (behind the people)
+  const layers = {}; let curLayer = null; const decorOf = (sc) => { const d = tl.edits?.decor?.[sc.index]; return d === 'none' ? null : DECOR[d] ? d : DECOR[sc.decor] ? sc.decor : null; };
+  function layerFor(sc, S, t, srcChanged) { const id = sc.background, base = bgTex[id]; if (!base?.image) return null; const dec = decorOf(sc), fe = tl.edits?.folk?.[sc.index], fk = fe ? (fe.kind && fe.kind !== 'none' ? fe : null) : S.FX.folk || null; if (!dec && !fk) return null;
+    const key = `${id}|${dec || ''}|${fk ? fk.kind + ':' + fk.n : ''}|${sc.index}`; let Lr = layers[key];
+    if (!Lr) { const src = base.image, sw = Math.min(1600, src.width), sh = Math.round((src.height * sw) / src.width); const c = Object.assign(document.createElement('canvas'), { width: sw, height: sh }); const tx = new THREE.CanvasTexture(c);
+      tx.colorSpace = THREE.SRGBColorSpace; tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false; tx.wrapS = base.wrapS; tx.repeat.copy(base.repeat); tx.offset.copy(base.offset); const f = fit[id], b = tl.backgrounds[id] || {};
+      const vx = f.ox * sw, vw = f.rx * sw, vy = (1 - f.oy - f.ry) * sh, vh = f.ry * sh; const night = sc.time_of_day === 'night' || b.time === 'night';
+      const SL = sceneLayer({ decor: dec, folk: fk && { ...fk, seed: 11 + sc.index * 7 }, night, gFar: b.groundFar, gNear: b.groundNear, hNear: b.heightNear }, Math.max(64, Math.round(Math.min(1280, vw))), Math.max(36, Math.round(Math.min(720, vh))));
+      Lr = layers[key] = { key, id, c, g: c.getContext('2d'), tex: [tx], SL, vx, vy, vw, vh, sw, sh, first: true }; }
+    const ch = Lr.SL.update(Math.max(0, t - sc.start)); if (ch || srcChanged || Lr.first) { Lr.first = false; Lr.g.drawImage(base.image, 0, 0, Lr.sw, Lr.sh); Lr.g.drawImage(Lr.SL.canvas, Lr.vx, Lr.vy, Lr.vw, Lr.vh); for (const x of Lr.tex) x.needsUpdate = true; }
+    Lr.tex[0].offset.copy(base.offset); return Lr; }
   // v1.26 props: your own PNG pictures (chair, table, bed…) placed in a scene, at a depth row, so people can be in front of or behind them
   const propTex = {}; const propMesh = new WeakMap(); const propAll = new Set();
   const loadProp = async (file) => { if (propTex[file]) return propTex[file]; const t = await loadBg(url(file)); t.colorSpace = THREE.SRGBColorSpace; propTex[file] = t; return t; };
@@ -412,7 +424,9 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       if (e.kind === 'explosion') { const tc = e.target && C[e.target]; const x = tc ? tc.x + 0.18 : e.x ?? 0.65; FX.booms.push({ x, row: 0.45, dt: t - e.t0 }); if (t - e.t0 < 1.2) shake = 1.6;
         for (const c2 of Object.values(C)) if (c2.visible && Math.abs(c2.x - x) < 0.35 && t - e.t0 < 2.2) c2._g = { name: 'shock', k: sm(e.t0, e.t0 + 0.2, t) * (1 - sm(e.t0 + 1.8, e.t0 + 2.2, t)) };
         if (!e.small) FX.fires.push({ x, row: 0.5, k: sm(e.t0 + 0.3, e.t0 + 1.5, t) * 0.9, size: 1.3 }); continue; }
-      if (e.kind === 'crowd') { crowd = { mood: e.mood === 'none' ? null : e.mood || 'watch', count: Math.min(extras.length, e.count || 8) }; continue; }
+      if (e.kind === 'crowd') { const md = e.mood === 'none' ? null : e.mood || 'watch'; const chalkBg = (tl.backgrounds?.[sc.background]?.tags || []).includes('chalk'); /* v1.54.59 chalk crowd: classroom kids, bazaar people, wedding guests */
+        if (md && (['class', 'bazaar', 'guests'].includes(md) || (tl.bean && chalkBg && ['watch', 'cheer', 'clap', 'dance', 'walk'].includes(md)))) { FX.folk = { kind: md === 'walk' ? 'bazaar' : md, n: Math.max(4, Math.min(24, Math.round((e.count || 8) * (['class', 'bazaar', 'guests'].includes(md) ? 1 : 1.5)))) }; crowd = { mood: null, count: 0 }; continue; }
+        FX.folk = null; crowd = { mood: md, count: Math.min(extras.length, e.count || 8) }; continue; }
       if (e.kind === 'baraat') { const v = V[e.vehicle]; const until = e._until ?? e.t1; const active = t < until; const tt = Math.min(t, until);
         if (v) { v.visible = true; v.row = 0.55; v.x = 0.6 + 0.02 * Math.sin((tt - e.t0) * 0.6); v.spin = (tt - e.t0) * 1.1; v.bob = active ? 1 : 0; }
         (e.with || []).filter((id) => C[id]).forEach((id, i, arr) => { const cc = C[id]; cc.visible = true; cc.inV = null; cc.anchor = null; cc.feetY = null; cc.row = 0; cc.x = arr.length === 1 ? 0.3 : 0.14 + (0.32 * i) / (arr.length - 1); if (active) cc._g = { name: 'dance', k: 1 }; });
@@ -685,14 +699,15 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     return { zoom, cx, cy }; }
   function renderAt(t) {
     if (tl.flat) flattenScene();
-    const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[sc.background] || null; if (bgMat.map !== tex) { bgMat.map = tex; bgMat.needsUpdate = true; }
+    const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[sc.background] || null; if (bgMat.map !== tex && !(curLayer && curLayer.id === sc.background && bgMat.map === curLayer.tex[0])) { bgMat.map = tex; bgMat.needsUpdate = true; }
     const S = stateAt(sc, t);
     if (tex) { const f = fit[sc.background]; tex.offset.x = f.ox + S.scroll * f.rx; }
     drawFore(sc);
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
     let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
     { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
-    const LR = lives[sc.background]; let roomDark = 0; if (LR) { let sw = LR.sw.get(sc); if (!sw) { sw = roomSwitches(tl.backgrounds[sc.background].builder, p.ev); LR.sw.set(sc, sw); } const st = roomStateAt(null, sw, t, sc.start); st.doors = S.FX.doors || {}; roomDark = 1 - st.lights; if (LR.R.update(st)) for (const x of LR.tex) x.needsUpdate = true; } /* v1.54.57 the room moves */
+    const LR = lives[sc.background]; let roomDark = 0, lrCh = false; if (LR) { let sw = LR.sw.get(sc); if (!sw) { sw = roomSwitches(tl.backgrounds[sc.background].builder, p.ev); LR.sw.set(sc, sw); } const st = roomStateAt(null, sw, t, sc.start); st.doors = S.FX.doors || {}; roomDark = 1 - st.lights; if (LR.R.update(st)) { lrCh = true; for (const x of LR.tex) x.needsUpdate = true; } } /* v1.54.57 the room moves */
+    curLayer = layerFor(sc, S, t, lrCh); { const want = curLayer ? curLayer.tex[0] : tex; if (bgMat.map !== want) { bgMat.map = want; bgMat.needsUpdate = true; } } /* v1.54.59 decor + crowd */
     for (const Q of quilts) { if (Q.id !== sc.background) { Q.q.visible = false; continue; } const c = Object.values(S.C).find((o) => o.visible && o.anchor?.type === 'bed' && o.anchor.i === Q.i && o.lie > 0.3); Q.q.visible = !!c; if (c) { Q.q.material.opacity = sm(0.3, 0.85, c.lie); Q.q.material.color.setScalar(1 - 0.55 * roomDark); } }
     let tint = TINT[sc.time_of_day] || TINT.day; if (roomDark > 0.01) { const c0 = new THREE.Color(tint[0]).lerp(new THREE.Color(sc.time_of_day === 'night' ? 0x39405c : 0x8a90a8), roomDark); tint = [c0.getHex(), tint[1] * (1 - 0.45 * roomDark), tint[2] * (1 - 0.5 * roomDark)]; } /* lights off: the people get darker too */ hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2]; for (const a_ of Object.values(actors)) if (a_?.flat && a_._tint !== tint[0]) { a_._tint = tint[0]; const tc = new THREE.Color(0xffffff).lerp(new THREE.Color(tint[0]), 0.4); a_.o.traverse((o) => { const m = o.material; if (!o.isMesh || !m?.color || m.isSpriteMaterial) return; m.userData.c0 ??= m.color.clone(); m.color.copy(m.userData.c0).multiply(tc); }); } /* v1.54.16 flat people take the scene's light colour (evening warm, night blue) */
     const line = lineAt(t);
@@ -946,7 +961,7 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
       else { rigCam.fov = shot.type === 'react' ? 24 : 26; rigCam.position.set(RIG.x + side * 0.45, hp.y + 0.06, 2.15); look.y = hp.y - 0.06; }
       rigCam.aspect = AR; rigCam.updateProjectionMatrix(); rigCam.lookAt(look);
       if (bgTex[sc.background]) { // close shots: the real background, sharp, cropped around the people talking (no blur)
-        const id = sc.background; sharpTex[id] ||= (() => { const c = liveTex(id, bgTex[id].clone()); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[id]; const f = fit[id];
+        const id = sc.background, sk = curLayer ? curLayer.key : id; sharpTex[sk] ||= (() => { const c = curLayer ? curLayer.tex[0].clone() : liveTex(id, bgTex[id].clone()); if (curLayer) curLayer.tex.push(c); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[sk]; const f = fit[id];
         const fyS = st[sid].feetY ?? rowY(b, st[sid].row); const hS = heightAt(b, fyS); const cw = ots ? 0.62 : 0.44, ch = cw;
         let cx = ots && lid ? (st[sid].x * 0.65 + st[lid].x * 0.35) : st[sid].x, cy = fyS - hS * 0.62; cx = Math.min(1 - cw / 2, Math.max(cw / 2, cx)); cy = Math.min(1 - ch / 2, Math.max(ch / 2, cy));
         tx.repeat.set(f.rx * cw, f.ry * ch); tx.offset.set(f.ox + f.rx * (cx - cw / 2), f.oy + f.ry * (1 - (cy + ch / 2)));

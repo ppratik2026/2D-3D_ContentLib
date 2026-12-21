@@ -616,6 +616,31 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.59 — Outdoor builder, festival decor, chalk crowd, Shorts rooms
+
+- **🏘 Build outside places** in the chalk builder. Start from **Street**, **Park**, **School ground** or **Bazaar**:
+  - Sky with sun and clouds, or moon and stars at night.
+  - Ground: road, grass or mud.
+  - New things: house, shop (you write the board, e.g. "MITHAI"), school, boundary wall, tree, bench (2 seats), street light (it glows at night and goes dark with `lights_off`), parked car, thela (cart), bush.
+  - Rooms from words work outside too: "room: gali, dukaan, ped, raat", "room: park, bench", "room: bazaar, thela".
+- **🎉 Festival decor on any background** (editor → Backgrounds panel → Decorate this scene, or `"decor":"diwali"` in the story):
+  - **Diwali**: toran, blinking lights, diyas and a rangoli.
+  - **Holi**: colour splashes and gulal plates.
+  - **Birthday**: flags, a HAPPY BIRTHDAY banner and balloons.
+  - **Wedding**: marigold garlands and lights.
+  - It works on your own pictures as well as chalk rooms. It also shows in close shots.
+- **👥 Chalk crowd in the back** (editor → Backgrounds panel → Chalk crowd, or the story's crowd action):
+  - **guests** clap and dance.
+  - **class** = kids at desks who raise their hands.
+  - **bazaar** = people walking both ways with bags.
+  - **watch** = people standing and waving.
+  - In Bean / chalk scenes the normal crowd moods (watch, cheer, clap, dance, walk) now use this chalk crowd, up to 24 people.
+- **📱 Shorts (9:16)** in the builder:
+  - **Shorts frame** shows the middle strip that a 9:16 Short keeps.
+  - **Fit for Shorts** puts the main sofa, bed or bench, the window and the fan in that strip. Other things go to the sides.
+  - People are not moved. Place them in the strip with the editor if needed.
+- Shop and school boards are written in the chalk font.
+
 ## v1.54.58 — Rooms from words, series home rooms
 
 - **✨ A room from words.** The AI story (Bean / chalk style) can now write `"background":"room: chhota ghar, sofa, TV, mandir"` for a room that is not in your library. The app builds that chalk room by itself: a door to come in by, a window, a fan or bulb, the things you named, and the seats.
