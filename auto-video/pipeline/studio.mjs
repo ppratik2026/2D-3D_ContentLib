@@ -230,5 +230,5 @@ export function videoJob(id) { // the story written out like a screenplay: the v
     out.push('');
   }
   const g = V.project.genre_primary; const done = (V.scenes || []).filter((s) => s.shots?.length).length;
-  return { text: out.join('\n'), category: CAT[g] || 'drama', minutes: Math.max(1, Math.min(30, V.project.duration_min)), title: V.project.title, scenes: (V.scenes || []).length, withShots: done };
+  return { aspect: V.project.aspect_ratio, text: out.join('\n'), category: CAT[g] || 'drama', minutes: Math.max(1, Math.min(30, V.project.duration_min)), title: V.project.title, scenes: (V.scenes || []).length, withShots: done };
 }

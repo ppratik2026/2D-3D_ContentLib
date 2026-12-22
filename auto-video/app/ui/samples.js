@@ -227,3 +227,29 @@ Camera:
 • Special: Fade Out
 • For: Arjun
 `;
+
+// Story 2: only scene headings and "Name: dialogue" lines (no camera / reaction parts) — the app picks the backgrounds and the moves
+export const SAMPLE_STORY2 = `Scene 1 – The Murder in the Testing Chamber
+Emily: "Detective! Please come quickly! Something terrible has happened!"
+Ryan: "What happened, Emily?"
+Emily: "Dr. Adrian is inside the testing chamber. The door is locked, and he's not responding."
+Ryan: "Who discovered him?"
+Emily: "I came here to deliver his research report, but nobody answered."
+Ryan: "Open the chamber immediately!"
+Emily: "Oh my God! Adrian is dead!"
+Ryan: "Nobody touches anything. This is now a murder investigation."
+Emily: "Detective, the door was locked from the inside, and all the windows are secured."
+Ryan: "Then how did someone murder him and leave without being noticed?"
+Scene 2 – The Strange Evidence
+Ryan: "Emily, have you noticed anything unusual?"
+Emily: "Yes. I've found a broken glass vial, a wet shoeprint, and a small piece of black rubber."
+Ryan: "What about Adrian's body?"
+Emily: "There's a strange chemical stain on his laboratory coat."
+Ryan: "Does it belong to his experiment?"
+Emily: "No. The chemical doesn't match anything listed in his research records."
+Ryan: "Could someone have tampered with his experiment?"
+Emily: "That's possible. I've collected samples for chemical analysis."
+Ryan: "What else did you find?"
+Emily: "The ventilation control was switched off manually."
+Ryan: "Someone wanted to hide something inside this chamber."
+`;

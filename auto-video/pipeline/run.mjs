@@ -140,6 +140,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   step('voice', `Voices ready (${tl.lines.length} lines). Video length ${fmt(tl.duration)}`, { duration: tl.duration });
   tl.voicesMap = voices; tl.voiceDir = path.join(work, 'voice');
   if (tl.story?.sceneProps?.length && !opts.restore) { seedProps(); tl.edits = { ...(tl.edits || {}), props: [...(tl.edits?.props || []), ...tl.story.sceneProps.map(({ auto, ...p }) => p)] }; step('voice', `Scene objects from the script: ${[...new Set(tl.story.sceneProps.map((p) => p.name))].join(', ')}`); } /* v1.54.32 */
+  if (opts.shape === 'both' || opts.shape === '9:16') tl.edits = { ...(tl.edits || {}), render: { ...(tl.edits?.render || {}), vertical: true, shape: opts.shape } }; /* v1.54.65 the video shape chosen when the story was made: 16:9, 9:16 or both */
   if (opts.autoCamOff) tl.edits = { ...(tl.edits || {}), autoCam: false }; /* v1.53 Make it yourself: no automatic zooms — only the camera you add */
   tl.mix = { ...(tl.mix || {}), bgOn: opts.bgMusic === 'auto' || opts.bgMusic === 'lib' || !!opts.musicLib }; /* v1.50 no background music unless you chose it */
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }

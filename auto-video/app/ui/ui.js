@@ -44,7 +44,7 @@ function storyInfo() { const t = $('#myStory').value.trim(); clearTimeout(chkT);
 $('#myStory').oninput = storyInfo;
 $('#loadStory').onclick = () => $('#storyFile').click();
 const putSample = async (k) => { const m = await import('./samples.js'); const ta = $('#myStory'); if (ta.value.trim() && !confirm('Replace the text in the box with the sample script?')) return; ta.value = m[k]; const sc = document.querySelector('#myMode .chip[data-v="script"]'); if (sc && !sc.classList.contains('on')) sc.click(); storyInfo(); ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; };
-$('#sampleEn').onclick = () => putSample('SAMPLE_EN'); $('#sampleHi').onclick = () => putSample('SAMPLE_HI');
+$('#sampleEn').onclick = () => putSample('SAMPLE_EN'); $('#sampleHi').onclick = () => putSample('SAMPLE_HI'); $('#sampleS2').onclick = () => putSample('SAMPLE_STORY2');
 $('#storyFile').onchange = () => { const f = $('#storyFile').files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#myStory').value = String(r.result || ''); storyInfo(); }; r.readAsText(f, 'utf-8'); $('#storyFile').value = ''; };
 const src = () => { const v = $('#storySrc').value || 'auto'; return v === 'paste' || v === 'demo' ? v : 'api'; };
 $('#storySrc').onchange = () => { $('#pasteBox').hidden = src() !== 'paste'; $('#demo').checked = src() === 'demo'; $('#keyWarn').hidden = src() !== 'api' || S?.hasKey; };
@@ -58,7 +58,7 @@ async function add(start) {
   const mode = src();
   const picked = TOPICS.filter((_, i) => topicSel.has(i));
   if (mode2 === 'find' && !picked.length) { $('#topicMsg').className = 'small warn'; $('#topicMsg').textContent = 'Find topics and click one (or more) first.'; return; }
-  const o = { bgMusic: $('#bgMusic')?.value || 'none', musicLib: $('#bgMusic')?.value === 'lib', brand: $('#brandRow').hidden ? false : $('#useBrand').checked, edit: $('#editBefore').checked, review: $('#reviewPlan').checked, format: FMT, seriesId: FMT === 'series' ? $('#seriesSel').value || null : null, seriesTitle: $('#seriesTitle').value.trim(), language: LANG, bgMode: BGM, subsOn: SUBSON, castIds: [...castSel].filter((x) => x !== $('#leadSel').value), leadId: $('#leadSel').value || null, mains: +$('#mainsSel').value || 0, topics: mode2 === 'find' ? picked : [],
+  const o = { shape: SHAPE, bgMusic: $('#bgMusic')?.value || 'none', musicLib: $('#bgMusic')?.value === 'lib', brand: $('#brandRow').hidden ? false : $('#useBrand').checked, edit: $('#editBefore').checked, review: $('#reviewPlan').checked, format: FMT, seriesId: FMT === 'series' ? $('#seriesSel').value || null : null, seriesTitle: $('#seriesTitle').value.trim(), language: LANG, bgMode: BGM, subsOn: SUBSON, castIds: [...castSel].filter((x) => x !== $('#leadSel').value), leadId: $('#leadSel').value || null, mains: +$('#mainsSel').value || 0, topics: mode2 === 'find' ? picked : [],
     category: cat, idea: mode2 === 'find' ? '' : $('#idea').value, minutes: $('#min').value, count: FMT === 'series' ? $('#epCount').value : $('#count').value, style: $('#style').value, look: $('#look').value, subs: $('#subs').value, chars: $('#chars').value, demo: mode === 'demo', storyAI: mode === 'api' ? $('#storySrc').value : null, start };
   if (mode2 === 'mine') { o.myStory = $('#myStory').value.trim(); o.idea = ''; o.count = 1; o.myStoryMode = scriptNoAI() ? 'script' : 'ai'; if (!o.myStory && mode !== 'demo' && (mode !== 'paste' || scriptNoAI())) { $('#storyInfo').className = 'small warn'; $('#storyInfo').textContent = 'Paste your story first.'; return; } }
   if (mode2 === 'mine' && scriptNoAI() && mode !== 'demo') { o.storyAI = null; o.demo = false; }
@@ -112,11 +112,13 @@ async function castReview(o) {
   $('#cmTitle').textContent = r.title || 'Characters of this story'; $('#cmLog').textContent = r.logline || ''; cmRows = r.characters.map((c) => ({ ...c, castId: c.castId || null })); cmDraw();
   const res = await new Promise((ok) => (cmDone = ok)); return res && { ...res, planTitle: r.title, planLogline: r.logline }; }
 // ---------- format, series, topics, language, backgrounds, characters, subtitles ----------
+let SHAPE = '16:9'; const shapeNote = () => { $('#shapeNote').textContent = SHAPE === '16:9' ? 'Wide video (YouTube).' : SHAPE === '9:16' ? '📱 Tall 1080×1920 video. The picture follows whoever is talking. It is saved in the video\'s shorts folder; the wide video is kept too.' : 'Both from one render: the wide video + a 9:16 copy (in the shorts folder) that follows whoever is talking.'; $$('#shape .chip').forEach((x) => x.classList.toggle('on', x.dataset.s === SHAPE)); }; /* v1.54.65 video shape for every way of making a story */
 let FMT = 'single', LANG = 'hinglish', BGM = 'existing', SUBSON = true, TOPICS = [], topicSel = new Set(), CAST = [], castSel = new Set(), SERIES = [];
 const chipGroup = (sel, key, set) => { $(sel).onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; $$(sel + ' .chip').forEach((x) => x.classList.toggle('on', x === c)); set(c.dataset[key]); }; };
 const toggleIn = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); };
 chipGroup('#fmt', 'f', (v) => { FMT = v; $('#seriesBox').hidden = v !== 'series'; $('#count').closest('div').hidden = v === 'series'; topicSel = new Set(); drawTopics(); seriesInfo(); });
 chipGroup('#lang', 'l', (v) => { LANG = v; langNote(); });
+chipGroup('#shape', 's', (v) => { SHAPE = v; shapeNote(); api.call('settings:set', { shape: v }).catch(() => {}); });
 chipGroup('#bgMode', 'b', (v) => { BGM = v; $('#bgNote').textContent = v === 'new' ? 'A new picture for every place, in the same art theme, saved to your Backgrounds. Painter: Gemini if Gemini is your story AI (needs billing), otherwise the free painter (Pollinations, no key). If painting fails, the closest existing background is used.' : 'Your library backgrounds of this style, picked for the genre and each scene.'; });
 chipGroup('#subsOn', 's', (v) => { SUBSON = v === 'on'; $('#subs').disabled = !SUBSON; });
 function langNote() { $('#langNote').textContent = LANG === 'english' ? (O?.englishReady ? 'English voices, English story, bubbles and subtitles.' : 'English voices download once (~130 MB) with the first English video.') : LANG === 'hindi' ? 'Hindi voices; on-screen text in Devanagari.' : 'Hindi voices; on-screen text in Roman Hinglish.'; }
@@ -184,7 +186,7 @@ let reeditJob = null; api.on('queue', (q) => { if (!reeditJob) return; const j =
 async function loadLibrary() {
   const list = await api.call('library:list'); $('#libPath').textContent = (S?.dataDir || '') + '\\Videos';
   $('#libList').innerHTML = list.length ? list.map((v) => `<div class="card lib"><video src="${v.video}#t=4" preload="metadata" data-play="${v.video}"></video><div class="t">${esc(v.title)}</div>
-    <div class="muted small">${new Date(v.created).toLocaleString('en-IN')} · ${v.sizeMB} MB</div><div class="btns"><button class="primary" data-reedit="${esc(v.dir)}" title="Open a copy in the timeline editor (the old video stays)">✏️ Edit again</button><button class="ghost" data-subs="${esc(v.dir)}">Subtitles</button><button class="ghost" data-shorts="${esc(v.dir)}">📱 Shorts</button><button class="ghost" data-yt="${esc(v.dir)}">▶ YouTube</button><button class="ghost" data-open="${esc(v.dir)}">Folder</button><button class="danger" data-del="${esc(v.dir)}">Delete</button></div></div>`).join('') : '<div class="muted">No videos yet.</div>';
+    <div class="muted small">${new Date(v.created).toLocaleString('en-IN')} · ${v.sizeMB} MB</div><div class="btns"><button class="primary" data-reedit="${esc(v.dir)}" title="Open a copy in the timeline editor (the old video stays)">✏️ Edit again</button><button class="ghost" data-subs="${esc(v.dir)}">Subtitles</button>${v.vertical ? `<button class="ghost" data-play="${v.vertical}" title="Play the 9:16 copy of the whole video">▯ Play 9:16</button>` : ''}<button class="ghost" data-shorts="${esc(v.dir)}">📱 Shorts</button><button class="ghost" data-yt="${esc(v.dir)}">▶ YouTube</button><button class="ghost" data-open="${esc(v.dir)}">Folder</button><button class="danger" data-del="${esc(v.dir)}">Delete</button></div></div>`).join('') : '<div class="muted">No videos yet.</div>';
 }
 $('#libList').onclick = async (e) => { const t = e.target;
   if (t.dataset.play) { $('#playerVideo').src = t.dataset.play; $('#player').hidden = false; $('#playerVideo').play(); }
@@ -310,7 +312,7 @@ bz.ondrop = async (e) => { e.preventDefault(); bz.classList.remove('drop'); cons
 
 // ---------- settings ----------
 function ensureMine(force) { if ((force || S?.hasSubStyle) && !$('#subs option[value=mine]')) $('#subs').insertAdjacentHTML('beforeend', '<option value="mine">My style (saved in the subtitle editor)</option>'); }
-async function loadSettings() { S = await api.call('settings:get'); ensureMine(); $('#conc').value = S.concurrency; $('#dataDir').textContent = S.dataDir;
+async function loadSettings() { S = await api.call('settings:get'); if (S.shape) { SHAPE = S.shape; } shapeNote(); ensureMine(); $('#conc').value = S.concurrency; $('#dataDir').textContent = S.dataDir;
   $$('input[name=renderer]').forEach((r) => (r.checked = r.value === S.renderer)); $('#keyWarn').hidden = S.hasKey || src() !== 'api'; }
 $('#conc').onchange = () => api.call('settings:set', { concurrency: Math.max(1, Math.min(8, +$('#conc').value || 2)) });
 $$('input[name=renderer]').forEach((r) => (r.onchange = async () => { await api.call('settings:set', { renderer: r.value }); est(); }));

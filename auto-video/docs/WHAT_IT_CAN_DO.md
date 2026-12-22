@@ -616,6 +616,16 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.65 — 16:9, 9:16 or both for every story; Story 1 / Story 2 samples; plain dialogue scripts fixed
+
+- **Video shape everywhere.** The story form has a new *Video shape* choice: *▭ 16:9 wide*, *▯ 9:16 vertical* or *▭ + ▯ Both*. It works for every way of making a story: AI story, topic finder, *My story* / script, series episodes and pasted Gemini answers. A video made from *Prompt Studio* follows its *Aspect* setting. The app remembers your last choice.
+  - **9:16:** a 1080×1920 video whose picture follows whoever is talking. It is saved in the video's *shorts* folder, and the job's *Open* plays it. The 16:9 video is kept too.
+  - **Both:** the 16:9 video plus the 9:16 copy, from one render.
+  - In the editor, *Final video quality → 📐 Video shape* changes it before you render. In *My videos*, *▯ Play 9:16* plays the vertical copy.
+- **Sample stories.** The script box has *📄 Story 1 · detailed script* (English and Hinglish), the same samples as before, and a new *📄 Story 2 · direct dialogue*. Story 2 has only scene headings and `Name: "dialogue"` lines; the app picks the backgrounds, places and moves.
+- **Fixed:** a plain dialogue script whose 2nd scene had a place the app did not recognise stopped with *"si is not defined"*. It now reads normally.
+- **Better picks:** small words like *the* no longer choose a background (one scene got a park instead of the lab). A *testing chamber / research / experiment / chemical* scene picks the lab. English names like Emily, Emma or Olivia are read as women.
+
 ## v1.54.64 — No chair on a sofa, no made-up feelings
 
 - **Sofa stays a sofa.** In Flat 2D, a person sitting on a sofa (or bench / bed) in the background picture who turns to *📷 Face the camera* no longer gets a wooden chair drawn under them. They sit on the sofa, facing the camera. The drawn chair is only used for a real chair or for a *sit on a chair* pose.
