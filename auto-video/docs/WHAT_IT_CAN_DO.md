@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.64 — No chair on a sofa, no made-up feelings
+
+- **Sofa stays a sofa.** In Flat 2D, a person sitting on a sofa (or bench / bed) in the background picture who turns to *📷 Face the camera* no longer gets a wooden chair drawn under them. They sit on the sofa, facing the camera. The drawn chair is only used for a real chair or for a *sit on a chair* pose.
+- **Only the feelings you wrote.** The script reader used to guess *scared* when a line had "!" together with words like *didn't / never / only* (for example "I didn't even enter any competition!"). It no longer guesses. A line gets a feeling only from the script itself: *Dialogue 2 – Alex (scared):*, a *Character Reaction* about that person, or a feeling word in the line. Otherwise it stays *neutral*.
+
 ## v1.54.63 — A render that gets stuck no longer hangs for ever
 
 - **Stuck render is caught.** If the video stops moving (for example at "Frames 0/5953") for 2 minutes, the app stops that part by itself. It then makes the part again with the software video encoder, without the graphics card's encoder (some PCs' encoders stop answering). Parts that were already finished are kept.
