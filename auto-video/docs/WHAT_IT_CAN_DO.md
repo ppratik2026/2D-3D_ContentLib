@@ -616,6 +616,17 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.55.0 — new style: Stickman
+
+- A new 2D video style **Stickman** (*New Video → Style*, and in *Make it yourself* / *Prompt Studio*): big round white heads, big eyes, a shirt, thin black arms and legs, round hands and shoes.
+  - Your old styles and projects do not change; Stickman is a separate style.
+  - It uses the light Flat 2D backgrounds, subtitles, 16:9 / 9:16, close-ups, lip-sync, faces, gestures, sitting and the editor like the other 2D styles.
+- **Walks like a person**: the hip and knee move like a real walk. The heel lands first, the back foot pushes off the toes, the knee bends as the leg swings, the body rises and dips, and each arm swings against its own leg. The foot on the ground never slides. When the walk ends the stickman stops on a full step and settles into a relaxed stance with the feet a little apart (no jump into an old pose).
+  - Walk styles you pick yourself (sneak, run, catwalk …) keep working as before.
+- **Make different stickmen**: *Characters → 🧍 New Stickman character* gives 16 ready looks (cap, spiky hair, bald, pure stick, long hair + dress, bun, office with trousers, kurta uncle, pagdi, dada ji, dadi, school kid, woollen-cap kid, helmet worker, sunglasses …). Each opens in the designer; change anything and Save.
+  - Designer: a **🧍 Stickman look** preview chip, *🧍 Stickman clothes* (T-shirt / Kurta / Dress / No shirt) and *🧍 Stickman trousers* (thin stick legs or trousers in the pants colour). Shirt = Top colour; hair, cap / woollen cap / helmet / turban / topi, glasses, moustache / beard, height all work.
+  - *Draw this character as → 🧍 Always a Stickman* keeps a character a stickman in every 2D style.
+
 ## v1.54.69 — the editor preview is really 9:16
 
 - With *▯ 9:16 view* ticked, the editor preview itself becomes a tall 9:16 box and shows **only** the part the 9:16 video keeps — nothing extra on the sides.

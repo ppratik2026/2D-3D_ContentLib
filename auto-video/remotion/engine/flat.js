@@ -271,6 +271,17 @@ function gesture(name, kk, t, ph, P) {
   return g;
 }
 const lerp = (a, b, k) => a + (b - a) * k;
+// v1.55 human walk (stickman): hip and knee angles of a real walk over one cycle (heel strike at 0), the planted foot never slides
+const HG_HIP = [[0, 24], [0.12, 19], [0.3, 4], [0.5, -16], [0.6, -10], [0.75, 16], [0.88, 27], [1, 24]], HG_KNEE = [[0, 3], [0.13, 17], [0.3, 5], [0.45, 7], [0.6, 40], [0.72, 62], [0.86, 26], [0.96, 3], [1, 3]], HG_ROT = [[0, -0.3], [0.1, 0], [0.42, 0], [0.55, 0.35], [0.62, 0.7], [0.72, 0.25], [0.9, -0.1], [1, -0.3]];
+const HGK = (pts, u) => { u = ((u % 1) + 1) % 1; for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [u0, v0] = pts[i - 1], [u1, v1] = pts[i]; const q = (u - u0) / (u1 - u0); return v0 + (v1 - v0) * (1 - Math.cos(Math.PI * q)) / 2; } return pts[0][1]; };
+const HG_T = new Map();
+function humanGait(d, rt) { // d: distance walked in leg lengths, rt: thigh / leg
+  const D = Math.PI / 180; const leg = (u) => ({ h: HGK(HG_HIP, u) * D, k: HGK(HG_KNEE, u) * D, r: HGK(HG_ROT, u) }); const at = (L) => [rt * Math.sin(L.h) + (1 - rt) * Math.sin(L.h - L.k), rt * Math.cos(L.h) + (1 - rt) * Math.cos(L.h - L.k)];
+  const key = Math.round(rt * 1000); let T = HG_T.get(key);
+  if (!T) { const N = 400, cum = [0]; let prev = null; for (let i = 0; i <= N; i++) { const A = at(leg(i / N)), B = at(leg(i / N + 0.5)); if (prev) { const dx = A[1] >= B[1] ? prev[0][0] - A[0] : prev[1][0] - B[0]; cum.push(cum[i - 1] + Math.max(0, dx)); } prev = [A, B]; } T = { cum, N, L: cum[N] }; HG_T.set(key, T); }
+  const n = Math.floor(d / T.L), rem = d - n * T.L; let lo = 0, hi = T.N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T.cum[m] <= rem) lo = m; else hi = m; }
+  const f = T.cum[hi] > T.cum[lo] ? Math.min(1, Math.max(0, (rem - T.cum[lo]) / (T.cum[hi] - T.cum[lo]))) : 0; const ph = (lo + f) / T.N; const F = leg(ph), B = leg(ph + 0.5);
+  return { ph, F, B, hh: Math.max(at(F)[1], at(B)[1]) }; }
 
 // v1.54.19 hand spots for two-hand poses seen from the front: [x (× size), y, 'h' = from the head centre in head sizes | otherwise from the shoulders (× size)]
 let flipB = false;
@@ -307,7 +318,7 @@ export function poseFlat(a, t, st) {
   if (P.beanG) { const G = P.beanG, f = face === 0 ? 1 : 0, still = !moving && seat < 0.5 && !st.lie; /* v1.54.33 a standing bean keeps its legs apart (front and 3/4 view) — they no longer overlap like crossed legs */
     const lx = still ? (f ? 0.15 : 0.12) * G.k : G.legX; P.legF.top.position.x = lx; P.legB.top.position.x = -lx; const fx = still && f ? 0 : G.footX; for (const L of [P.legF, P.legB]) { const ft = L.end.children[0]; if (ft) { ft.position.x = fx; ft.scale.y = still && f ? 0.8 : 1; } } }
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift
-  let drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0;
+  let drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0; a._hgOn = null;
   const settle_ = !moving ? Math.min(1, st.settle || 0) : 0; if ((moving || settle_ > 0.02) && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1) * (a._step || 1) * (AC.speed < 0.8 ? 0.85 : 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1); // short cartoon steps: the standing leg stays almost straight
     gaitP = (((dist / L) + (a.id.length % 7) * 0.13) % 1 + 1) % 1; if (WS?.jerk) gaitP = Math.floor(gaitP * 8) / 8;
     const foot = (u) => { u = ((u % 1) + 1) % 1; if (u < sF) return { x: S / 2 - (u / sF) * S, y: 0, st: true }; const v = (u - sF) / (1 - sF); const e = v * v * (3 - 2 * v); return { x: -S / 2 + e * S, y: lift * Math.sin(Math.PI * v), st: false }; };
@@ -316,7 +327,10 @@ export function poseFlat(a, t, st) {
     if (hh === Infinity) hh = reach + lift * 0.35; // both feet in the air (running)
     hh = Math.min(hh, legL); drop = legL - hh; const ank = 0.03 * k;
     const legIK = (f) => { const sol = ik(-f.x, f.y + ank - hh, P.thigh, P.shin); return [-sol.sh, -sol.el]; };
-    [hipF, kneeF] = legIK(fF); [hipB, kneeB] = legIK(fB); if (!moving) { const q_ = settle_ * settle_; hipF *= q_; kneeF *= q_; hipB *= q_; kneeB *= q_; drop *= q_; rollF *= q_; rollB *= q_; gait = false; } } /* v1.54.36 slowing down at the end of a walk: the stride closes smoothly instead of snapping to standing */ hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat); if (PZ0?.sit === 'floor') { hipF = lerp(hipF, 1.85, pSit); kneeF = lerp(kneeF, -3.45, pSit); hipB = lerp(hipB, 1.62, pSit); kneeB = lerp(kneeB, -3.2, pSit); } if (PZ0?.legs === 'cross' && seat > 0.5) { hipF += 0.4; kneeF -= 0.62; } /* v1.54.21 floor: knees up, shins folded back flat (cross-legged); chair: one thigh over the other, the shin hangs */ /* floor: legs folded; one leg over the other */
+    [hipF, kneeF] = legIK(fF); [hipB, kneeB] = legIK(fB);
+    if (P.humanG && !WS && !run) { const hg = humanGait(dist / legL + (a.id.length % 7) * 0.2, P.thigh / legL); hipF = hg.F.h; kneeF = -hg.F.k; hipB = hg.B.h; kneeB = -hg.B.k; rollF = -hg.F.r; rollB = -hg.B.r; drop = legL * (1 - hg.hh); gaitP = hg.ph; if (moving) a._hgOn = [hipF, hipB]; } /* v1.55 stickman: the human walk */
+    if (!moving) { const q_ = settle_ * settle_; hipF *= q_; kneeF *= q_; hipB *= q_; kneeB *= q_; drop *= q_; rollF *= q_; rollB *= q_; gait = false; } } /* v1.54.36 slowing down at the end of a walk: the stride closes smoothly instead of snapping to standing */ hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat); if (PZ0?.sit === 'floor') { hipF = lerp(hipF, 1.85, pSit); kneeF = lerp(kneeF, -3.45, pSit); hipB = lerp(hipB, 1.62, pSit); kneeB = lerp(kneeB, -3.2, pSit); } if (PZ0?.legs === 'cross' && seat > 0.5) { hipF += 0.4; kneeF -= 0.62; } /* v1.54.21 floor: knees up, shins folded back flat (cross-legged); chair: one thigh over the other, the shin hangs */ /* floor: legs folded; one leg over the other */
+  if (P.humanG && seat < 0.5 && !st.lie && !r && !(WS && moving)) { const q = moving ? 0 : 1 - (settle_ > 0.02 ? settle_ * settle_ : 0); if (q > 0) { const fs_ = face === 0 ? 0.45 : 1; hipF += 0.13 * q * fs_; hipB -= 0.12 * q * fs_; kneeF -= 0.03 * q; kneeB -= 0.04 * q; } } /* v1.55 a standing stickman keeps the feet a little apart */
   const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, t, st.gesture?.ph ?? ((t * 0.5) % 1), P);
   if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; }
   if (WS?.wheel && gait && seat < 0.5 && !st.lie) { const ph_ = gaitP * Math.PI * 4; hipF = Math.sin(ph_) * 1.35; hipB = Math.sin(ph_ + Math.PI) * 1.35; kneeF = -0.35 - 0.9 * Math.max(0, Math.cos(ph_)); kneeB = -0.35 - 0.9 * Math.max(0, Math.cos(ph_ + Math.PI)); } /* v1.54.53 wheel legs: a fast circle of legs */
@@ -353,6 +367,7 @@ export function poseFlat(a, t, st) {
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
     let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL, side === 'B' && flipB); sh = sol.sh * gk; el = sol.el * gk; }
     else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08) + (still ? Math.sin(t * 0.9 + seed + (side === 'F' ? 0 : 2)) * 0.03 * LIdle : 0); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { if (a._frontSit) { sh = side === 'F' ? 0.1 : -0.1; el = 0.12; } else { sh = 0.55; el = 0.9; } } } /* v1.54.35 sitting from the front: hands rest at the sides, not reaching out to one side */
+    if (a._hgOn && gait && !target) { const s_ = -((side === 'F' ? a._hgOn[0] : a._hgOn[1]) - 0.087) * 0.8; sh = s_ + (side === 'F' ? 0.04 : -0.04); el = 0.24 + Math.max(0, s_) * 0.7; } /* v1.55 stickman: each arm swings against its own leg */
     if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
   if (WS?.hands && gait && !F && !B) { if (WS.hands === 'front') { F = { x: 0.2 * k, y: -0.16 * k }; B = { x: 0.26 * k, y: -0.14 * k }; } else if (WS.hands === 'chest') { F = { x: 0.08 * k, y: -0.06 * k }; B = { x: 0.12 * k, y: -0.05 * k }; } else if (WS.hands === 'back') { F = { x: -0.14 * k, y: -0.3 * k }; B = { x: -0.06 * k, y: -0.3 * k }; } }
@@ -452,6 +467,7 @@ export function poseFlat(a, t, st) {
   if (st.jelly != null && LSq) { const d_ = st.jelly, s_ = Math.sin(d_ * 26) * Math.exp(-d_ * 5) * 0.16 * LSq; a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.75; } /* v1.54.53 jelly wobble when hit */
   if (P.beanG && DFk > 0 && (emoKey === 'excited' || emoKey === 'star_eyes') && !moving && seat < 0.5 && !st.lie && !st.talk) { const b_ = Math.sin(t * 8 + seed); a.o.position.y += Math.max(0, b_) * 0.04 * k; const q_ = Math.max(0, -b_); a.o.scale.y *= 1 - q_ * 0.08 * LSq; a.o.scale.x *= 1 + q_ * 0.06 * LSq; } /* v1.54.53 excited bean: happy bounce with squash */
   { const BO = Number(LF.boil) || 0; if (BO > 0) { const fr = Math.floor(t * 8), rn = (n) => hash(a.id + '|' + fr + '|' + n) - 0.5; P.body.rotation.z += rn(1) * 0.025 * BO; P.head.rotation.z += rn(2) * 0.035 * BO; P.head.position.x += rn(3) * 0.008 * k * BO; a.o.scale.x *= 1 + rn(4) * 0.014 * BO; a.o.scale.y *= 1 + rn(5) * 0.014 * BO; } } /* v1.54.53 hand-drawn boil: a tiny redraw jitter 8 times a second */
+  if (a.stickman) { const fr_ = face === 0; if (a._ear) a._ear.visible = !fr_ && !back; if (a._brim) { a._brim.m.position.x = fr_ ? 0 : a._brim.x; a._brim.m.position.y = fr_ ? a._brim.fy : a._brim.y; a._brim.m.scale.set(fr_ ? 1.45 : 1, fr_ ? 0.75 : 1, 1); } } /* v1.55 stickman seen from the front: no ear, the cap's brim faces the camera */
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);
 }

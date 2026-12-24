@@ -40,6 +40,7 @@ export const STYLES = {
   cartoon2d: { label: '2D Cartoon Stage (painted backgrounds)', chars: 'any', world: 'stage', secPerFrame: 0.12 },
   bean2d:    { label: 'Bean Night (dark doodle, bean characters)', chars: 'any', world: 'stage', secPerFrame: 0.08 },
   flat2d:    { label: 'Flat 2D Explainer (big heads, flat vector)', chars: 'any', world: 'stage', secPerFrame: 0.08 },
+  stick2d:   { label: 'Stickman (big round heads, stick arms and legs)', chars: 'any', world: 'stage', secPerFrame: 0.07 },
   toon:      { label: 'Toon 3D (fastest)',          chars: 'vrm', world: 'toon',      secPerFrame: 0.40 },
   anime:     { label: 'Anime 3D',                   chars: 'vrm', world: 'anime',     secPerFrame: 0.60 },
   realistic: { label: 'Realistic 3D',               chars: 'glb', world: 'realistic', secPerFrame: 0.53 },
