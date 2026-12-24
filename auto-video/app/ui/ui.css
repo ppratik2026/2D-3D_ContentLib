@@ -106,7 +106,8 @@ details summary{cursor:pointer;margin:10px 0}
 .edgrid{display:grid;grid-template-columns:58px 268px minmax(0,1fr) 330px;gap:10px;flex:1;min-height:0}.edgrid.libclosed{grid-template-columns:58px 0 minmax(0,1fr) 330px}.edgrid.libclosed .edlib{display:none}
 .edgrid>.edmain{display:flex;flex-direction:column;min-height:0;overflow:auto}
 .edview{position:relative;flex-shrink:0;width:min(100%, calc(46vh * 16 / 9));max-width:960px;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
-.edview canvas{position:absolute;inset:0;width:100%;height:100%}#edOv{cursor:crosshair}
+.edview canvas{position:absolute;inset:0;width:100%;height:100%}
+.edview.vert{aspect-ratio:9/16;width:auto;height:min(62vh,620px);margin:0 auto}.edview.vert canvas{right:auto}#edOv{cursor:crosshair}
 .edbar{display:flex;gap:8px;align-items:center;margin:8px 0}.edbar input[type=range]{flex:1}
 .edtracks{position:relative;overflow-x:auto;overflow-y:hidden;border:1px solid var(--line,#333);border-radius:8px;padding:4px 0;min-height:268px;flex-shrink:0;background:rgba(255,255,255,.02)}
 .edtrk{position:relative;height:30px;margin:2px 0}.edtrk .lab{position:sticky;left:0;z-index:3;font-size:11px;background:#14161d;padding:2px 6px;border-radius:4px;opacity:.85}
