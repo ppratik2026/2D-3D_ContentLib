@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.1 — stickmen talk with real hand gestures
+
+- While talking, a stickman (Stickman 1 and 2) now moves the hands like a person: a gesture **rises**, makes small **beats** on the words, **holds**, then goes back down or **flows into the next one**. Sometimes both hands just rest.
+  - Gestures: explaining with one open hand, both hands open, small beats with both hands, hand on the chest, a shrug.
+  - From the front the upper arms stay close to the body and the forearms come out (an "L"), the two arms mirror each other; from the side the hands come forward at chest height.
+  - Every change is eased and smoothed, so there is no jumping or shaking. Gestures from the script or the editor still win.
+
 ## v1.56.0 — two stickman styles: Stickman 1 and Stickman 2
 
 - **Stickman 1** is the stickman you already had (round body, sleeves, big round eyes). Nothing in it changed.

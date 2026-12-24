@@ -281,6 +281,38 @@ function stickSmooth(a, t, walking) { const P = a.parts, S = (a._sm ||= { t: nul
   const c = spr('mc', lineOn ? tgt : (S.m.mc?.x ?? tgt), 9); const op = spr('mo', lineOn ? 1 : 0, 30); MC.m.visible = op > 0.5; if (lineOn) { P.smile.visible = false; if (P.smileNeutral) P.smileNeutral.visible = false; }
   MC.m.position.x = P.smile.position.x; const key = Math.round(c * 60); if (MC.built !== key) { MC.built = key; const N = 14, top = [], bot = []; for (let i = 0; i <= N; i++) { const x = -MC.w + (2 * MC.w * i) / N, y = -c * MC.h * (1 - (x / MC.w) ** 2) + c * MC.h * 0.45; top.push(new THREE.Vector2(x, y + MC.th / 2)); bot.push(new THREE.Vector2(x, y - MC.th / 2)); }
     const sh = new THREE.Shape([...top, ...bot.reverse()]); MC.m.geometry.dispose(); MC.m.geometry = new THREE.ShapeGeometry(sh); } }
+// v1.56.1 human talking gestures (stickmen): gesture phrases like a real speaker — the hands rise (prepare), make a few
+// beats on the words (stroke), hold, then go back down or flow into the next gesture; sometimes both hands rest.
+const TALK_G = ['rest', 'explain', 'open', 'beat', 'explain', 'chest', 'open', 'rest', 'beat', 'shrug', 'explain', 'open'];
+function talkPhrases(a, seed) { if (a._tph) return a._tph; let r = Math.floor(seed * 1e6) % 2147483647 || 7; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647; const L = []; let t0 = -rnd() * 1.5, prev = '';
+  for (let i = 0; i < 400; i++) { let ty = TALK_G[Math.floor(rnd() * TALK_G.length)]; if (ty === prev && ty !== 'beat') ty = 'beat'; if (ty === 'shrug' && rnd() < 0.5) ty = 'open'; const d = ty === 'rest' ? 0.7 + rnd() * 0.8 : 1.1 + rnd() * 1.1; L.push({ t0, d, ty, side: rnd() < 0.72 ? 'F' : 'B', beat: 1.6 + rnd() * 0.9, amp: 0.7 + rnd() * 0.6 }); t0 += d; prev = ty; }
+  return (a._tph = L); }
+function talkPose(ty, side, front, Lr, dS, U, Lo) { const P_ = (x, y) => ({ x: x * Lr, y: y * Lr });
+  if (front) { /* front view: upper arm close to the body, forearm out to the side ("L"), like a person seen from the front */
+    const fk = (a1, a2, sgn) => { const x = U * Math.sin(a1) + Lo * Math.sin(a1 + a2), y = -U * Math.cos(a1) - Lo * Math.cos(a1 + a2); return sgn > 0 ? { x, y } : { x: -dS - x, y }; };
+    const A = { rest: [0.07, 0.12], low: [0.1, 0.4], explain: [0.2, 1.28], open: [0.26, 1.05], beat: [0.16, 0.95], shrug: [0.36, 1.45], count: [0.22, 1.9] };
+    let f = A.rest, b = A.rest, hF = '', hB = '';
+    if (ty === 'explain' || ty === 'chest') { if (side === 'F') { f = A.explain; b = A.low; hF = 'palm'; } else { b = A.explain; f = A.low; hB = 'palm'; } }
+    else if (ty === 'open') { f = b = A.open; hF = hB = 'palm'; } else if (ty === 'beat') { f = b = A.beat; } else if (ty === 'shrug') { f = b = A.shrug; hF = hB = 'palm'; } else if (ty === 'count') { f = A.count; b = A.low; hF = 'two'; }
+    return { F: fk(f[0], f[1], 1), B: fk(b[0], b[1], -1), hF, hB, sh: ty === 'shrug' ? 1 : 0 }; }
+  const hangF = P_(0.05, -0.97), hangB = P_(0.02, -0.97); const B_ = (x, y) => P_(x * 0.85, y); /* side view: the far hand stays a bit behind */
+  let F = hangF, B = hangB, hF = '', hB = '', sh = 0;
+  if (ty === 'explain') { if (side === 'F') { F = P_(0.55, -0.36); hF = 'palm'; B = B_(0.1, -0.86); } else { B = P_(0.48, -0.4); hB = 'palm'; F = P_(0.18, -0.86); } }
+  else if (ty === 'open') { F = P_(0.55, -0.38); B = P_(0.44, -0.44); hF = hB = 'palm'; }
+  else if (ty === 'beat') { F = P_(0.44, -0.48); B = P_(0.36, -0.52); }
+  else if (ty === 'chest') { F = P_(0.2, -0.34); hF = 'palm'; B = B_(0.08, -0.9); }
+  else if (ty === 'shrug') { F = P_(0.45, -0.36); B = P_(0.36, -0.38); hF = hB = 'palm'; sh = 1; }
+  else if (ty === 'count') { F = P_(0.48, -0.36); hF = 'two'; B = B_(0.1, -0.86); }
+  return { F, B, hF, hB, sh }; }
+function humanTalk(a, P, t, st, front, seed, em) { const Lr = P.armU + P.armL, dS = P.shoulderF.x - P.shoulderB.x; const L = talkPhrases(a, seed); const tt = t + seed * 7;
+  let i = 0; { let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m].t0 <= tt) lo = m; else hi = m - 1; } i = lo; } const cur = L[i], prv = L[Math.max(0, i - 1)];
+  const ez = (q) => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
+  const pc = talkPose(cur.ty, cur.side, front, Lr, dS, P.armU, P.armL), pp = talkPose(prv.ty, prv.side, front, Lr, dS, P.armU, P.armL); const into = ez((tt - cur.t0) / 0.42); /* prepare: ease from the last gesture into this one */
+  const q = Math.min(1, st.talk * 1.6); const hang = talkPose('rest', 'F', front, Lr, dS, P.armU, P.armL); const mix = (A, B_, k_) => ({ x: A.x + (B_.x - A.x) * k_, y: A.y + (B_.y - A.y) * k_ });
+  let F = mix(pp.F, pc.F, into), B = mix(pp.B, pc.B, into); F = mix(hang.F, F, q); B = mix(hang.B, B, q);
+  if (cur.ty !== 'rest' && into > 0.6) { const ph = (tt - cur.t0 - 0.42) * cur.beat; const b = Math.pow(Math.max(0, Math.sin(ph * Math.PI * 2)), 3) * (0.045 + 0.06 * em) * cur.amp * Lr * q; /* beats: a quick small drop of the hand on the words, then back up */
+    if (cur.ty === 'beat' || cur.ty === 'open' || cur.ty === 'count') { F.y -= b; B.y -= b * 0.8; } else if (cur.side === 'F') F.y -= b; else B.y -= b; const dr = Math.sin(tt * 0.9 + seed) * 0.015 * Lr; F.x += dr; B.x -= dr * 0.6; }
+  const sh = (pp.sh + (pc.sh - pp.sh) * into) * q; return { F, B, hF: into > 0.5 ? pc.hF : pp.hF, hB: into > 0.5 ? pc.hB : pp.hB, shrug: sh, flip: front }; }
 // v1.55 human walk (stickman): hip and knee angles of a real walk over one cycle (heel strike at 0), the planted foot never slides
 const HG_HIP = [[0, 24], [0.12, 19], [0.3, 4], [0.5, -16], [0.6, -10], [0.75, 16], [0.88, 27], [1, 24]], HG_KNEE = [[0, 3], [0.13, 17], [0.3, 5], [0.45, 7], [0.6, 40], [0.72, 62], [0.86, 26], [0.96, 3], [1, 3]], HG_ROT = [[0, -0.3], [0.1, 0], [0.42, 0], [0.55, 0.35], [0.62, 0.7], [0.72, 0.25], [0.9, -0.1], [1, -0.3]];
 const HGK = (pts, u) => { u = ((u % 1) + 1) % 1; for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [u0, v0] = pts[i - 1], [u1, v1] = pts[i]; const q = (u - u0) / (u1 - u0); return v0 + (v1 - v0) * (1 - Math.cos(Math.PI * q)) / 2; } return pts[0][1]; };
@@ -294,7 +326,7 @@ function humanGait(d, rt) { // d: distance walked in leg lengths, rt: thigh / le
   return { ph, F, B, hh: Math.max(at(F)[1], at(B)[1]) }; }
 
 // v1.54.19 hand spots for two-hand poses seen from the front: [x (× size), y, 'h' = from the head centre in head sizes | otherwise from the shoulders (× size)]
-let flipB = false;
+let flipB = false, flipF = false;
 // one hand at a spot on the head (any view): [x in head sizes towards the face side, y in head sizes from the head centre]
 const HEAD_SPOTS = { mouth: [0.55, -0.42], chin: [0.45, -0.75], brow: [0.62, 0.3], head: [-1.2, 0.6], cheek: [0.75, -0.3] };
 const HAND_SPOTS = { namaste: { F: [0.02, -0.12], B: [-0.02, -0.12] }, cross: { F: [0.12, -0.13], B: [-0.12, -0.15] }, cover_face: { F: [0.07, -0.05, 'h'], B: [-0.07, -0.05, 'h'], over: true },
@@ -375,26 +407,24 @@ export function poseFlat(a, t, st) {
   // arms: IK to targets, or swing / hang
   const gk = st.gesture?.k ?? 1;
   const arm = (side, target) => { const A = side === 'F' ? P.armF : P.armB; const S = side === 'F' ? P.shoulderF : P.shoulderB;
-    let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL, side === 'B' && flipB); sh = sol.sh * gk; el = sol.el * gk; }
+    let sh, el; if (target) { const sol = ik(target.x + (side === 'B' ? (P.shoulderF.x - S.x) : 0), target.y, P.armU, P.armL, side === 'B' ? flipB : flipF); sh = sol.sh * gk; el = sol.el * gk; }
     else { const sw = gait ? Math.cos(gaitP * Math.PI * 2) * (side === 'F' ? -1 : 1) * (r ? 0.95 : 0.45) * (WS?.swing ?? 1) : 0; sh = sw + (side === 'F' ? 0.08 : -0.08) + (still ? Math.sin(t * 0.9 + seed + (side === 'F' ? 0 : 2)) * 0.03 * LIdle : 0); el = gait ? (r ? 1.5 : 0.3 + 0.15 * Math.max(0, sw)) : 0.12; if (seat > 0.5 && !moving) { if (a._frontSit) { sh = side === 'F' ? 0.1 : -0.1; el = 0.12; } else { sh = 0.55; el = 0.9; } } } /* v1.54.35 sitting from the front: hands rest at the sides, not reaching out to one side */
     if (a._hgOn && gait && !target) { const s_ = -((side === 'F' ? a._hgOn[0] : a._hgOn[1]) - 0.087) * 0.8; sh = s_ + (side === 'F' ? 0.04 : -0.04); el = 0.24 + Math.max(0, s_) * 0.7; } /* v1.55 stickman: each arm swings against its own leg */
     if (WS?.stiff && gait && !target) el = 0.04; A.top.rotation.z = sh; A.knee.rotation.z = el; };
   let F = g.F, B = g.B;
   if (WS?.hands && gait && !F && !B) { if (WS.hands === 'front') { F = { x: 0.2 * k, y: -0.16 * k }; B = { x: 0.26 * k, y: -0.14 * k }; } else if (WS.hands === 'chest') { F = { x: 0.08 * k, y: -0.06 * k }; B = { x: 0.12 * k, y: -0.05 * k }; } else if (WS.hands === 'back') { F = { x: -0.14 * k, y: -0.3 * k }; B = { x: -0.06 * k, y: -0.3 * k }; } }
   let shapeF = '', shapeB = ''; const em = (st.emph || 0) * (st.talk ? 1 : 0);
+  let htFlip = false, htShrug = 0; if (P.humanG && st.talk && !F && !B && !g.B && !gait && seat < 0.5 && !st.lie && !(st.tk && st.tk.k > 0.05)) { const fr_ = face === 0 && !back; const h_ = humanTalk(a, P, t, st, fr_, seed, em); F = h_.F; B = h_.B; shapeF = h_.hF; shapeB = h_.hB; htFlip = h_.flip; htShrug = h_.shrug; } /* v1.56.1 stickmen talk with real gesture phrases */
   if (st.talk && !F) { const sp = AC.speed, gm = AC.gest, c = Math.sin(t * 3.1 * sp), d = Math.sin(t * 5.3 * sp); F = { x: (0.2 + 0.06 * c * gm + 0.07 * em * gm) * k, y: (-0.14 + 0.07 * d * gm + 0.13 * em * gm) * k }; if (em > 0.45) shapeF = 'palm'; /* v1.54.16 the hand rises on stressed words */
     const tk = st.tk; if (tk && tk.k > 0) { const q = tk.k * Math.min(1, st.talk * 2); const T2 = tk.kind === 'open' ? { x: 0.27 * k, y: -0.03 * k } : tk.kind === 'chest' ? { x: 0.04 * k, y: -0.15 * k } : { x: 0.43 * k, y: -0.02 * k };
       F = { x: lerp(F.x, T2.x, q), y: lerp(F.y, T2.y, q) }; if (q > 0.4) shapeF = tk.kind === 'point' ? 'point' : 'palm'; if (tk.kind === 'open' && !B) { B = { x: lerp(0.03 * k, 0.33 * k, q), y: lerp(-(P.armU + P.armL) * 0.97, -0.05 * k, q) }; if (q > 0.4) shapeB = 'palm'; } } }
-  if (P.humanG && st.talk && !B && !g.B && !gait && seat < 0.5 && !st.lie) { const sp = AC.speed, gm = AC.gest; const c2 = Math.sin(t * 2.3 * sp + 1.7) + 0.4 * Math.sin(t * 3.7 * sp + 0.4), d2 = Math.sin(t * 4.1 * sp + 2.6); const q = Math.min(1, st.talk * 2);
-    if (face === 0 && !back) { const dS_ = P.shoulderF.x - P.shoulderB.x; B = { x: -dS_ - (0.035 + 0.03 * c2 * gm + 0.03 * em * gm) * k * q, y: (-0.31 + 0.1 * q + 0.035 * d2 * gm * q + 0.06 * em * gm) * k }; }
-    else B = { x: (0.09 + 0.05 * c2 * gm * q + 0.05 * em * gm) * k, y: (-0.27 + 0.15 * q + 0.05 * d2 * gm * q + 0.09 * em * gm) * k }; } /* v1.55.1 stickman: both hands move while talking, each on its own rhythm */
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
   if (st.holdF) F = toSh(st.holdF); if (st.holdB) B = toSh(st.holdB);
   a._stickOn = false; if (a._stick && seat < 0.5 && !st.lie && !g.F && !st.holdF && !st.carryF && !st.cuffed && !(st.pose && st.pose.w > 0.3 && st.pose.armF)) { /* v1.54.55 dadi / dada: the near hand rests on the stick; talking moves to the other hand */
     if (st.talk && F && !B && !g.B) B = { x: F.x + 0.03 * k, y: F.y }; const sw = gait ? Math.sin(gaitP * Math.PI * 2) * 0.035 * k : 0; F = { x: 0.25 * k + sw, y: -(P.armU + P.armL) * 0.52 }; shapeF = 'fist'; a._stickOn = true; }
-  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; let bFront = false, hOver = false; flipB = false; // editor pose: arms where the user put them
+  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; let bFront = false, hOver = false; flipB = htFlip; flipF = false; /* v1.56.1 front view talking: the far arm is the mirror of the near one */ // editor pose: arms where the user put them
   if (PZ) { const Lr = P.armU + P.armL, w_ = PZ.w + ((PZ.wa ?? PZ.w) - PZ.w) * LOv; /* v1.31 anticipation + overshoot on the arms */ const hang = { x: 0.03 * k, y: -Lr * 0.97 }; const mix = (b0, tg) => ({ x: lerp(b0.x, tg.x, w_), y: lerp(b0.y, tg.y, w_) });
     const front = face === 0 && !back; const dS = P.shoulderF.x - P.shoulderB.x; /* v1.54.15 front view: one arm on each side — spread out (open poses) or in front of the body */
     const fr = (arm, sideSign) => { const tg = armTarget(arm, Lr); const out = arm.back || PZ.open || (arm.ext ?? 1) >= 0.75; if (!out && !PZ.armB && !PZ.hands && !PZ.spotF) return { x: sideSign * (0.06 * k + Math.abs(tg.x) * 0.22), y: tg.y + 0.02 * k }; /* v1.54.34 one hand showing a sign (thumbs up, OK, count …) from the front: raised beside the body, not across the face */ return { x: sideSign * (out ? Math.abs(tg.x) : -tg.x * 0.75), y: tg.y }; };
