@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.55.1 — Stickman moves smoothly
+
+- While a stickman talks, **both hands** move, each on its own slow rhythm (the near hand gestures, the far hand comes up near the waist), and they rise a little on stressed words.
+- Every change **glides** instead of jumping: arms ease into and out of a gesture or pose, the head tilt and eyebrows follow softly.
+- The mouth is one line that **bends slowly** from a smile to straight to a frown (and back) when the feeling changes.
+- Walking keeps its quick arm swing; jumping to a new place in the editor shows the pose at once.
+
 ## v1.55.0 — new style: Stickman
 
 - A new 2D video style **Stickman** (*New Video → Style*, and in *Make it yourself* / *Prompt Studio*): big round white heads, big eyes, a shirt, thin black arms and legs, round hands and shoes.

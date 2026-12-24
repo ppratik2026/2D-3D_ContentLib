@@ -271,6 +271,16 @@ function gesture(name, kk, t, ph, P) {
   return g;
 }
 const lerp = (a, b, k) => a + (b - a) * k;
+// v1.55.1 stickman: every change glides — arms, head tilt, brows and the mouth curve follow their targets with a soft spring (ease in + ease out)
+function stickSmooth(a, t, walking) { const P = a.parts, S = (a._sm ||= { t: null, m: {} }); const dt = S.t == null ? -1 : t - S.t; if (dt !== 0) S.t = t; const snap = dt < 0 || dt > 0.25;
+  const spr = (key, tgt, w) => { let q = S.m[key]; if (!q || snap) { S.m[key] = { x: tgt, v: 0 }; return tgt; } if (dt === 0) return q.x; const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n; for (let i = 0; i < n; i++) { q.v += (w * w * (tgt - q.x) - 2 * w * q.v) * h; q.x += q.v * h; } return q.x; };
+  const wA = walking ? 40 : 10.5; for (const [nm, A] of [['F', P.armF], ['B', P.armB]]) { A.top.rotation.z = spr('s' + nm, A.top.rotation.z, wA); A.knee.rotation.z = spr('e' + nm, A.knee.rotation.z, wA * 1.15); }
+  P.head.rotation.z = spr('ht', P.head.rotation.z, 9); P.brows.forEach((b, i) => { b.rotation.z = spr('br' + i, b.rotation.z, 11); b.position.y = spr('by' + i, b.position.y, 11); });
+  const MC = a._mouthC; if (!MC) return; const lineOn = P.smile.visible || (P.smileNeutral && P.smileNeutral.visible);
+  const up = P.smile.visible && Math.abs(P.smile.rotation.z - (P.smileUp ?? 0)) < 0.6; const tgt = !P.smile.visible ? 0.08 : up ? (P.smile.scale.x > 1.05 ? 1.2 : 0.95) : -0.75;
+  const c = spr('mc', lineOn ? tgt : (S.m.mc?.x ?? tgt), 9); const op = spr('mo', lineOn ? 1 : 0, 30); MC.m.visible = op > 0.5; if (lineOn) { P.smile.visible = false; if (P.smileNeutral) P.smileNeutral.visible = false; }
+  MC.m.position.x = P.smile.position.x; const key = Math.round(c * 60); if (MC.built !== key) { MC.built = key; const N = 14, top = [], bot = []; for (let i = 0; i <= N; i++) { const x = -MC.w + (2 * MC.w * i) / N, y = -c * MC.h * (1 - (x / MC.w) ** 2) + c * MC.h * 0.45; top.push(new THREE.Vector2(x, y + MC.th / 2)); bot.push(new THREE.Vector2(x, y - MC.th / 2)); }
+    const sh = new THREE.Shape([...top, ...bot.reverse()]); MC.m.geometry.dispose(); MC.m.geometry = new THREE.ShapeGeometry(sh); } }
 // v1.55 human walk (stickman): hip and knee angles of a real walk over one cycle (heel strike at 0), the planted foot never slides
 const HG_HIP = [[0, 24], [0.12, 19], [0.3, 4], [0.5, -16], [0.6, -10], [0.75, 16], [0.88, 27], [1, 24]], HG_KNEE = [[0, 3], [0.13, 17], [0.3, 5], [0.45, 7], [0.6, 40], [0.72, 62], [0.86, 26], [0.96, 3], [1, 3]], HG_ROT = [[0, -0.3], [0.1, 0], [0.42, 0], [0.55, 0.35], [0.62, 0.7], [0.72, 0.25], [0.9, -0.1], [1, -0.3]];
 const HGK = (pts, u) => { u = ((u % 1) + 1) % 1; for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) { const [u0, v0] = pts[i - 1], [u1, v1] = pts[i]; const q = (u - u0) / (u1 - u0); return v0 + (v1 - v0) * (1 - Math.cos(Math.PI * q)) / 2; } return pts[0][1]; };
@@ -375,6 +385,9 @@ export function poseFlat(a, t, st) {
   if (st.talk && !F) { const sp = AC.speed, gm = AC.gest, c = Math.sin(t * 3.1 * sp), d = Math.sin(t * 5.3 * sp); F = { x: (0.2 + 0.06 * c * gm + 0.07 * em * gm) * k, y: (-0.14 + 0.07 * d * gm + 0.13 * em * gm) * k }; if (em > 0.45) shapeF = 'palm'; /* v1.54.16 the hand rises on stressed words */
     const tk = st.tk; if (tk && tk.k > 0) { const q = tk.k * Math.min(1, st.talk * 2); const T2 = tk.kind === 'open' ? { x: 0.27 * k, y: -0.03 * k } : tk.kind === 'chest' ? { x: 0.04 * k, y: -0.15 * k } : { x: 0.43 * k, y: -0.02 * k };
       F = { x: lerp(F.x, T2.x, q), y: lerp(F.y, T2.y, q) }; if (q > 0.4) shapeF = tk.kind === 'point' ? 'point' : 'palm'; if (tk.kind === 'open' && !B) { B = { x: lerp(0.03 * k, 0.33 * k, q), y: lerp(-(P.armU + P.armL) * 0.97, -0.05 * k, q) }; if (q > 0.4) shapeB = 'palm'; } } }
+  if (P.humanG && st.talk && !B && !g.B && !gait && seat < 0.5 && !st.lie) { const sp = AC.speed, gm = AC.gest; const c2 = Math.sin(t * 2.3 * sp + 1.7) + 0.4 * Math.sin(t * 3.7 * sp + 0.4), d2 = Math.sin(t * 4.1 * sp + 2.6); const q = Math.min(1, st.talk * 2);
+    if (face === 0 && !back) { const dS_ = P.shoulderF.x - P.shoulderB.x; B = { x: -dS_ - (0.035 + 0.03 * c2 * gm + 0.03 * em * gm) * k * q, y: (-0.31 + 0.1 * q + 0.035 * d2 * gm * q + 0.06 * em * gm) * k }; }
+    else B = { x: (0.09 + 0.05 * c2 * gm * q + 0.05 * em * gm) * k, y: (-0.27 + 0.15 * q + 0.05 * d2 * gm * q + 0.09 * em * gm) * k }; } /* v1.55.1 stickman: both hands move while talking, each on its own rhythm */
   if (st.cuffed) { F = { x: 0.14 * k, y: -0.3 * k }; B = { x: 0.3 * k, y: -0.3 * k }; }
   if (st.carryF && !g.F) F = st.carryF > 1 ? { x: 0.4 * k, y: -0.12 * k } : { x: 0.2 * k, y: -0.3 * k }; if (st.carryB && !g.B) B = st.carryB > 1 ? { x: 0.42 * k, y: -0.1 * k } : { x: 0.24 * k, y: -0.28 * k }; /* v1.26 holding something / giving it */
   const toSh = (q) => ({ x: q.x - P.shoulderF.x, y: q.y - P.shoulderF.y - P.body.position.y }); // root-local point → shoulder target
@@ -467,6 +480,7 @@ export function poseFlat(a, t, st) {
   if (st.jelly != null && LSq) { const d_ = st.jelly, s_ = Math.sin(d_ * 26) * Math.exp(-d_ * 5) * 0.16 * LSq; a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.75; } /* v1.54.53 jelly wobble when hit */
   if (P.beanG && DFk > 0 && (emoKey === 'excited' || emoKey === 'star_eyes') && !moving && seat < 0.5 && !st.lie && !st.talk) { const b_ = Math.sin(t * 8 + seed); a.o.position.y += Math.max(0, b_) * 0.04 * k; const q_ = Math.max(0, -b_); a.o.scale.y *= 1 - q_ * 0.08 * LSq; a.o.scale.x *= 1 + q_ * 0.06 * LSq; } /* v1.54.53 excited bean: happy bounce with squash */
   { const BO = Number(LF.boil) || 0; if (BO > 0) { const fr = Math.floor(t * 8), rn = (n) => hash(a.id + '|' + fr + '|' + n) - 0.5; P.body.rotation.z += rn(1) * 0.025 * BO; P.head.rotation.z += rn(2) * 0.035 * BO; P.head.position.x += rn(3) * 0.008 * k * BO; a.o.scale.x *= 1 + rn(4) * 0.014 * BO; a.o.scale.y *= 1 + rn(5) * 0.014 * BO; } } /* v1.54.53 hand-drawn boil: a tiny redraw jitter 8 times a second */
+  if (a.stickman) stickSmooth(a, t, gait || moving > 0);
   if (a.stickman) { const fr_ = face === 0; if (a._ear) a._ear.visible = !fr_ && !back; if (a._brim) { a._brim.m.position.x = fr_ ? 0 : a._brim.x; a._brim.m.position.y = fr_ ? a._brim.fy : a._brim.y; a._brim.m.scale.set(fr_ ? 1.45 : 1, fr_ ? 0.75 : 1, 1); } } /* v1.55 stickman seen from the front: no ear, the cap's brim faces the camera */
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);

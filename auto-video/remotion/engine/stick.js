@@ -64,6 +64,7 @@ export function createStickActor(scene, ch) {
   const bags = new THREE.Group(); bags.visible = false; face.add(bags); for (const dx of [-ex, ex]) { const b = new THREE.Mesh(new THREE.TorusGeometry(9 * u, 1.4 * u, 4, 12, Math.PI * 0.7), mat('#8a8a8a')); b.rotation.z = Math.PI * 1.15; b.position.set(dx, -20 * u, 0.005); bags.add(b); }
   const smile = new THREE.Mesh(new THREE.TorusGeometry(10 * u, 2.2 * u, 5, 16, Math.PI * 0.7), mat(INK)); smile.position.set(0, -35 * u, 0.006); face.add(smile);
   const smileNeutral = bar(16 * u, 4 * u, INK, 0.006); smileNeutral.position.set(0, -37 * u, 0); face.add(smileNeutral);
+  { const m_ = new THREE.Mesh(new THREE.BufferGeometry(), mat(INK)); m_.position.set(0, -36 * u, 0.0065); face.add(m_); a._mouthC = { m: m_, w: 13 * u, h: 9 * u, th: 4.4 * u, built: null, u }; } /* v1.55.1 one mouth line that bends smoothly from a frown to a smile */
   const mouthO = new THREE.Group(); mouthO.position.set(0, -39 * u, 0.006); face.add(mouthO); mouthO.add(new THREE.Mesh(new THREE.CircleGeometry(8 * u, 18), mat('#2b1414'))); { const tg = new THREE.Mesh(new THREE.CircleGeometry(4.5 * u, 12), mat('#e05a6a')); tg.position.set(0, -3 * u, 0.001); mouthO.add(tg); }
   /* no nose: stickmen have none */
   const fxMat = (c) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), transparent: true, opacity: 0.92 }); m.userData.outlineParameters = { visible: false }; return m; };
