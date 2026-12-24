@@ -22,7 +22,7 @@ export function lookOf(ch) {
 }
 
 export function createStickActor(scene, ch) {
-  if ((ch._stickV ?? (ch.look_style === 'stick2' ? 2 : 1)) === 2) return createStick2Actor(scene, ch); /* v1.56 Stickman 2 (slim) */
+  return createStick2Actor(scene, ch); /* v1.56.2 only one Stickman look now (the slim one); the old look below is no longer used */
   const L = lookOf(ch); const kid = ch.age === 'child' || ch.age === 'baby', baby = ch.age === 'baby';
   const H = (baby ? 0.9 : kid ? 1.22 : L.old ? 1.62 : L.fem ? 1.66 : 1.72) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.72;
   // the drawing is made in "sample pixels" (336 tall) and scaled: u = one pixel

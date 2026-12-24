@@ -44,7 +44,8 @@ export function createStick2Actor(scene, ch) {
     const two = new THREE.Group(); two.add(fing(46, -0.22), fing(46, 0.22), fing(26, 1.2)); const three = new THREE.Group(); three.add(fing(42, -0.32), fing(46, 0), fing(42, 0.32), fing(26, 1.2));
     const ok = new THREE.Group(); { const ring = new THREE.Mesh(new THREE.TorusGeometry(18 * u, 7 * u, 6, 16), mat(INK)); ring.position.set(-20 * u, -40 * u, 0.003); ok.add(ring, fing(36, 0.1), fing(38, 0.4), fing(34, 0.7)); }
     const stop = new THREE.Group(); [-0.38, -0.13, 0.13, 0.38].forEach((an, i) => stop.add(fing(i === 0 || i === 3 ? 38 : 46, an, (i - 1.5) * 7))); stop.add(fing(30, 1.3, 10));
-    const arm = { top, knee, end, hand, hands: {} }; for (const [n, g] of Object.entries({ palm, point, thumb, two, three, ok, stop })) { g.visible = false; end.add(g); arm.hands[n] = g; } return arm; };
+    const relax = new THREE.Group(); [-0.42, -0.14, 0.14, 0.42].forEach((an, i) => relax.add(fing(i === 0 || i === 3 ? 30 : 36, an, (i - 1.5) * 6.5))); relax.add(fing(26, -1.05, -10)); /* v1.56.2 resting hand: all five fingers shown, spread a little */
+    const arm = { top, knee, end, hand, hands: {} }; for (const [n, g] of Object.entries({ palm, point, thumb, two, three, ok, stop, relax })) { g.visible = false; end.add(g); arm.hands[n] = g; } return arm; };
   const armB = mkArm(-0.05), armF = mkArm(0.06); const shY = shTop - 26 * u; const shX = (sw / 2 - 13) * u; armB.top.position.set(-shX, shY, -0.05); armF.top.position.set(shX, shY, 0.06); body.add(armB.top, armF.top);
   { const nk = bar(lw, (neck + 30) * u, INK, -0.003); nk.position.set(0, shTop + neck * u / 2, 0.07); body.add(nk); }
   // head and face

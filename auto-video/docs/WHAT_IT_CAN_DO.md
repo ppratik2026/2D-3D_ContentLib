@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.2 — one Stickman style, fingers always visible
+
+- **Stickman 1 is removed.** There is now one style, **Stickman** (the slim look: neck, long legs, big shoes, big laugh). Old projects and characters made with Stickman 1 or Stickman 2 now show this look.
+- The hands always show **all five fingers**: when resting or hanging the fingers are spread a little; while gesturing they make the shape of the gesture (pointing, open hand, V, thumbs up …).
+- The designer has one "🧍 Stickman look" chip and one "Always Stickman" choice; the New Stickman picker has no version toggle.
+
 ## v1.56.1 — stickmen talk with real hand gestures
 
 - While talking, a stickman (Stickman 1 and 2) now moves the hands like a person: a gesture **rises**, makes small **beats** on the words, **holds**, then goes back down or **flows into the next one**. Sometimes both hands just rest.

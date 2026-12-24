@@ -305,7 +305,7 @@ async function reeditFrom(src, story, tl, subsJ) { story = JSON.parse(JSON.strin
     return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, Math.round((tl.duration || 60) / 6) / 10), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
       restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } });}
 const H = {
-  options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: STYLES, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
+  options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: Object.fromEntries(Object.entries(STYLES).filter(([k]) => k !== 'stick2d2')) /* v1.56.2 one Stickman style; old stick2d2 projects still render */, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
   'story:cast': async (o, e) => { const chain = await buildChain(o.storyAI); if (!chain.length) return { ok: false, msg: 'Add a story AI key in Settings → Story AI first.' };
     const { planCast } = await import('../pipeline/story.mjs'); const se = o.seriesId ? seriesLib.seriesContext(o.seriesId) : null;
     const fixed = [...(se ? se.characters : []), ...castLib.getCast([...(o.leadId ? [o.leadId] : []), ...(o.castIds || [])]).map(castLib.toStoryChar)];
