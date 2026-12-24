@@ -616,6 +616,21 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.66 — 16:9 and 9:16 as two ticks, a real 9:16 render, no more surprise log-outs
+
+- **Video shape is now two ticks:** *▭ 16:9 wide* and *▯ 9:16 vertical*. Tick one to get only that video. Tick both to get both. At least one stays ticked. The editor's *Final video quality* has the same two ticks.
+- **9:16 is drawn on its own.** It is no longer cut out of the 1280×720 video (that was a 405-pixel strip blown up, so it looked soft). It is a separate render at full 1080×1920. The picture is a 9:16 window on the same scene, and it glides to whoever is talking. Big 9:16 subtitles and the sound are added after.
+  - It takes extra time: the 9:16 video is drawn after the 16:9 one.
+  - If the 9:16 render fails, the app falls back to the old cut-out copy, so you still get a video.
+  - **Only 9:16:** the job opens the 9:16 video, and *My videos* shows and plays it (marked ▯). The 16:9 render stays in the video's folder as the base for *Edit again*, subtitles and Shorts.
+  - **Both:** *My videos* marks the video ▭+▯. *▯ Play 9:16* plays the vertical one.
+- **Licence: no more random log-outs.**
+  - Your PC's id used to be worked out from the first network card each time. It changed when Wi-Fi / LAN / a VPN / a hotspot turned on or off, or when Windows gave Wi-Fi a random address. The server then saw "another PC" and the app logged you out.
+  - Now the id the server accepted is saved once in the data folder (`device-id.json`) and always used. If your saved id is missing, the app tries the ids of all your network cards and keeps the one the server knows.
+  - Only a key that is wrong or blocked signs you out now. No internet, a busy or sleeping server, or any other server error keeps your key: the app goes on working for up to 72 hours and checks again by itself every 10 minutes.
+  - If the sign-in screen shows while your key is still saved (no internet or a server problem), press *🔄 Try again*: no need to type the key again.
+  - Settings are saved safely: written to a side file first, with the last good copy kept (`settings.json.bak`). A PC switched off in the middle of a save no longer wipes the settings and the key.
+
 ## v1.54.65 — 16:9, 9:16 or both for every story; Story 1 / Story 2 samples; plain dialogue scripts fixed
 
 - **Video shape everywhere.** The story form has a new *Video shape* choice: *▭ 16:9 wide*, *▯ 9:16 vertical* or *▭ + ▯ Both*. It works for every way of making a story: AI story, topic finder, *My story* / script, series episodes and pasted Gemini answers. A video made from *Prompt Studio* follows its *Aspect* setting. The app remembers your last choice.

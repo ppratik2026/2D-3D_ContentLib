@@ -20,12 +20,13 @@ import { emphAt, talkKind, startle } from './acting.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
-async function createEngineRaw({ canvas, width, height, tl, url }) {
-  if (tl.mode === 'stage') return createStageEngine({ canvas, width, height, tl, url });
+async function createEngineRaw({ canvas, width, height, tl, url, view = null }) {
+  /* v1.54.66 a real 9:16 render: the picture is the same 16:9 world, but only a 9:16 window of it is drawn, at full 1080×1920 sharpness, and the window slides to whoever talks */ const VIEW = view ? { w: view.w, h: view.h, fw: Math.round(view.h * width / height), x: 0.5 } : null; const toView = (c) => { if (VIEW) c.setViewOffset(VIEW.fw, VIEW.h, Math.round(VIEW.x * (VIEW.fw - VIEW.w)), 0, VIEW.w, VIEW.h); };
+  if (tl.mode === 'stage') return createStageEngine({ canvas, width, height, tl, url, view });
   const style = tl.style; const realistic = style === 'realistic';
   const perf = tl.perf || {};
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.aa !== false, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(perf.scale || 1); renderer.setSize(width, height, false);
+  renderer.setPixelRatio(perf.scale || 1); renderer.setSize(VIEW ? VIEW.w : width, VIEW ? VIEW.h : height, false);
   renderer.shadowMap.enabled = perf.shadows !== false; renderer.shadowMap.type = realistic ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = realistic ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const outline = style === 'anime' ? new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.08, 0.06, 0.06] }) : null;
@@ -296,7 +297,7 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
     /* v1.54.51 a person standing right where a close-up camera is would show as a big blurry arm or hair strand at the edge: hide them for that shot */
     for (const id of Object.keys(st)) { const a = actors[id]; if (!a?.o.visible || !st[id].visible) continue; const p = st[id].pos; const dx = camera.position.x - p.x, dz = camera.position.z - p.z; if (Math.hypot(dx, dz) < 0.5 && camera.position.y < 2.2) a.o.visible = false; }
     drawHolds(sc, t, st);
-    if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
+    toView(camera); if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
   function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
     const toN = (v) => { if (!v) return null; const p = v.clone().project(camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; };
@@ -311,5 +312,5 @@ async function createEngineRaw({ canvas, width, height, tl, url }) {
   function floorScreen(x, z) { const v = new THREE.Vector3(x, 0, z).project(_grabCam || camera); return { nx: (v.x + 1) / 2, ny: (1 - v.y) / 2 }; }
   let _grabCam = null; /* the camera when the piece was grabbed: the auto camera follows the people (and so the chair) while dragging, so the mouse maths uses the camera from the start */
   function floorAt(nx, ny, h, grab) { _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, grab && _grabCam ? _grabCam : camera); const p = new THREE.Vector3(); _fl.constant = -(h == null ? 0 : h); const ok = _ray.ray.intersectPlane(_fl, p); _fl.constant = 0; return ok && p.distanceTo((grab && _grabCam ? _grabCam : camera).position) < 40 ? { x: p.x, z: p.z } : null; }
-  return { pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  return { setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

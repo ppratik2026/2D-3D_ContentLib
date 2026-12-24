@@ -112,13 +112,14 @@ async function castReview(o) {
   $('#cmTitle').textContent = r.title || 'Characters of this story'; $('#cmLog').textContent = r.logline || ''; cmRows = r.characters.map((c) => ({ ...c, castId: c.castId || null })); cmDraw();
   const res = await new Promise((ok) => (cmDone = ok)); return res && { ...res, planTitle: r.title, planLogline: r.logline }; }
 // ---------- format, series, topics, language, backgrounds, characters, subtitles ----------
-let SHAPE = '16:9'; const shapeNote = () => { $('#shapeNote').textContent = SHAPE === '16:9' ? 'Wide video (YouTube).' : SHAPE === '9:16' ? '📱 Tall 1080×1920 video. The picture follows whoever is talking. It is saved in the video\'s shorts folder; the wide video is kept too.' : 'Both from one render: the wide video + a 9:16 copy (in the shorts folder) that follows whoever is talking.'; $$('#shape .chip').forEach((x) => x.classList.toggle('on', x.dataset.s === SHAPE)); }; /* v1.54.65 video shape for every way of making a story */
+let SHAPE = '16:9'; const shapeNote = () => { $('#shapeNote').textContent = SHAPE === '16:9' ? 'Only the wide 16:9 video (YouTube).' : SHAPE === '9:16' ? 'Only a tall 9:16 video (1080×1920), drawn on its own; the picture follows whoever is talking.' : 'Both videos: the wide 16:9 one and a tall 9:16 one drawn on its own.'; $$('#shape .chip').forEach((x) => x.classList.toggle('on', SHAPE === 'both' || x.dataset.s === SHAPE)); }; /* v1.54.66 16:9 and 9:16 are two ticks: one, or both */
 let FMT = 'single', LANG = 'hinglish', BGM = 'existing', SUBSON = true, TOPICS = [], topicSel = new Set(), CAST = [], castSel = new Set(), SERIES = [];
 const chipGroup = (sel, key, set) => { $(sel).onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; $$(sel + ' .chip').forEach((x) => x.classList.toggle('on', x === c)); set(c.dataset[key]); }; };
 const toggleIn = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v); };
 chipGroup('#fmt', 'f', (v) => { FMT = v; $('#seriesBox').hidden = v !== 'series'; $('#count').closest('div').hidden = v === 'series'; topicSel = new Set(); drawTopics(); seriesInfo(); });
 chipGroup('#lang', 'l', (v) => { LANG = v; langNote(); });
-chipGroup('#shape', 's', (v) => { SHAPE = v; shapeNote(); api.call('settings:set', { shape: v }).catch(() => {}); });
+$('#shape').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; const on = new Set($$('#shape .chip.on').map((x) => x.dataset.s)); if (on.has(c.dataset.s)) on.delete(c.dataset.s); else on.add(c.dataset.s); if (!on.size) { $('#shapeNote').textContent = 'Keep at least one shape ticked.'; return; }
+  SHAPE = on.size === 2 ? 'both' : [...on][0]; shapeNote(); api.call('settings:set', { shape: SHAPE }).catch(() => {}); };
 chipGroup('#bgMode', 'b', (v) => { BGM = v; $('#bgNote').textContent = v === 'new' ? 'A new picture for every place, in the same art theme, saved to your Backgrounds. Painter: Gemini if Gemini is your story AI (needs billing), otherwise the free painter (Pollinations, no key). If painting fails, the closest existing background is used.' : 'Your library backgrounds of this style, picked for the genre and each scene.'; });
 chipGroup('#subsOn', 's', (v) => { SUBSON = v === 'on'; $('#subs').disabled = !SUBSON; });
 function langNote() { $('#langNote').textContent = LANG === 'english' ? (O?.englishReady ? 'English voices, English story, bubbles and subtitles.' : 'English voices download once (~130 MB) with the first English video.') : LANG === 'hindi' ? 'Hindi voices; on-screen text in Devanagari.' : 'Hindi voices; on-screen text in Roman Hinglish.'; }
@@ -185,8 +186,8 @@ let reeditJob = null; api.on('queue', (q) => { if (!reeditJob) return; const j =
 // ---------- library ----------
 async function loadLibrary() {
   const list = await api.call('library:list'); $('#libPath').textContent = (S?.dataDir || '') + '\\Videos';
-  $('#libList').innerHTML = list.length ? list.map((v) => `<div class="card lib"><video src="${v.video}#t=4" preload="metadata" data-play="${v.video}"></video><div class="t">${esc(v.title)}</div>
-    <div class="muted small">${new Date(v.created).toLocaleString('en-IN')} · ${v.sizeMB} MB</div><div class="btns"><button class="primary" data-reedit="${esc(v.dir)}" title="Open a copy in the timeline editor (the old video stays)">✏️ Edit again</button><button class="ghost" data-subs="${esc(v.dir)}">Subtitles</button>${v.vertical ? `<button class="ghost" data-play="${v.vertical}" title="Play the 9:16 copy of the whole video">▯ Play 9:16</button>` : ''}<button class="ghost" data-shorts="${esc(v.dir)}">📱 Shorts</button><button class="ghost" data-yt="${esc(v.dir)}">▶ YouTube</button><button class="ghost" data-open="${esc(v.dir)}">Folder</button><button class="danger" data-del="${esc(v.dir)}">Delete</button></div></div>`).join('') : '<div class="muted">No videos yet.</div>';
+  $('#libList').innerHTML = list.length ? list.map((v) => `<div class="card lib"><video src="${v.shape === '9:16' && v.vertical ? v.vertical : v.video}#t=4" preload="metadata" data-play="${v.shape === '9:16' && v.vertical ? v.vertical : v.video}"${v.shape === '9:16' && v.vertical ? ' style="object-fit:contain;background:#000"' : ''}></video><div class="t">${v.vertical ? (v.shape === '9:16' ? '▯ ' : '▭+▯ ') : ''}${esc(v.title)}</div>
+    <div class="muted small">${new Date(v.created).toLocaleString('en-IN')} · ${v.sizeMB} MB</div><div class="btns"><button class="primary" data-reedit="${esc(v.dir)}" title="Open a copy in the timeline editor (the old video stays)">✏️ Edit again</button><button class="ghost" data-subs="${esc(v.dir)}">Subtitles</button>${v.vertical && v.shape !== '9:16' ? `<button class="ghost" data-play="${v.vertical}" title="Play the 9:16 video">▯ Play 9:16</button>` : ''}<button class="ghost" data-shorts="${esc(v.dir)}">📱 Shorts</button><button class="ghost" data-yt="${esc(v.dir)}">▶ YouTube</button><button class="ghost" data-open="${esc(v.dir)}">Folder</button><button class="danger" data-del="${esc(v.dir)}">Delete</button></div></div>`).join('') : '<div class="muted">No videos yet.</div>';
 }
 $('#libList').onclick = async (e) => { const t = e.target;
   if (t.dataset.play) { $('#playerVideo').src = t.dataset.play; $('#player').hidden = false; $('#playerVideo').play(); }
@@ -440,7 +441,7 @@ api.on('subs:progress', (p) => { if (SE) seF('seMsg').textContent = `Burning sub
 // ---------- team: licence login, data updates, admin ----------
 let TM = null;
 function renderTeam(v) { TM = v; if (!v) return;
-  $('#login').hidden = v.ok; if (!v.ok) { $('#lgMsg').className = 'small warn'; $('#lgMsg').textContent = v.msg || ''; $('#lgDevice').textContent = 'This PC: ' + v.device; $('#lgCodeWrap').hidden = v.hasServer && !!v.code; }
+  $('#login').hidden = v.ok; if (!v.ok) { $('#lgMsg').className = 'small warn'; $('#lgMsg').textContent = v.msg || ''; $('#lgDevice').textContent = 'This PC: ' + v.device; $('#lgCodeWrap').hidden = v.hasServer && !!v.code; } $('#lgRetry').hidden = v.ok || !v.hasKey;
   $('#teamName').textContent = v.ok ? `👤 ${v.name || ''}${v.offline ? ' (offline)' : ''}` : ''; $('#teamLogout').hidden = !v.ok || v.dev;
   $('#teamData').hidden = !(v.ok && v.serverPack > v.localPack);
   $('#tmStatus').textContent = !v.hasServer ? 'No team server set.' : `Team data on this PC: v${v.localPack}` + (v.serverPack ? ` · on the server: v${v.serverPack}` : '') + (v.serverPack > v.localPack ? ' → update available' : ' ✓');
@@ -449,6 +450,7 @@ api.on('team', renderTeam); api.call('team:status').then(renderTeam);
 $('#lgGo').onclick = async () => { $('#lgGo').disabled = true; $('#lgMsg').className = 'small'; $('#lgMsg').textContent = 'Checking…';
   const r = await api.call('team:login', { key: $('#lgKey').value, code: $('#lgCode').value.trim() || undefined }); $('#lgGo').disabled = false;
   if (!r.ok) { $('#lgMsg').className = 'small warn'; $('#lgMsg').textContent = r.msg; return; } renderTeam(r.view); $('#lgKey').value = ''; location.reload(); };
+$('#lgRetry').onclick = async () => { $('#lgRetry').disabled = true; $('#lgMsg').className = 'small'; $('#lgMsg').textContent = 'Checking…'; try { renderTeam(await api.call('team:check')); } finally { $('#lgRetry').disabled = false; } }; /* v1.54.66 the key is kept after a server hiccup */
 $('#lgKey').onkeydown = (e) => { if (e.key === 'Enter') $('#lgGo').click(); };
 $('#lgAdmin').onclick = () => { $('#lgAdminBox').hidden = !$('#lgAdminBox').hidden; };
 $('#lgAdminSave').onclick = async () => { try { renderTeam(await api.call('team:admin:set', { url: $('#lgUrl').value, pub: $('#lgPub').value, adm: $('#lgAdm').value })); $('#lgAdm').value = ''; openAdmin(); } catch (e) { $('#lgMsg').className = 'small warn'; $('#lgMsg').textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); } };

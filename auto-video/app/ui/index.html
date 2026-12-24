@@ -97,7 +97,7 @@ Dadi: Beta, khana kha lo.
         </div>
         <div class="row top">
           <div><h3>Language</h3><div class="chips" id="lang"><span class="chip" data-l="hindi">हिंदी Hindi</span><span class="chip on" data-l="hinglish">Hinglish</span><span class="chip" data-l="english">English</span></div><div id="langNote" class="small muted"></div></div>
-          <div><h3>Video shape</h3><div class="chips" id="shape"><span class="chip on" data-s="16:9" title="Wide video for YouTube">▭ 16:9 wide</span><span class="chip" data-s="9:16" title="Tall video for YouTube Shorts, Instagram Reels, WhatsApp status">▯ 9:16 vertical</span><span class="chip" data-s="both" title="One render gives both: the wide video and a 9:16 copy">▭ + ▯ Both</span></div><div id="shapeNote" class="small muted"></div></div>
+          <div><h3>Video shape <span class="small muted">(tick one or both)</span></h3><div class="chips" id="shape"><span class="chip on" data-s="16:9" title="Wide video for YouTube">▭ 16:9 wide</span><span class="chip" data-s="9:16" title="Tall video for YouTube Shorts, Instagram Reels, WhatsApp status">▯ 9:16 vertical</span></div><div id="shapeNote" class="small muted"></div></div>
           <div><h3>Backgrounds</h3><div class="chips" id="bgMode"><span class="chip on" data-b="existing">Existing (same theme)</span><span class="chip" data-b="new">✨ New (AI paints)</span></div><div id="bgNote" class="small muted"></div></div>
         </div>
         <h3>Characters</h3>
@@ -352,7 +352,7 @@ Dadi: Beta, khana kha lo.
   <h2>🎬 Auto Video Studio</h2><p class="muted">Sign in with your licence key. Each key works on one PC.</p>
   <label>Licence key<input id="lgKey" placeholder="AVS-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
   <label id="lgCodeWrap">Team server code <small>(from your admin, only the first time)</small><textarea id="lgCode" rows="2" placeholder="AVS1:…" spellcheck="false"></textarea></label>
-  <div class="btns"><button id="lgGo" class="primary">Sign in</button><button id="lgAdmin" class="ghost" type="button">I am the admin (first setup)</button></div>
+  <div class="btns"><button id="lgGo" class="primary">Sign in</button> <button id="lgRetry" class="ghost" hidden title="Your key is still saved on this PC — check it again without typing it">🔄 Try again</button><button id="lgAdmin" class="ghost" type="button">I am the admin (first setup)</button></div>
   <div id="lgMsg" class="small"></div><div class="muted small" id="lgDevice"></div>
   <div id="lgAdminBox" hidden>
     <p class="small muted">First time: create the Supabase project and run <b>supabase_setup.sql</b> (see TEAM_SETUP guide), then enter the 3 values. After saving, create your own key in the Admin panel and sign in with it.</p>

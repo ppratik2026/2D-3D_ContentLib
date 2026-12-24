@@ -57,8 +57,9 @@ async function checkUpdates() { if (!app.isPackaged) { sendUpd({ state: 'dev' })
 // ---------- settings (Gemini key encrypted with Windows DPAPI / OS keychain when available) ----------
 const SETTINGS = path.join(STATE, 'settings.json');
 const DEFAULTS = { model: 'gemini-2.5-flash', renderer: 'chrome', concurrency: 2, keyEnc: '', keyPlain: '' };
-function readSettings() { try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) }; } catch { return { ...DEFAULTS }; } }
-function writeSettings(s) { fs.writeFileSync(SETTINGS, JSON.stringify(s, null, 2)); }
+function readSettings() { for (const f of [SETTINGS, SETTINGS + '.bak']) { try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(f, 'utf8')) }; } catch {} } return { ...DEFAULTS }; }
+// v1.54.66 write to a side file and swap it in, keeping the last good copy: a PC switched off mid-save no longer wipes the settings (and the licence key)
+function writeSettings(s) { const txt = JSON.stringify(s, null, 2); fs.writeFileSync(SETTINGS + '.tmp', txt); try { if (fs.existsSync(SETTINGS)) fs.copyFileSync(SETTINGS, SETTINGS + '.bak'); } catch {} fs.renameSync(SETTINGS + '.tmp', SETTINGS); }
 function getKey() { const s = readSettings(); try { if (s.keyEnc && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(Buffer.from(s.keyEnc, 'base64')); } catch {} return s.keyPlain || dec(s.ai?.providers?.gemini) || process.env.GEMINI_API_KEY || ''; } /* v1.54.28 also the Gemini key saved in Settings → Story AI */
 function setKey(k) { const s = readSettings(); k = String(k || '').trim(); if (safeStorage.isEncryptionAvailable()) { s.keyEnc = k ? safeStorage.encryptString(k).toString('base64') : ''; s.keyPlain = ''; } else { s.keyPlain = k; s.keyEnc = ''; } writeSettings(s); }
 const publicSettings = () => { const s = readSettings(); const k = getKey() || ['gemini', 'groq', 'openrouter', 'mistral', 'cerebras', 'custom'].map((n) => dec((s.ai?.providers || {})[n])).find(Boolean) || ''; return { shape: s.shape || '16:9', model: s.model, renderer: s.renderer, concurrency: s.concurrency, hasSubStyle: !!s.subStyle, hasKey: !!k, keyHint: k ? k.slice(0, 4) + '…' + k.slice(-4) : '', dataDir: process.env.AUTOVIDEO_DATA }; };
@@ -74,12 +75,12 @@ function aiConf() { const s = readSettings(); const a = s.ai || { primary: 'gemi
 function saveAi(a) { const s = readSettings(); s.ai = a; writeSettings(s); }
 
 // ---------- team licence (Supabase): 1 key = 1 PC, admin can block / log out; shared data packs ----------
-const team = await import('./team.mjs');
+const team = await import('./team.mjs'); team.setIdFile(path.join(STATE, 'device-id.json'));
 const NO_LICENSE = !app.isPackaged && process.env.AVS_NO_LICENSE === '1'; // developer runs only
 let LIC = { ok: NO_LICENSE, name: NO_LICENSE ? 'Developer' : '', msg: '', offline: false, pack: 0 };
 const sendAll = (ch, v) => { for (const w of BrowserWindow.getAllWindows()) if (w.__ui) w.webContents.send(ch, v); };
 const teamSrv = () => { const s = readSettings(); try { return s.team?.code ? team.decodeServer(s.team.code) : null; } catch { return null; } };
-const teamView = () => { const s = readSettings(); return { ok: LIC.ok, name: LIC.name, msg: LIC.msg, offline: LIC.offline, serverPack: LIC.pack, localPack: team.localPackVersion(STATE), hasServer: !!teamSrv(), code: s.team?.code || '', device: team.deviceInfo().name, admin: !!dec(s.team?.adm), adminUrl: s.team?.adminUrl || '', dev: NO_LICENSE }; };
+const teamView = () => { const s = readSettings(); return { ok: LIC.ok, name: LIC.name, msg: LIC.msg, offline: LIC.offline, serverPack: LIC.pack, localPack: team.localPackVersion(STATE), hasServer: !!teamSrv(), code: s.team?.code || '', device: team.deviceInfo().name, hasKey: !!dec(s.lic), admin: !!dec(s.team?.adm), adminUrl: s.team?.adminUrl || '', dev: NO_LICENSE }; };
 function logout(msg) {
   const s = readSettings(); delete s.lic; writeSettings(s); LIC = { ...LIC, ok: false, name: '', msg: msg || '' };
   autoRun = false; if (running) { abort?.abort(); } broadcast(true); sendAll('team', teamView());
@@ -91,8 +92,11 @@ async function licCheck() {
     if (r.logout_at && s.lic.loginAt && new Date(r.logout_at).getTime() > s.lic.loginAt) { logout('The admin logged this PC out. Sign in again with your key.'); return false; }
     const n = readSettings(); n.lic = { ...n.lic, lastOk: Date.now(), name: r.name }; writeSettings(n);
     LIC = { ok: true, name: r.name, msg: '', offline: false, pack: r.pack }; sendAll('team', teamView()); return true; }
-  catch (e) { if (e.offline && s.lic.lastOk && Date.now() - s.lic.lastOk < team.GRACE_H * 3600e3) { LIC = { ...LIC, ok: true, name: s.lic.name || '', offline: true, msg: '' }; sendAll('team', teamView()); return true; }
-    if (e.offline) { LIC = { ...LIC, ok: false, msg: `No internet for more than ${team.GRACE_H} hours. Connect to the internet to continue.` }; autoRun = false; sendAll('team', teamView()); return false; }
+  catch (e) { // v1.54.66 only a key that is wrong or blocked signs you out. No internet, a busy / sleeping server or a PC mix-up keeps your key.
+    const hard = e.reason === 'invalid' || e.reason === 'blocked'; const soft = !hard && e.reason !== 'other_device';
+    if (soft && s.lic.lastOk && Date.now() - s.lic.lastOk < team.GRACE_H * 3600e3) { LIC = { ...LIC, ok: true, name: s.lic.name || '', offline: true, msg: '' }; sendAll('team', teamView()); return true; }
+    if (!hard) { LIC = { ...LIC, ok: false, msg: e.offline ? `No internet for more than ${team.GRACE_H} hours. Connect to the internet to continue.` : e.reason === 'other_device' ? e.message : `The licence server did not answer properly (${String(e.message).slice(0, 120)}). Your key is kept — the app tries again by itself.` };
+      autoRun = false; sendAll('team', teamView()); return false; }
     logout(e.message); return false; }
 }
 setInterval(() => { licCheck().catch(() => {}); }, 10 * 60 * 1000);
@@ -163,7 +167,8 @@ async function pump() {
     if (r.review) { Object.assign(job, { status: 'review', plan: r.plan, story: r.story, title: r.story.title, msg: 'Plan ready — check characters, backgrounds and props', progress: 0 }); job.stages.story.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     STAGES.forEach((k) => (job.stages[k].state = 'done'));
     Object.assign(job, { status: 'done', folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
-    try { const T = JSON.parse(fs.readFileSync(path.join(r.folder, 'timeline.json'), 'utf8')); if (T.edits?.render?.vertical) { job.msg = 'Making the 9:16 copy…'; broadcast(true); const vr = await makeShortFor(r.folder, { start: 0, dur: 0, mode: 'follow', subs: true }); if (T.edits.render.shape === '9:16' && typeof vr === 'string') { job.file16 = job.file; job.file = vr; job.msg = 'Done — 📱 9:16 video ready (the 16:9 one is kept too)'; } else job.msg = 'Done — 16:9 video + a 9:16 copy in the shorts folder'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
+    try { const T = JSON.parse(fs.readFileSync(path.join(r.folder, 'timeline.json'), 'utf8')); if (T.edits?.render?.vertical) { const only = T.edits.render.shape === '9:16'; job.status = 'running'; job.msg = 'Making the 9:16 video…'; broadcast(true); let lastB = 0; const vr = await verticalOrCopy(r.folder, (p, label) => { job.progress = p; job.msg = `${label || 'Making the 9:16 video'} ${Math.round(p * 100)}%`; if (Date.now() - lastB > 1000) { lastB = Date.now(); broadcast(); } }); job.status = 'done'; job.progress = 1;
+      try { fs.writeFileSync(path.join(r.folder, 'shape.json'), JSON.stringify({ shape: only ? '9:16' : 'both' })); } catch {} if (only && typeof vr === 'string') { job.file16 = job.file; job.file = vr; job.msg = 'Done — ▯ 9:16 video'; } else job.msg = 'Done — ▭ 16:9 + ▯ 9:16 videos'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
   } catch (e) {
     if (job.run !== myRun) return;
     const msg = String(e.message || e);
@@ -185,7 +190,7 @@ ipcMain.on('render:progress', (e, f, n, secs) => sessions.get(e.sender.id)?.prog
 ipcMain.on('render:done', (e, info) => sessions.get(e.sender.id)?.done(info));
 ipcMain.on('render:note', (e, m) => sessions.get(e.sender.id)?.note(m));
 ipcMain.on('render:fail', (e, msg) => sessions.get(e.sender.id)?.fail(msg));
-function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null, soft = false }) {
+function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null, soft = false, vert = null }) {
   return new Promise((resolve, reject) => {
     /* v1.54.63 watchdog: the hidden page must report something at least every 2 minutes (5 while loading); otherwise it is stopped with a clear reason instead of hanging for ever */
     let doing = 'opening the render page', lastFrame = null, beat = Date.now(), loaded = false; const dog = setInterval(() => { const lim = loaded ? 120e3 : 300e3; if (Date.now() - beat > lim) { const er = new Error(`Render stuck: nothing happened for ${Math.round(lim / 60e3)} min while ${doing}${lastFrame != null ? ' (frame ' + lastFrame + ')' : ''}`); er.stuck = true; end(er); } }, 5000);
@@ -196,7 +201,7 @@ function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal,
     win.webContents.on('render-process-gone', (_e, d) => end(new Error('Renderer crashed: ' + d.reason)));
     win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) console.log('[render]', msg); });
     sessions.set(id, {
-      ready: () => { beat = Date.now(); doing = 'starting'; win.webContents.send('render:job', { tl, only, range, track, soft }); },
+      ready: () => { beat = Date.now(); doing = 'starting'; win.webContents.send('render:job', { tl, only, range, track, soft, vert }); },
       note: (m) => { beat = Date.now(); doing = String(m).slice(0, 120); },
       chunk: (pos, data) => { const b = Buffer.from(data.buffer || data, data.byteOffset || 0, data.byteLength); fs.writeSync(fd, b, 0, b.length, pos); },
       progress: (f, n, secs) => { beat = Date.now(); loaded = true; doing = 'drawing the frames'; lastFrame = (range ? range[0] : 0) + f; onProgress(f / n, f, secs); },
@@ -244,8 +249,8 @@ function libraryList() {
   return fs.readdirSync(OUTPUT).filter((d) => !d.startsWith('.') && fs.existsSync(path.join(OUTPUT, d, 'final.mp4'))).map((d) => {
     let story = {}; try { story = JSON.parse(fs.readFileSync(path.join(OUTPUT, d, 'story.json'), 'utf8')); } catch {}
     const st = fs.statSync(path.join(OUTPUT, d, 'final.mp4'));
-    let vert = null; try { const sd = path.join(OUTPUT, d, 'shorts'); const vf = fs.existsSync(sd) ? fs.readdirSync(sd).find((f) => /^vertical_full.*\.mp4$/.test(f)) : null; if (vf) vert = `av://videos/${encodeURIComponent(d)}/shorts/${encodeURIComponent(vf)}`; } catch {} /* v1.54.65 the 9:16 copy of the whole video */
-    return { vertical: vert, dir: d, title: story.title || d, category: story.category, created: st.mtimeMs, sizeMB: +(st.size / 1e6).toFixed(1), video: `av://videos/${encodeURIComponent(d)}/final.mp4` };
+    let vert = null, shape = '16:9'; try { const sd = path.join(OUTPUT, d, 'shorts'); const vf = fs.existsSync(sd) ? fs.readdirSync(sd).find((f) => /^vertical_full.*\.mp4$/.test(f)) : null; if (vf) { vert = `av://videos/${encodeURIComponent(d)}/shorts/${encodeURIComponent(vf)}`; shape = 'both'; try { shape = JSON.parse(fs.readFileSync(path.join(OUTPUT, d, 'shape.json'), 'utf8')).shape || shape; } catch {} } } catch {} /* v1.54.65 the 9:16 copy of the whole video */
+    return { vertical: vert, shape, dir: d, title: story.title || d, category: story.category, created: st.mtimeMs, sizeMB: +(st.size / 1e6).toFixed(1), video: `av://videos/${encodeURIComponent(d)}/final.mp4` };
   }).sort((a, b) => b.created - a.created);
 }
 // "Paste from Gemini app" for Prompt Studio: the prompt goes to the window, the user pastes Gemini's answer back
@@ -261,14 +266,24 @@ async function importChars(paths, meta, e) { const out = [];
 const syncEleven = () => { try { const k = dec(readSettings().eleven?.key || {}); if (k) process.env.AV_ELEVEN_KEY = k; else delete process.env.AV_ELEVEN_KEY; } catch {} }; /* the voice engine reads the ElevenLabs key from here */
 const vDir = (dir) => path.join(OUTPUT, path.basename(String(dir || '')));
 // v1.54.62 a 9:16 copy: 'follow' first asks the renderer where the person talking is (every half second), then the crop glides after them
-async function makeShortFor(folder, o, onP = () => {}) { let track = null;
-  if (o.mode === 'follow') { const T = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')); let br = {}; try { br = JSON.parse(fs.readFileSync(path.join(folder, 'brand.json'), 'utf8')); } catch {} const branded = shortsLib.sourceOf(folder, o.subs !== false).endsWith('final.mp4'); const off = branded && br.intro ? br.introSec || 3 : 0;
+async function makeShortFor(folder, o, onP = () => {}) { const track = o.mode === 'follow' ? await trackFor(folder, o, onP) : null; return shortsLib.makeShort({ ffmpegPath, folder, ...o, track, onProgress: (p) => onP(p) }); }
+// where the person talking stands, line by line (one quick look per line, no video is made)
+async function trackFor(folder, o, onP = () => {}) { let track = null;
+  { const T = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')); let br = {}; try { br = JSON.parse(fs.readFileSync(path.join(folder, 'brand.json'), 'utf8')); } catch {} const branded = shortsLib.sourceOf(folder, o.subs !== false).endsWith('final.mp4'); const off = branded && br.intro ? br.introSec || 3 : 0;
     const end = o.dur > 0 ? o.start + o.dur : 1e9; const L = (T.lines || []).filter((l) => l.char && l.char !== 'narrator' && l.end + off > o.start && l.start + off < end);
     const at = []; for (const [k, l] of L.entries()) { const n = Math.max(1, Math.round((l.end - l.start) / 1.5)); for (let m = 0; m < n; m++) at.push({ k, t: l.start + ((m + 0.5) * (l.end - l.start)) / n }); } /* a long line: a few looks, in case they walk while talking */
     onP(0.01, 'Finding who talks…'); fs.mkdirSync(path.join(folder, 'shorts'), { recursive: true });
     const info = at.length ? await chromeRender({ tl: T, out: path.join(folder, 'shorts', '.track.mp4'), track: at.map((a) => a.t), onProgress: () => {} }) : { track: [] };
     track = at.map((a, i) => { const l = L[a.k]; const n = at.filter((b) => b.k === a.k); const j = n.indexOf(a); const t0 = j === 0 ? l.start : a.t - 0.75; return { t0: t0 + off - o.start, t1: (j === n.length - 1 ? l.end : a.t + 0.75) + off - o.start, x: info.track?.[i] ?? null }; }); }
-  return shortsLib.makeShort({ ffmpegPath, folder, ...o, track, onProgress: (p) => onP(p) }); }
+  return track; }
+// v1.54.66 a real 9:16 video: drawn again at 1080×1920 (not cut out of the 16:9 one), the picture slides to whoever talks; sound + subtitles added after
+async function makeVerticalFor(folder, onP = () => {}, signal) {
+  const track = await trackFor(folder, { start: 0, dur: 0, subs: true }, () => {}); const pts = shortsLib.followPts(track);
+  const T = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')); T.subs = 'none'; const raw = path.join(folder, 'shorts', '.vertical_raw.mp4');
+  const go = (soft) => chromeRender({ tl: T, out: raw, vert: { w: 1080, h: 1920, pts }, soft, signal, onProgress: (p) => onP(p * 0.92, 'Drawing the 9:16 video') });
+  try { await go(false); } catch (e) { if (!e.stuck || signal?.aborted) throw e; await go(true); }
+  const out = await shortsLib.verticalFromRaw({ ffmpegPath, folder, raw, onProgress: (p) => onP(0.92 + p * 0.08, 'Adding sound and subtitles') }); fs.rmSync(raw, { force: true }); return out; }
+async function verticalOrCopy(folder, onP) { try { return await makeVerticalFor(folder, onP); } catch (e) { console.warn('9:16 render failed, making a cut-out copy instead:', e.message); onP(0.5, 'Making a cut-out 9:16 copy'); return makeShortFor(folder, { start: 0, dur: 0, mode: 'follow', subs: true }); } }
 const edWork = (id) => path.join(OUTPUT, '.work', id);
 const edSnap = (id, tl, force) => { const d = path.join(edWork(id), 'history'); fs.mkdirSync(d, { recursive: true }); const E = tl.edits || {}; const body = { edits: E, mix: tl.mix || {}, chars: tl.story?.characters, bgs: (tl.scenes || []).map((s) => s.background) }; const txt = JSON.stringify(body);
   const list = fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort(); if (!force && list.length) { try { const last = JSON.parse(fs.readFileSync(path.join(d, list[list.length - 1]), 'utf8')); delete last.when; delete last.n; if (JSON.stringify(last) === txt) return; } catch {} }

@@ -295,7 +295,7 @@ export function makeComposer(W, H) {
     if (wx === 'snow') { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < 160; i++) { const sp = 0.4 + hash(i, 2) * 0.6; const x = ((hash(i, 8) * W + Math.sin(frame * 0.03 + i) * 30) % W + W) % W, y = ((hash(i, 1) * H + frame * 3 * sp) % (H + 20)) - 10; ctx.beginPath(); ctx.arc(x, y, 1.5 + sp * 2.5, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
     if (wx === 'fog') fog(ctx, t); if (wx === 'wind') wind(ctx, frame);
     const fl = flashAt(tl, t) * (inRoom ? 0.25 : 1); if (fl) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgba(225,232,255,${fl * 0.7})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
-    if (look === 'film') { vignette(ctx, 0.35); grain(ctx, frame, 0.18); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.08); ctx.fillRect(0, H * 0.92, W, H * 0.08); }
+    if (look === 'film') { vignette(ctx, 0.35); grain(ctx, frame, 0.18); if (W > H) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.08); ctx.fillRect(0, H * 0.92, W, H * 0.08); } } /* v1.54.66 no cinema bars on a 9:16 video */
     if (look === 'oldfilm') { vignette(ctx, 0.6); grain(ctx, frame, 0.45); const fl = 0.08 * Math.sin(frame * 1.7) + 0.05 * Math.sin(frame * 4.1); if (fl > 0) { ctx.fillStyle = `rgba(255,240,200,${fl})`; ctx.fillRect(0, 0, W, H); }
       if (frame % 11 < 3) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect((frame * 397) % W, 0, 2, H); } }
     if (look === 'noir') { vignette(ctx, 0.55); grain(ctx, frame, 0.22); }

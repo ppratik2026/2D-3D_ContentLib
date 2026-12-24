@@ -17,11 +17,17 @@ export function decodeServer(code) {
 }
 
 // ---------- this PC ----------
-export function deviceInfo() {
-  const nets = Object.values(os.networkInterfaces()).flat().filter((n) => n && !n.internal && n.mac && n.mac !== '00:00:00:00:00:00').map((n) => n.mac).sort();
-  const raw = [os.hostname(), os.cpus()[0]?.model || '', os.totalmem(), os.platform(), nets[0] || ''].join('|');
-  return { id: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32), name: `${os.hostname()} (${os.userInfo().username})` };
-}
+// v1.54.66 The PC id used to be worked out from the first network card every time. That card changes when Wi-Fi / LAN / a VPN /
+// a hotspot turns on or off (and Windows can give Wi-Fi a random address), so the server saw "another PC" and the app logged out.
+// Now the id that the server accepted is saved once in the data folder and used from then on.
+let ID_FILE = null; export function setIdFile(f) { ID_FILE = f; }
+function savedId() { try { const id = JSON.parse(fs.readFileSync(ID_FILE, 'utf8')).id; return /^[0-9a-f]{32}$/.test(id) ? id : null; } catch { return null; } }
+function saveId(id) { if (!ID_FILE || savedId() === id) return; try { fs.writeFileSync(ID_FILE + '.tmp', JSON.stringify({ id, at: Date.now() })); fs.renameSync(ID_FILE + '.tmp', ID_FILE); } catch {} }
+const idOf = (mac) => crypto.createHash('sha256').update([os.hostname(), os.cpus()[0]?.model || '', os.totalmem(), os.platform(), mac].join('|')).digest('hex').slice(0, 32);
+export function deviceCandidates() { // the old-style ids for every network card in this PC (one of them is the id the server knows)
+  const nets = [...new Set(Object.values(os.networkInterfaces()).flat().filter((n) => n && !n.internal && n.mac && n.mac !== '00:00:00:00:00:00').map((n) => n.mac))].sort();
+  return [...new Set([...nets.map(idOf), idOf('')])].slice(0, 8); }
+export function deviceInfo() { return { id: savedId() || deviceCandidates()[0], name: `${os.hostname()} (${os.userInfo().username})` }; }
 export const hashKey = (k) => crypto.createHash('sha256').update(String(k).trim().toUpperCase()).digest('hex');
 export function newKey() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const part = () => Array.from(crypto.randomBytes(4), (b) => A[b % A.length]).join(''); return `AVS-${part()}-${part()}-${part()}`; }
 
@@ -46,7 +52,8 @@ export const rpc = (srv, fn, args) => req(`${srv.url}/rest/v1/rpc/${fn}`, { meth
 // ---------- licence ----------
 export const REASONS = { invalid: 'This licence key is not valid.', blocked: 'This licence key has been blocked by the admin.', other_device: 'This key is already used on another PC', no_device: 'Could not identify this PC.', not_allowed: 'Not allowed.' };
 export async function checkLicense(srv, key, version) {
-  const d = deviceInfo(); const r = await rpc(srv, 'avs_check', { p_key: key, p_device: d.id, p_device_name: d.name, p_version: version });
+  const d = deviceInfo(); const ids = [d.id, ...deviceCandidates().filter((x) => x !== d.id)]; let r;
+  for (const id of ids) { r = await rpc(srv, 'avs_check', { p_key: key, p_device: id, p_device_name: d.name, p_version: version }); if (r?.ok) { saveId(id); break; } if (r?.reason !== 'other_device') break; }
   if (!r || !r.ok) { const e = new Error((REASONS[r?.reason] || 'Licence check failed.') + (r?.device_name ? ` (${r.device_name}). Ask the admin to reset it.` : '')); e.reason = r?.reason || 'error'; throw e; }
   return r;
 }

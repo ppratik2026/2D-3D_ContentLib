@@ -41,10 +41,10 @@ const ROLE = [
   ['counter', /scientist|forensic|lab|chemist|shopkeeper|dukandar|cashier|doctor|pharmacist|receptionist|banker|waiter|barista|chaiwala|cafe owner|bartender/i],
 ];
 
-export async function createStageEngine({ canvas, width, height, tl, url }) {
-  const perf = tl.perf || {}; const AR = width / height;
+export async function createStageEngine({ canvas, width, height, tl, url, view = null }) {
+  const perf = tl.perf || {}; const AR = width / height; /* v1.54.66 a real 9:16 render: the picture is the same 16:9 world, but only a 9:16 window of it is drawn, at full 1080×1920 sharpness, and the window slides to whoever talks */ const VIEW = view ? { w: view.w, h: view.h, fw: Math.round(view.h * width / height), x: 0.5 } : null; const toView = (c) => { if (VIEW) c.setViewOffset(VIEW.fw, VIEW.h, Math.round(VIEW.x * (VIEW.fw - VIEW.w)), 0, VIEW.w, VIEW.h); };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.aa !== false, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(perf.scale || 1); renderer.setSize(width, height, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setPixelRatio(perf.scale || 1); renderer.setSize(VIEW ? VIEW.w : width, VIEW ? VIEW.h : height, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
   renderer.localClippingEnabled = true;
   const outline = new OutlineEffect(renderer, { defaultThickness: tl.flat ? 0.0032 : 0.0012, defaultColor: tl.flat ? [0.086, 0.086, 0.11] : [0.05, 0.04, 0.04] });
   await loadFonts();
@@ -972,11 +972,11 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
         board.position.copy(rigCam.position).addScaledVector(dir, D); board.quaternion.copy(rigCam.quaternion); board.scale.set((hh_ * AR) / 26, hh_ / 15, 1);
         board.material.alphaTest = 0.5; board2.visible = !!b.windowHoles; if (b.windowHoles) { drawWin(b.windowView || 'train'); board2.material.map = winTex; board2.position.copy(rigCam.position).addScaledVector(dir, D + 0.3); board2.quaternion.copy(rigCam.quaternion); board2.scale.copy(board.scale); } }
       else board2.visible = false;
-      outline.render(scene, rigCam); return; }
+      toView(rigCam); outline.render(scene, rigCam); return; }
     bench.visible = benchTop.visible = false;
     if (shot.type === 'cake' && S.FX.birthday) { const tfy = rowY(b, 0.22); const ts = heightAt(b, tfy) / 1.7; zoom = 2.6; cx = 0.5 * AR; cy = 1 - tfy + 1.0 * ts; const hw2 = AR / 2 / zoom, hh2 = 0.5 / zoom; cam.left = cx - hw2; cam.right = cx + hw2; cam.top = cy + hh2; cam.bottom = cy - hh2; cam.updateProjectionMatrix(); }
     drawProps(sc, b); doodles(t, S, sc, b, line, vis, st); comicFx(t, sc, vis, st, ppOf, S);
-    outline.render(scene, cam);
+    toView(cam); outline.render(scene, cam);
   }
   // ---- Bean Night doodles: speech bubbles, battery meter, big words, red worry notes, dream cloud (all styles can use them) ----
   const DD = { bubble: new Map(), big: new Map(), notes: new Map(), dream: new Map(), dots: [], battery: null, dim: null }; const OVZ = 48;
@@ -1072,5 +1072,5 @@ export async function createStageEngine({ canvas, width, height, tl, url }) {
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

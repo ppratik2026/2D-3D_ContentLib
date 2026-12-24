@@ -39,11 +39,24 @@ function assFor({ lines, lang, start, dur, title, font }) {
 // → path of the new short
 // v1.54.62 'follow': the 9:16 window glides to whoever talks, starting a moment before their line. segs = [{ t0, t1, x }] (seconds from the short's start, x 0–1 on the 16:9 picture)
 export const sourceOf = (folder, subs = true) => (fs.existsSync(path.join(folder, 'video_clean.mp4')) && subs ? path.join(folder, 'video_clean.mp4') : path.join(folder, 'final.mp4')); /* the clean copy has no intro / outro */
-export function followExpr(segs) { const F = (x) => Math.max(0, Math.min(1, (x - 0.158) / 0.684)); const S = (segs || []).filter((g) => g.x != null && isFinite(g.x)).sort((a, b) => a.t0 - b.t0); if (!S.length) return '0.5';
+export function followPts(segs) { const F = (x) => Math.max(0, Math.min(1, (x - 0.158) / 0.684)); const S = (segs || []).filter((g) => g.x != null && isFinite(g.x)).sort((a, b) => a.t0 - b.t0); if (!S.length) return [[0, 0.5]];
   let cur = F(S[0].x); const pts = [[0, cur]];
   for (const g of S) { const tgt = F(g.x); if (Math.abs(tgt - cur) < 0.1) continue; const last = pts[pts.length - 1][0]; const ta = Math.max(last, g.t0 - 0.35), tb = Math.max(ta + 0.25, Math.min(g.t0 + 0.2, ta + 0.55)); pts.push([ta, cur], [tb, tgt]); cur = tgt; }
+  return pts.map(([t, f]) => [+t.toFixed(3), +f.toFixed(4)]); }
+export function followExpr(segs) { if (!(segs || []).some((g) => g.x != null && isFinite(g.x))) return '0.5'; const pts = followPts(segs);
   let e = pts[pts.length - 1][1].toFixed(3); for (let i = pts.length - 2; i >= 0; i--) { const [ta, fa] = pts[i], [tb, fb] = pts[i + 1]; const seg = tb - ta > 0.01 && Math.abs(fb - fa) > 0.001 ? `${fa.toFixed(3)}+(${(fb - fa).toFixed(3)})*(t-${ta.toFixed(2)})/${(tb - ta).toFixed(2)}` : fa.toFixed(3); e = `if(lt(t,${tb.toFixed(2)}),${seg},${e})`; }
   return e; }
+// v1.54.66 a real 9:16 render (picture only, drawn at 1080×1920) + the video's sound + big 9:16 subtitles → shorts/vertical_full_follow.mp4
+export async function verticalFromRaw({ ffmpegPath, folder, raw, onProgress = () => {} }) {
+  const src = sourceOf(folder, true); const dir = path.join(folder, 'shorts'); fs.mkdirSync(dir, { recursive: true }); const out = path.join(dir, 'vertical_full_follow.mp4');
+  const S = loadSubs(folder); const ass = path.join(dir, 'short.ass'); const dur = 36000;
+  fs.writeFileSync(ass, assFor({ lines: S.lines, lang: S.style?.lang || 'hinglish', start: 0, dur, title: '', font: S.style?.font }));
+  const total = Number(S.duration) || 0;
+  await new Promise((ok, fail) => { const p = spawn(ffmpegPath, ['-y', '-i', raw, '-i', src, '-filter_complex', `[0:v]ass='${escF(ass)}':fontsdir='${escF(FONTS_DIR)}'[v]`, '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out], { cwd: dir });
+    let err = ''; p.stderr.on('data', (d) => { const s = String(d); err = (err + s).slice(-2000); const m = s.match(/time=(\d+):(\d+):(\d+\.\d+)/); if (m && total) onProgress(Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / total)); });
+    p.on('error', fail); p.on('close', (c) => (c === 0 ? ok() : fail(new Error('Making the 9:16 video failed: ' + err.slice(-400))))); });
+  return out;
+}
 export async function makeShort({ ffmpegPath, folder, start = 0, dur = 45, mode = 'crop', focus = 0.5, subs = true, title = '', track = null, onProgress = () => {} }) {
   const whole = !(dur > 0); if (whole) dur = 36000;
   const src = sourceOf(folder, subs);
