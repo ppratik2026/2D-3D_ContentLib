@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.55.2 — talk to the camera
+
+- In the **Stickman** style the one who talks now **turns to the camera (front)** when the line starts, and turns back to the others smoothly after it. The listeners keep looking at the speaker.
+- Editor → scene panel → **🗣 Face while talking**: *Automatic* (Stickman: camera, other styles: each other as before), *📷 The camera (front)* or *👥 Each other (side)*, per scene, with *Same in all scenes*. Works in Flat 2D and Bean too.
+- A pose with its own *Facing*, walking, sitting face-to-face in a pair move or holding someone still wins.
+
 ## v1.55.1 — Stickman moves smoothly
 
 - While a stickman talks, **both hands** move, each on its own slow rhythm (the near hand gestures, the far hand comes up near the waist), and they rise a little on stressed words.
