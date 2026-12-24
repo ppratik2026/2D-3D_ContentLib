@@ -616,6 +616,15 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.0 — two stickman styles: Stickman 1 and Stickman 2
+
+- **Stickman 1** is the stickman you already had (round body, sleeves, big round eyes). Nothing in it changed.
+- **Stickman 2** is a new, slimmer look (*New Video → Style → Stickman 2*): a big plain round head on a thin neck, small dark eyes with a shine, curved eyebrows, a plain T-shirt, black hips, long thin legs, big black shoes, black hands **with fingers** (point, open palm, V, thumbs up, OK …), ^ ^ closed eyes and a **big open laughing mouth** with teeth and tongue.
+  - It has the same human walk, smooth hands while talking, smile-to-frown mouth and talking to the camera as Stickman 1.
+  - Caps, woollen caps, helmets, pagdi, topi, hair, glasses, moustache / beard, kurta, dress, trousers, kids and dada / dadi all work.
+- **Characters → 🧍 New Stickman character**: choose *Stickman 1* or *Stickman 2* at the top, then one of the 16 ready looks.
+- Designer: preview chips *🧍 Stickman 1 look* / *🧍 Stickman 2 look*; *Draw this character as → Always Stickman 1 / Always Stickman 2*. A character's own choice wins over the video style.
+
 ## v1.55.2 — talk to the camera
 
 - In the **Stickman** style the one who talks now **turns to the camera (front)** when the line starts, and turns back to the others smoothly after it. The listeners keep looking at the speaker.

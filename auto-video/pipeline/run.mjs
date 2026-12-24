@@ -38,7 +38,7 @@ const chainKey = (opts) => opts.key || process.env.GEMINI_API_KEY || '';
 export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   loadEnv();
   const category = CATEGORIES[opts.category] ? opts.category : 'drama';
-  const style = STYLES[opts.style] ? opts.style : 'toon'; const isStage = style === 'cartoon2d' || style === 'flat2d' || style === 'bean2d' || style === 'stick2d'; const bgTag = style === 'bean2d' ? 'bean' : (style === 'flat2d' || style === 'stick2d') ? 'flat' : null;
+  const style = STYLES[opts.style] ? opts.style : 'toon'; const isStage = style === 'cartoon2d' || style === 'flat2d' || style === 'bean2d' || style === 'stick2d' || style === 'stick2d2'; const bgTag = style === 'bean2d' ? 'bean' : (style === 'flat2d' || style === 'stick2d' || style === 'stick2d2') ? 'flat' : null;
   const tagOf = (x) => ((x.tags || []).includes('bean') ? 'bean' : (x.tags || []).includes('flat') ? 'flat' : null); const styleBgs = () => { const all = listBackgrounds(); const mine = all.filter((x) => tagOf(x) === bgTag); return mine.length ? mine : all; };
   const look = opts.look && opts.look !== 'auto' && LOOKS[opts.look] ? opts.look : isStage ? (category === 'horror' ? 'horror' : 'vivid') : CATEGORIES[category].look; // cartoon channels are colourful
   const subs = opts.subs && opts.subs !== 'auto' && SUBTITLE_STYLES[opts.subs] ? opts.subs : CATEGORIES[category].subs;
@@ -123,7 +123,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
 
   // 2. voices
   tl = buildTimeline(story, { style, look, subs, stage: !!stageBgs }); tl.buildOpts = { style, look, subs, category, language }; if (story.musicMood && !opts.musicLib) tl.mix = { ...(tl.mix || {}), mood: story.musicMood };
-  tl.categoryLabel = CATEGORIES[category].label; if (series) tl.episodeLabel = (language === 'hindi' ? 'एपिसोड ' : 'Episode ') + series.episode; tl.cast = cast; if (stageBgs) { tl.mode = 'stage'; tl.backgrounds = stageBgs; tl.flat = style === 'flat2d' || style === 'bean2d' || style === 'stick2d'; tl.bean = style === 'bean2d'; tl.stick = style === 'stick2d'; }
+  tl.categoryLabel = CATEGORIES[category].label; if (series) tl.episodeLabel = (language === 'hindi' ? 'एपिसोड ' : 'Episode ') + series.episode; tl.cast = cast; if (stageBgs) { tl.mode = 'stage'; tl.backgrounds = stageBgs; tl.flat = style === 'flat2d' || style === 'bean2d' || style === 'stick2d' || style === 'stick2d2'; tl.bean = style === 'bean2d'; tl.stick = style === 'stick2d' || style === 'stick2d2'; tl.stickV = style === 'stick2d2' ? 2 : 1; }
   const soft = opts.gl === 'swiftshader' || (renderer === 'remotion' && (process.env.REMOTION_GL || (process.platform === 'linux' && !process.env.DISPLAY ? 'swiftshader' : 'angle')) === 'swiftshader');
   tl.perf = { aa: !soft, simpleMat: style === 'toon', noLamps: style !== 'realistic' };
   // fixed voices: a library character can have its own voice (first story character played by it gets it)
@@ -263,7 +263,7 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
     if (!ch) { let id = sc_.id, k = 1; while (story.characters.some((c) => c.id === id)) id = `${sc_.id}${++k}`; ch = { ...sc_, id }; story.characters.push(ch); newCast.push(ch); } (sc.present ||= []).includes(ch.id) || sc.present.push(ch.id); }
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage', titleSec: o.titleSec, endSec: o.endSec });
-  for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'stick', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
+  for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'stick', 'stickV', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog, undefined, voiceKinds(tl)); finalize(tl);
   if (prev._cutOps) { tl._cutDeleted = cutDel; tl._cutKept = cutKept; }

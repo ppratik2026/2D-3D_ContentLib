@@ -9,6 +9,7 @@ export const THEMES = {
   bean2d: { tag: 'bean', look: 'dark night 2D doodle cartoon background: very dark grey-blue walls and floor, flat simple shapes with thin light-grey outlines, a few warm glowing lamps, muted colours, side view like a stage, clean vector look, no gradients except soft lamp glow', height: 0.4, near: 0.91, far: 0.874 },
   flat2d: { tag: 'flat', look: 'flat 2D vector explainer-video background: simple flat shapes, bright pastel colours, thin dark outlines, no gradients, side view like a stage, clean and tidy', height: 0.6, near: 0.95, far: 0.82 },
   stick2d: { tag: 'flat', look: 'flat 2D vector explainer-video background: simple flat shapes, bright pastel colours, thin dark outlines, no gradients, side view like a stage, clean and tidy', height: 0.6, near: 0.95, far: 0.82 },
+  stick2d2: { tag: 'flat', look: 'flat 2D vector explainer-video background: simple flat shapes, bright pastel colours, thin dark outlines, no gradients, side view like a stage, clean and tidy', height: 0.6, near: 0.95, far: 0.82 },
   cartoon2d: { tag: null, look: 'Indian 2D cartoon animation background, hand-painted digital art, soft cel shading, warm colours, side view like a stage', height: 0.62, near: 0.93, far: 0.74 },
 };
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'place';

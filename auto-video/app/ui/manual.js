@@ -5,14 +5,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const LOC = [['street', 'Street'], ['cafe', 'Cafe'], ['home', 'Home (living room)'], ['office', 'Office'], ['park', 'Park'], ['police', 'Police station'], ['alley', 'Back alley'], ['forest', 'Forest'], ['classroom', 'Classroom']];
 const TIMES = [['morning', '🌅 Morning'], ['day', '☀️ Day'], ['evening', '🌇 Evening'], ['night', '🌙 Night']];
 let MS = { title: '', style: 'flat2d', language: 'hinglish', category: 'drama', scenes: [] }, BG = [], PEOPLE = [], pendingJob = null;
-const D2 = ['flat2d', 'bean2d', 'cartoon2d', 'stick2d']; const is2D = () => D2.includes(MS.style);
+const D2 = ['flat2d', 'bean2d', 'cartoon2d', 'stick2d', 'stick2d2']; const is2D = () => D2.includes(MS.style);
 let ALL = [], STY = ''; // all people / all style options; the lists shown depend on 2D or 3D
 const dimOf = () => (is2D() ? '2d' : '3d');
 function applyDim(dim, keepStyle) { const box = document.createElement('div'); box.innerHTML = `<select>${STY}</select>`; const opts = [...box.querySelectorAll('option')].filter((o) => (dim === '2d') === D2.includes(o.value));
   $('#msStyle').innerHTML = opts.map((o) => o.outerHTML).join(''); if (!keepStyle || !opts.some((o) => o.value === MS.style)) MS.style = opts[0]?.value || MS.style; $('#msStyle').value = MS.style;
   PEOPLE = ALL.filter((p) => (dim === '2d' ? !p.model && !p.k3 : !p.puppet)); const ok = new Set(PEOPLE.map((p) => p.id)); for (const s of MS.scenes) { s.chars = s.chars.filter((id) => ok.has(id)); if (is2D() && !bgsForStyle().some((b) => b.id === s.background)) s.background = bgsForStyle()[0]?.id || ''; }
   document.querySelectorAll('#msDim [data-dim]').forEach((b) => b.classList.toggle('on', b.dataset.dim === dim)); try { localStorage.setItem('vm.dim', dim); } catch {} }
-const bgTag = () => (MS.style === 'bean2d' ? 'bean' : (MS.style === 'flat2d' || MS.style === 'stick2d') ? 'flat' : null);
+const bgTag = () => (MS.style === 'bean2d' ? 'bean' : (MS.style === 'flat2d' || MS.style === 'stick2d' || MS.style === 'stick2d2') ? 'flat' : null);
 const bgsForStyle = () => { const t = bgTag(); return [...BG.filter((b) => (t ? (b.tags || []).includes(t) : !(b.tags || []).some((x) => x === 'flat' || x === 'bean'))), ...BG.filter((b) => !(t ? (b.tags || []).includes(t) : !(b.tags || []).some((x) => x === 'flat' || x === 'bean')))]; };
 const pic = (s) => (!is2D() && String(s.location || '').startsWith('bg:') ? BG.find((b) => 'bg:' + b.id === s.location) || null : null); // v1.49 a 3D scene on your own picture background
 const newScene = () => ({ title: '', background: bgsForStyle()[0]?.id || '', location: 'street', time: 'day', seconds: 10, chars: [] });

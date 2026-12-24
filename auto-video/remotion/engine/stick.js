@@ -4,9 +4,10 @@
 // poseFlat gives them the human walk (hip / knee curves of a real walk, feet planted on the ground).
 import * as THREE from 'three';
 import { hash, mat, INK, shade, rrect, circle, pill, bar } from './flat.js';
+import { createStick2Actor } from './stick2.js';
 
 const SHIRTS = ['#d9433b', '#3f78c9', '#3f9b5a', '#f39c32', '#7a4fb3', '#2f8f8f', '#e67ab4', '#c0583f', '#f2c230'];
-function lookOf(ch) {
+export function lookOf(ch) {
   const r = `${ch.role || ''} ${ch.name || ''} ${ch.look || ''}`.toLowerCase(); const h = hash(ch.id + 'stick'); const fem = ch.gender === 'female';
   const shirt = /^#[0-9a-f]{6}$/i.test(ch.top_color || '') ? ch.top_color : SHIRTS[Math.floor(h * SHIRTS.length)];
   const pants = ch.stick_pants === 'yes' ? (/^#[0-9a-f]{6}$/i.test(ch.bottom_color || '') ? ch.bottom_color : '#2f3a4f') : null; /* thin stick legs unless trousers are asked for */
@@ -21,6 +22,7 @@ function lookOf(ch) {
 }
 
 export function createStickActor(scene, ch) {
+  if ((ch._stickV ?? (ch.look_style === 'stick2' ? 2 : 1)) === 2) return createStick2Actor(scene, ch); /* v1.56 Stickman 2 (slim) */
   const L = lookOf(ch); const kid = ch.age === 'child' || ch.age === 'baby', baby = ch.age === 'baby';
   const H = (baby ? 0.9 : kid ? 1.22 : L.old ? 1.62 : L.fem ? 1.66 : 1.72) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1)); const k = H / 1.72;
   // the drawing is made in "sample pixels" (336 tall) and scaled: u = one pixel
