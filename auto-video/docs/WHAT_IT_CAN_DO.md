@@ -616,6 +616,17 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.3 — Stickman gets everything the Flat 2D style has, plus comic acting
+
+- All ~100 poses, ~70 actions, 38 faces, the walks, sitting and props were checked on the Stickman, and these were fixed:
+  - Heart, star and dizzy eyes, tear streams and the closed ^ ^ laughing eyes now sit at the right size on the Stickman's oval eyes (before they filled the screen or were missing).
+  - Pink cheeks show when blushing or puffing the cheeks (shy, in love, embarrassed …).
+  - Fear, shock, anger and crying open the mouth in an "O"; laughing and happy talk keep the big "D" laugh.
+  - Seen from the front, an elbow never folds in across the body: hands on the hips, hand on the chin, clapping and folded arms bend the elbows outwards.
+  - A resting hand held over the shirt shows as a round fist, so the fingers no longer tangle.
+- **Listening:** a Stickman who is not talking now and then puts a hand (or both) on the hip, a hand on the chin or folds the arms for a few seconds, then lets them down again.
+- **New comic poses** (every 2D style, in the Poses list and understood in scripts): 🤣 laugh and point, 😂 laughing bent over, 😊 shy hand behind the head, 🥶 shivering with fear, 😱 both hands on the head, 😠 angry pointing with a stamp. Script words like "hanste hue ishara", "pet pakad ke hasna", "kaanpna", "sir pakad", "sir ke peeche haath" pick them.
+
 ## v1.56.2 — one Stickman style, fingers always visible
 
 - **Stickman 1 is removed.** There is now one style, **Stickman** (the slim look: neck, long legs, big shoes, big laugh). Old projects and characters made with Stickman 1 or Stickman 2 now show this look.
