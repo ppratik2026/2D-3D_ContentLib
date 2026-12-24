@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.68 — 9:16 view in the editor
+
+- When the video is made in 9:16 (alone or with 16:9), the editor preview shows a **▯ 9:16** frame: the part the tall video keeps is bright, the rest is darkened.
+  - The frame moves to whoever is talking, the same way as in the final 9:16 video.
+  - A tick **▯ 9:16 view** next to *Wide view* turns it on/off (it is on by default when 9:16 is chosen). You can still drag people under it.
+  - Change the shape in *Make the video* (▭ 16:9 / ▯ 9:16 ticks) and the frame shows or hides at once.
+
 ## v1.54.67 — the 16:9 / 9:16 choice everywhere
 
 - **📐 Video shape** is now in every way of making a video, and it is the same choice everywhere (change it in one place and the others follow):
