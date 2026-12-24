@@ -47,6 +47,7 @@
       <div class="card">
         <h3>Format</h3>
         <div class="chips" id="fmt"><span class="chip on" data-f="single">🎬 Single video</span><span class="chip" data-f="series">📺 Series (episodes)</span></div>
+        <div class="shapebox"><div><h3>📐 Video shape <span class="small muted">(tick one or both)</span></h3><div class="chips" id="shape"><span class="chip on" data-s="16:9" title="Wide video for YouTube">▭ 16:9 wide</span><span class="chip" data-s="9:16" title="Tall video for YouTube Shorts, Instagram Reels, WhatsApp status">▯ 9:16 vertical</span></div><div id="shapeNote" class="small muted"></div></div></div>
         <div id="seriesBox" hidden>
           <div class="row"><label>Series<select id="seriesSel"><option value="">＋ New series</option></select></label><label id="serTitleL">New series name<input id="seriesTitle" placeholder="empty = from the topic"></label><label>Episodes to make now<input type="number" id="epCount" min="1" max="10" value="1"></label></div>
           <div id="seriesInfo" class="small muted"></div>
@@ -97,7 +98,7 @@ Dadi: Beta, khana kha lo.
         </div>
         <div class="row top">
           <div><h3>Language</h3><div class="chips" id="lang"><span class="chip" data-l="hindi">हिंदी Hindi</span><span class="chip on" data-l="hinglish">Hinglish</span><span class="chip" data-l="english">English</span></div><div id="langNote" class="small muted"></div></div>
-          <div><h3>Video shape <span class="small muted">(tick one or both)</span></h3><div class="chips" id="shape"><span class="chip on" data-s="16:9" title="Wide video for YouTube">▭ 16:9 wide</span><span class="chip" data-s="9:16" title="Tall video for YouTube Shorts, Instagram Reels, WhatsApp status">▯ 9:16 vertical</span></div><div id="shapeNote" class="small muted"></div></div>
+          
           <div><h3>Backgrounds</h3><div class="chips" id="bgMode"><span class="chip on" data-b="existing">Existing (same theme)</span><span class="chip" data-b="new">✨ New (AI paints)</span></div><div id="bgNote" class="small muted"></div></div>
         </div>
         <h3>Characters</h3>
@@ -140,7 +141,7 @@ Dadi: Beta, khana kha lo.
   <section id="tab-manual" class="tab">
     <div class="card"><div class="qhead"><div><b>🎬 Manual Studio — make the film yourself</b><div class="small muted">1. Name it and pick the style. 2. Add scenes: for each one pick the background, the time of day, how long it lasts and who is in it. 3. <b>Create &amp; open in the editor</b> — then add everything on the timeline: dialogue (Scene panel → Add a dialogue line), entries and walks (Top view: put someone outside the picture, then drag them in later in the scene — they walk in and stop there), actions, poses and 360° turns, camera angles, text, your PNG props (chair, table, bed…), music and sounds. No AI needed.</div></div></div>
       <div class="dimpick" id="msDim"><button type="button" data-dim="2d"><span>🎨</span><b>2D project</b><small>flat cartoon · your designed, AI and picture characters · painted backgrounds</small></button><button type="button" data-dim="3d"><span>🧊</span><b>3D project</b><small>3D models · 3D places · free camera around people</small></button></div>
-      <div class="row"><label>Film name<input id="msTitle" placeholder="e.g. Chai Wali Shaam"></label><label>Style<select id="msStyle"></select></label><label>Genre (music mood)<select id="msCat"></select></label><label>Language (voices)<select id="msLang"><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select></label></div></div>
+      <div class="row"><label>Film name<input id="msTitle" placeholder="e.g. Chai Wali Shaam"></label><label>Style<select id="msStyle"></select></label><label>Genre (music mood)<select id="msCat"></select></label><div class="msshape"><div class="small"><b>📐 Video shape</b> (tick one or both)</div><label class="check"><input type="checkbox" id="msW" checked> ▭ 16:9 wide</label> <label class="check"><input type="checkbox" id="msV"> ▯ 9:16 vertical</label></div><label>Language (voices)<select id="msLang"><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select></label></div></div>
     <div id="msScenes"></div>
     <div class="card qhead"><div class="btns"><button id="msAdd" class="ghost" type="button">➕ Add scene</button><span id="msTotal" class="small muted"></span></div><div class="btns"><span id="msMsg" class="small muted"></span><button id="msCreate" class="primary" type="button">🎬 Create &amp; open in the editor</button></div></div>
   </section>
@@ -151,7 +152,7 @@ Dadi: Beta, khana kha lo.
           <h3>New story (for Flow / Veo / Kling prompts)</h3>
           <div class="row"><label>Genre<select id="stGenre"></select></label><label>Mix with (optional)<select id="stGenre2"></select></label></div>
           <div class="row"><label>Duration<select id="stDur"></select></label><label>Style<select id="stStyle"></select></label></div>
-          <div class="row"><label>Language<select id="stLang"></select></label><label>Aspect<select id="stAspect"><option value="16:9">16:9 (long video)</option><option value="9:16">9:16 (shorts)</option></select></label><label>Audience<select id="stAud"></select></label></div>
+          <div class="row"><label>Language<select id="stLang"></select></label><label>Aspect<select id="stAspect"><option value="16:9">▭ 16:9</option><option value="9:16">▯ 9:16</option><option value="both">▭+▯ Both</option></select></label><label>Audience<select id="stAud"></select></label></div>
           <label>Topic (optional — empty = AI chooses)<textarea id="stTopic" rows="2" placeholder="e.g. a lighthouse keeper on a Gujarat coast"></textarea></label>
           <div class="row"><label>Find topics<select id="stTopicMode"><option value="real">Real recent stories (news)</option><option value="ai">AI creates new ideas</option></select></label><label>Focus<input id="stTopicExtra" placeholder="optional"></label><button id="stFind" class="ghost" type="button">Find 20 topics</button></div>
           <div id="stTopicMsg" class="small muted"></div><div id="stTopics" class="topics"></div>

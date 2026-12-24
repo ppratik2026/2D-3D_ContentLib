@@ -40,6 +40,11 @@ $('#msAdd').onclick = () => { const last = MS.scenes[MS.scenes.length - 1]; MS.s
 $('#msDim').onclick = (e) => { const b = e.target.closest('[data-dim]'); if (!b) return; applyDim(b.dataset.dim); draw(); };
 window.AVNewProject = (dim) => { document.querySelector('[data-tab=manual]')?.click(); setTimeout(() => { if (ALL.length) { applyDim(dim); draw(); } else { try { localStorage.setItem('vm.dim', dim); } catch {} } }, 300); };
 $('#msStyle').onchange = (e) => { MS.style = e.target.value; for (const s of MS.scenes) if (is2D() && !bgsForStyle().some((b) => b.id === s.background)) s.background = bgsForStyle()[0]?.id || ''; draw(); };
+/* v1.54.67 video shape here too: 16:9, 9:16 or both (remembered for every way of making a video) */
+const msShape = () => { const w = $('#msW').checked, v = $('#msV').checked; return v ? (w ? 'both' : '9:16') : '16:9'; };
+const msShapeShow = (sh) => { $('#msW').checked = sh !== '9:16'; $('#msV').checked = sh === '9:16' || sh === 'both'; MS.shape = msShape(); };
+for (const id of ['#msW', '#msV']) $(id).onchange = (e) => { if (!$('#msW').checked && !$('#msV').checked) e.target.checked = true; MS.shape = msShape(); api.call('settings:set', { shape: MS.shape }).catch(() => {}); window.AVShapeSync?.(MS.shape); };
+api.call('settings:get').then((s) => msShapeShow(s?.shape || '16:9')).catch(() => {}); window.AVShapeSyncManual = msShapeShow;
 $('#msCat').onchange = (e) => (MS.category = e.target.value); $('#msLang').onchange = (e) => (MS.language = e.target.value); $('#msTitle').oninput = (e) => (MS.title = e.target.value);
 $('#msCreate').onclick = async () => { const b = $('#msCreate'); if (!MS.scenes.some((s) => s.chars.length)) { $('#msMsg').textContent = 'Tick at least one character in a scene.'; return; } b.disabled = true; $('#msMsg').textContent = 'Creating… the editor opens by itself in a moment (Queue tab)';
   try { const before = new Set(((await api.call('queue:get'))?.jobs || []).map((j) => j.id)); const q = await api.call('manual:create', { ...MS, title: MS.title || 'My film' }); const j = (q.jobs || []).find((x) => !before.has(x.id)); pendingJob = j?.id || null; document.querySelector('[data-tab=queue]').click(); }

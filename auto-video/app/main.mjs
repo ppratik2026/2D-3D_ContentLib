@@ -385,7 +385,7 @@ const H = {
     const story = { title: o.title || 'My film', logline: '', moral: '', characters: cast, manual: true,
       scenes: scenes.map((s, i) => ({ ...(stage ? { background: s.background || '', ...(pics && !s.background ? { location: s.location || 'street' } : {}) } : { location: s.location || 'street' }), time_of_day: s.time || 'day', weather: s.weather || 'none', present: (s.chars || []).map((x) => idOf[x]).filter(Boolean), summary: s.title || `Scene ${i + 1}`, seconds: Number(s.seconds) || 10,
         beats: [{ type: 'shot', camera: 'wide', seconds: Math.max(3, Math.min(600, Number(s.seconds) || 10)), manual: true, text: s.title || '' }] })) };
-    return H['queue:add']({ manualStory: story, category: o.category || 'drama', minutes: Math.max(0.5, scenes.reduce((a, s) => a + (Number(s.seconds) || 10), 0) / 60), count: 1, style: o.style, look: o.look || 'auto', subs: 'auto', subsOn: o.subsOn !== false, language: o.language || 'hinglish', edit: true, review: false, start: true, autoCamOff: true }); },
+    return H['queue:add']({ manualStory: story, category: o.category || 'drama', minutes: Math.max(0.5, scenes.reduce((a, s) => a + (Number(s.seconds) || 10), 0) / 60), count: 1, style: o.style, look: o.look || 'auto', subs: 'auto', subsOn: o.subsOn !== false, language: o.language || 'hinglish', edit: true, review: false, start: true, autoCamOff: true, ...(['16:9', '9:16', 'both'].includes(o.shape) ? { shape: o.shape } : {}) }); },
   'sounds:list': () => sounds.listSounds(),
   'sounds:import': async (o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Music / sound', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'] }] }); if (r.canceled) return sounds.listSounds();
     for (const f of r.filePaths) await sounds.importSound(ffmpegPath, f, { kind: o?.kind }); return sounds.listSounds(); },
@@ -651,7 +651,7 @@ const H = {
   'studio:open': async (id) => { const S = await studio(); return shell.openPath(id ? S.folderOf(id) : S.STUDIO); },
   'studio:library': async () => shell.openPath((await studio()).libraryFolder()),
   'studio:delete': async (id) => { (await studio()).remove(id); return true; },
-  'studio:toVideo': async (o) => { if (o.ai === 'paste') o.ai = 'auto'; /* the video maker needs an API key to turn the story into scenes */ const j = (await studio()).videoJob(o.id); return H['queue:add']({ ...(j.aspect === '9:16' ? { shape: '9:16' } : {}), category: j.category, idea: '', myStory: j.text, minutes: j.minutes, count: 1, style: o.style || 'flat2d', look: 'auto', subs: o.subs || 'auto', chars: 'auto', demo: false, storyAI: o.ai || 'auto', edit: o.edit !== false, review: false, start: true }); },
+  'studio:toVideo': async (o) => { if (o.ai === 'paste') o.ai = 'auto'; /* the video maker needs an API key to turn the story into scenes */ const j = (await studio()).videoJob(o.id); return H['queue:add']({ shape: ['16:9', '9:16', 'both'].includes(o.shape) ? o.shape : ['16:9', '9:16', 'both'].includes(j.shape) ? j.shape : j.aspect === '9:16' ? '9:16' : '16:9', category: j.category, idea: '', myStory: j.text, minutes: j.minutes, count: 1, style: o.style || 'flat2d', look: 'auto', subs: o.subs || 'auto', chars: 'auto', demo: false, storyAI: o.ai || 'auto', edit: o.edit !== false, review: false, start: true }); },
   'studio:jobInfo': async (id) => { const j = (await studio()).videoJob(id); delete j.text; return j; },
   'update:get': () => upd,
   'update:check': () => checkUpdates(),

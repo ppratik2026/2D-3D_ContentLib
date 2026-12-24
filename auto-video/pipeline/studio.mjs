@@ -123,7 +123,7 @@ export async function create(input, chain, onLog = () => {}) {
   const plan = planFor(input.duration); const seed = seedFor(gs, used, L); const style = STYLES[input.style] ? input.style : '3D_Stylized';
   const n = String(fs.readdirSync(PROJ).filter((d) => d.startsWith(gs[0].slice(0, 3).toUpperCase())).length + 1).padStart(2, '0');
   const id = `${gs[0].slice(0, 3).toUpperCase()}-${new Date().toISOString().slice(0, 10)}-${n}`;
-  const project = { project_id: id, title: '', genre_primary: gs[0], genre_secondary: gs[1] || null, duration_min: plan.duration_min, style_preset: style, aspect_ratio: input.aspect === '9:16' ? '9:16' : '16:9', language: input.language || 'Hindi', audience: input.audience || 'Family 13+', variety_seed: seed };
+  const project = { project_id: id, title: '', genre_primary: gs[0], genre_secondary: gs[1] || null, duration_min: plan.duration_min, style_preset: style, aspect_ratio: input.aspect === '9:16' ? '9:16' : '16:9', shape: ['16:9', '9:16', 'both'].includes(input.aspect) ? input.aspect : '16:9', language: input.language || 'Hindi', audience: input.audience || 'Family 13+', variety_seed: seed };
   const prev = input.continueFrom ? (() => { try { return JSON.parse(fs.readFileSync(pfile(input.continueFrom), 'utf8')); } catch { return null; } })() : null;
   const P = { id, input, project, plan, tone: [], batches: [], checkpoints: [], series: prev ? { of: prev.series?.of || prev.id, title: prev.series?.title || prev.project.title, episode: (prev.series?.episode || 1) + 1 } : input.series ? { of: id, title: '', episode: 1 } : null };
   if (P.series) project.series = true;
@@ -139,7 +139,7 @@ USED STORIES LOG (do NOT make anything similar): ${used.slice(-40).map((u) => `$
 ${all ? `Do ALL THREE PHASES now. Return {"project": {...with title "Hindi / English"...}, "story_bible": {...}, "scenes": [ every scene WITH "shots" (fields: ${SHOT_FIELDS}) ], "extras": {youtube_titles (5), thumbnail_prompts (3, with placeholders), description, tags, chapters}}.`
   : `Do PHASE 1 only. Return {"project": {...with title "Hindi / English" and variety_seed...}, "story_bible": {logline, synopsis, theme, characters (consistency_tag FULL and detailed), locations (location_tag FULL), props_master, visual_style_guide (style_prompt copied from style_presets["${style}"], color_palette, lighting_rule, negative_prompt), act_outline (with time_range and scenes ranges), plan {total_scenes, total_shots_estimate, batches}}, "extras": {youtube_titles (5), thumbnail_prompts (3, with placeholders), description, tags}}.`}`;
   const r = await ask(chain, P, user, onLog, check((x) => { if (!x.story_bible?.characters?.length || !x.story_bible?.locations?.length) throw new Error('story bible incomplete'); if (all && !x.scenes?.some((s) => s.shots?.length)) throw new Error('no shots'); }), all);
-  P.project = { ...project, ...r.project, project_id: id, duration_min: plan.duration_min, style_preset: style, aspect_ratio: project.aspect_ratio, language: project.language, audience: project.audience };
+  P.project = { ...project, ...r.project, project_id: id, duration_min: plan.duration_min, style_preset: style, aspect_ratio: project.aspect_ratio, shape: project.shape, language: project.language, audience: project.audience };
   if (P.series && !P.series.title) P.series.title = P.project.title;
   P.story_bible = r.story_bible; P.story_bible.visual_style_guide ||= {}; P.story_bible.visual_style_guide.style_prompt ||= L.genres.style_presets[style]; P.story_bible.visual_style_guide.negative_prompt ||= 'text, watermark, logo, extra fingers, deformed face, blurry, low quality, gore';
   P.story_bible.props_master ||= []; P.extras = r.extras || {};
@@ -230,5 +230,5 @@ export function videoJob(id) { // the story written out like a screenplay: the v
     out.push('');
   }
   const g = V.project.genre_primary; const done = (V.scenes || []).filter((s) => s.shots?.length).length;
-  return { aspect: V.project.aspect_ratio, text: out.join('\n'), category: CAT[g] || 'drama', minutes: Math.max(1, Math.min(30, V.project.duration_min)), title: V.project.title, scenes: (V.scenes || []).length, withShots: done };
+  return { shape: V.project.shape || V.project.aspect_ratio, aspect: V.project.aspect_ratio, text: out.join('\n'), category: CAT[g] || 'drama', minutes: Math.max(1, Math.min(30, V.project.duration_min)), title: V.project.title, scenes: (V.scenes || []).length, withShots: done };
 }

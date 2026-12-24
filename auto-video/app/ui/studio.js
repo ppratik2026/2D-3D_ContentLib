@@ -105,7 +105,7 @@ function render() {
   on('#stThumb', () => run('Writing thumbnails and titles…', 'studio:thumbs', { id: P.id, ai: $('#stAI').value }).then(() => showEx('thumbnails', 'Thumbnails & titles')));
   on('[data-ex]', (el) => showEx(el.dataset.ex, el.textContent));
   on('#stFolder', () => api.call('studio:open', P.id));
-  on('#stVideo', async (el) => { el.disabled = true; try { await api.call('studio:toVideo', { id: P.id, style: $('#stVStyle').value, subs: $('#stVSubs').value, ai: $('#stAI').value }); log('Sent to the video maker ✓ — see the Queue tab'); document.querySelector('[data-tab=queue]').click(); } catch (e) { log(errMsg(e), true); } finally { el.disabled = false; } });
+  on('#stVideo', async (el) => { el.disabled = true; try { await api.call('studio:toVideo', { id: P.id, shape: $('#stAspect')?.value, style: $('#stVStyle').value, subs: $('#stVSubs').value, ai: $('#stAI').value }); log('Sent to the video maker ✓ — see the Queue tab'); document.querySelector('[data-tab=queue]').click(); } catch (e) { log(errMsg(e), true); } finally { el.disabled = false; } });
   on('#stDel', async () => { if (!confirm(`Delete "${P.project.title}"?`)) return; await api.call('studio:delete', P.id); CUR = null; $('#stView').innerHTML = '<div class="muted">Deleted.</div>'; renderList(); });
 }
 async function showEx(kind, title) { const E = await api.call('studio:exports', CUR.id); $('#stEx').hidden = false; $('#stExT').textContent = title; $('#stExTxt').value = E[kind] || '(nothing yet)';
@@ -113,3 +113,4 @@ async function showEx(kind, title) { const E = await api.call('studio:exports', 
 
 document.querySelector('[data-tab=studio]').addEventListener('click', () => { if (!$('#stGenre').options.length) init(); else { fillAI(); renderList(); } });
 init();
+/* v1.54.67 the video shape starts as your last choice (16:9, 9:16 or both) */ api.call('settings:get').then((s) => { if (s?.shape && $('#stAspect')) $('#stAspect').value = s.shape; }).catch(() => {}); $('#stAspect')?.addEventListener('change', (e) => { api.call('settings:set', { shape: e.target.value }).catch(() => {}); window.AVShapeSync?.(e.target.value); window.AVShapeSyncManual?.(e.target.value); });

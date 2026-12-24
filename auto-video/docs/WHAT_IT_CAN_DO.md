@@ -616,6 +616,15 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.54.67 — the 16:9 / 9:16 choice everywhere
+
+- **📐 Video shape** is now in every way of making a video, and it is the same choice everywhere (change it in one place and the others follow):
+  - **Make with AI** (AI story, your own story, Gemini paste, series): the two ticks are now at the top of the form, under Format.
+  - **Make it yourself**: two ticks, *▭ 16:9 wide* and *▯ 9:16 vertical*, next to Genre and Language.
+  - **Prompt Studio**: the Aspect list has *▭ + ▯ Both* as well; the choice when you press *Make video* is used.
+  - **Editor**: the two ticks in the render settings, to change it for one video before rendering.
+- One tick → only that video. Both ticks → both videos. At least one stays ticked.
+
 ## v1.54.66 — 16:9 and 9:16 as two ticks, a real 9:16 render, no more surprise log-outs
 
 - **Video shape is now two ticks:** *▭ 16:9 wide* and *▯ 9:16 vertical*. Tick one to get only that video. Tick both to get both. At least one stays ticked. The editor's *Final video quality* has the same two ticks.
