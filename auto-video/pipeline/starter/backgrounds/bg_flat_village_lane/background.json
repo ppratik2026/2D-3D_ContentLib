@@ -1,0 +1,28 @@
+{
+  "id": "bg_flat_village_lane",
+  "file": "backgrounds/bg_flat_village_lane/image.jpg",
+  "name": "Flat: village lane (fence, path, logs)",
+  "place": "village_street",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "village",
+    "gaon",
+    "lane",
+    "fence",
+    "path",
+    "house",
+    "stickman"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.8,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.88,
+      "y": 0.85
+    }
+  ]
+}

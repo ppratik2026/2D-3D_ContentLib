@@ -9,7 +9,7 @@ const FILE = path.join(STATE, 'cast.json');
 const read = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return []; } };
 const write = (list) => fs.writeFileSync(FILE, JSON.stringify(list, null, 2));
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'char';
-export const LOOK_FIELDS = ['name', 'gender', 'age', 'role', 'look', 'skin_color', 'hat', 'hat_color', 'top_color', 'bottom_color', 'hair_color', 'personality', 'size', 'width', 'shoes_color', 'glasses', 'bag', 'bag_color', 'beard', 'hair_style', 'outfit', 'coat_color', 'tie', 'tie_color', 'puppet', 'walk_style', 'acting', 'bean_clothes', 'look_style', 'top_pattern', 'bottom_pattern', 'pet', 'bindi', 'pet_voice', 'stick', 'shaky'];
+export const LOOK_FIELDS = ['name', 'gender', 'age', 'role', 'look', 'skin_color', 'hat', 'hat_color', 'top_color', 'bottom_color', 'hair_color', 'personality', 'size', 'width', 'shoes_color', 'glasses', 'bag', 'bag_color', 'beard', 'hair_style', 'outfit', 'coat_color', 'tie', 'tie_color', 'puppet', 'walk_style', 'acting', 'bean_clothes', 'look_style', 'top_pattern', 'bottom_pattern', 'pet', 'bindi', 'pet_voice', 'stick', 'shaky', 'stick_clothes', 'stick_pants'];
 
 export function listCast() { return read().sort((a, b) => (b.updated || '').localeCompare(a.updated || '')); }
 // a 3D model from the Characters tab used as a story character ("model:<id>"): the story keeps it and it is played by that model
@@ -35,8 +35,14 @@ export function randomLook({ gender = 'mix', age = 'mix', seed = Date.now() } = 
     hat: r() < 0.25 ? pick(fem ? ['beanie', 'fedora', 'cap'] : ['cap', 'beanie', 'topi', 'turban', 'fedora'], r) : 'none', hat_color: pick(PAL.acc, r), beard: fem ? 'none' : ag === 'child' ? 'none' : pick(['none', 'none', 'mustache', 'stubble', 'beard'], r),
     outfit: pick(['auto', 'auto', 'jacket', 'vest', 'kurta', 'stripes', 'coat'], r), coat_color: pick(PAL.acc, r), bag: r() < 0.3 ? pick(fem ? ['purse', 'sling', 'backpack'] : ['backpack', 'sling'], r) : 'none', bag_color: pick(['#6b3e22', '#16161c', '#c0283a', '#1e6bff', '#2f8f5b'], r),
     tie: !fem && r() < 0.15 ? pick(['tie', 'bow'], r) : 'none', tie_color: pick(PAL.acc, r), size: +(0.92 + r() * 0.16).toFixed(2) }; }
-export function generateCast({ count = 20, gender = 'mix', age = 'mix' } = {}) { const n = Math.max(1, Math.min(50, Number(count) || 20)); const used = new Set(read().map((c) => c.name)); const out = [];
-  for (let i = 0; i < n; i++) { let L = randomLook({ gender, age, seed: Date.now() + i * 7919 + Math.floor(Math.random() * 1e6) }); for (let k = 0; k < 6 && used.has(L.name); k++) L = { ...L, name: randomLook({ gender: L.gender, seed: Date.now() + k * 104729 + i }).name }; used.add(L.name); out.push(createCast(L)); }
+// v1.56.4 make many at once in a chosen look: flat 2D, 🧍 Stickman or 🫘 Bean (Stickman: clothes, hair and hats it can draw, a few "pure stick" ones)
+export function lookFor(L, look, k) { if (look === 'bean') return { ...L, look_style: 'bean' }; if (look !== 'stick') return L; const fem = L.gender === 'female'; const r = (k * 2654435761 % 1000) / 1000;
+  const clothes = fem ? (r < 0.55 ? 'dress' : 'shirt') : L.age === 'old' ? (r < 0.6 ? 'kurta' : 'shirt') : r < 0.12 ? 'none' : r < 0.25 ? 'kurta' : 'shirt';
+  const hair = fem ? (r * 7 % 1 < 0.5 ? 'long' : 'bun') : L.age === 'old' ? (r * 3 % 1 < 0.6 ? 'bald' : 'short') : ['short', 'spiky', 'short', 'bald'][Math.floor((r * 11 % 1) * 4)];
+  const hat = ['cap', 'beanie', 'turban', 'topi', 'helmet'].includes(L.hat) && !fem ? L.hat : 'none';
+  return { ...L, look_style: 'stick', stick_clothes: clothes, hair_style: hair, hat, stick_pants: !fem && clothes === 'shirt' && r * 5 % 1 < 0.3 ? 'yes' : 'no', outfit: clothes === 'kurta' ? 'kurta' : L.outfit }; }
+export function generateCast({ count = 20, gender = 'mix', age = 'mix', look = 'flat' } = {}) { const n = Math.max(1, Math.min(50, Number(count) || 20)); const used = new Set(read().map((c) => c.name)); const out = [];
+  for (let i = 0; i < n; i++) { let L = randomLook({ gender, age, seed: Date.now() + i * 7919 + Math.floor(Math.random() * 1e6) }); for (let k = 0; k < 6 && used.has(L.name); k++) L = { ...L, name: randomLook({ gender: L.gender, seed: Date.now() + k * 104729 + i }).name }; used.add(L.name); out.push(createCast(lookFor(L, look, i + out.length * 31 + Date.now() % 997))); }
   return out; }
 
 // a saved character → a story character (keeps its story id short and stable)

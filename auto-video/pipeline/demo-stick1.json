@@ -1,0 +1,37 @@
+{
+  "title": "Golu ka Kaddu",
+  "title_hindi": "गोलू का कद्दू",
+  "logline": "Golu khet se sabse bada kaddu laata hai, Chintu use chhupa deta hai, aur Dadi sabko sabak sikhati hain.",
+  "moral": "Mazaak tab tak achha hai jab tak kisi ka dil na dukhe.",
+  "category": "comedy",
+  "characters": [
+    { "id": "golu", "name": "Golu", "gender": "male", "age": "young", "role": "farmer boy", "look_style": "stick", "stick_clothes": "shirt", "top_color": "#d9433b", "hat": "cap", "hat_color": "#222226", "personality": "simple, proud" },
+    { "id": "chintu", "name": "Chintu", "gender": "male", "age": "young", "role": "prankster friend", "look_style": "stick", "stick_clothes": "shirt", "top_color": "#3f78c9", "hair_style": "spiky", "hair_color": "#1c1612", "personality": "naughty, funny" },
+    { "id": "dadi", "name": "Dadi", "gender": "female", "age": "old", "role": "grandmother", "look_style": "stick", "stick_clothes": "dress", "top_color": "#c58b3c", "hair_style": "bun", "hair_color": "#e8e6e0", "glasses": "round", "personality": "wise, strict" }
+  ],
+  "scenes": [
+    { "background": "bg_flat_khet", "time_of_day": "day", "present": ["golu", "chintu"], "summary": "Golu shows off his giant pumpkin; Chintu laughs at him.", "seconds": 22,
+      "beats": [
+        { "type": "action", "char": "golu", "action": "enter" },
+        { "type": "line", "char": "golu", "emotion": "happy", "hindi": "देखो चिंटू, इस बार मेरे खेत में सबसे बड़ा कद्दू हुआ है!", "hinglish": "Dekho Chintu, is baar mere khet mein sabse bada kaddu hua hai!", "english": "Look Chintu, the biggest pumpkin grew in my field this time!" },
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "हाहाहा! इतना बड़ा? ये कद्दू है या फुटबॉल?", "hinglish": "Hahaha! Itna bada? Ye kaddu hai ya football?", "english": "Hahaha! That big? Is it a pumpkin or a football?" },
+        { "type": "line", "char": "golu", "emotion": "angry", "hindi": "मज़ाक मत उड़ाओ! कल मेले में इनाम मिलेगा!", "hinglish": "Mazaak mat udaao! Kal mele mein inaam milega!", "english": "Don't make fun! It will win a prize at the fair tomorrow!" },
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "ठीक है, ठीक है। इनाम वाले कद्दू जी!", "hinglish": "Theek hai, theek hai. Inaam wale kaddu ji!", "english": "Okay, okay. Mister prize pumpkin!" }
+      ] },
+    { "background": "bg_flat_village_lane", "time_of_day": "day", "present": ["golu", "chintu"], "summary": "Next morning the pumpkin is gone; Golu panics.", "seconds": 22,
+      "beats": [
+        { "type": "line", "char": "golu", "emotion": "surprised", "hindi": "अरे! मेरा कद्दू कहाँ गया!", "hinglish": "Arre! Mera kaddu kahan gaya!", "english": "Hey! Where did my pumpkin go!" },
+        { "type": "line", "char": "golu", "emotion": "scared", "hindi": "कहीं भूत तो नहीं ले गया? मुझे डर लग रहा है!", "hinglish": "Kahin bhoot to nahi le gaya? Mujhe darr lag raha hai!", "english": "Did a ghost take it? I'm scared!" },
+        { "type": "line", "char": "chintu", "emotion": "neutral", "hindi": "भूत? हाँ… शायद लकड़ियों के पीछे भूत रहता है।", "hinglish": "Bhoot? Haan... shayad lakdiyon ke peeche bhoot rehta hai.", "english": "A ghost? Yes... maybe a ghost lives behind the logs." },
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "हाहा! मज़ा आ गया!", "hinglish": "Haha! Maza aa gaya!", "english": "Haha! That was fun!" }
+      ] },
+    { "background": "bg_flat_aangan", "time_of_day": "day", "present": ["dadi", "golu", "chintu"], "summary": "Dadi finds out and makes Chintu return the pumpkin.", "seconds": 26,
+      "beats": [
+        { "type": "line", "char": "dadi", "emotion": "angry", "hindi": "चिंटू! कद्दू मेरी रसोई में क्यों रखा है!", "hinglish": "Chintu! Kaddu meri rasoi mein kyun rakha hai!", "english": "Chintu! Why is the pumpkin in my kitchen!" },
+        { "type": "line", "char": "chintu", "emotion": "shy", "hindi": "वो दादी… बस थोड़ा मज़ाक था।", "hinglish": "Wo Dadi... bas thoda mazaak tha.", "english": "Well Dadi... it was just a little joke." },
+        { "type": "line", "char": "dadi", "emotion": "neutral", "hindi": "मज़ाक तब तक अच्छा है जब तक किसी का दिल न दुखे। जाओ, लौटाओ।", "hinglish": "Mazaak tab tak achha hai jab tak kisi ka dil na dukhe. Jao, lautao.", "english": "A joke is fine until it hurts someone. Go, give it back." },
+        { "type": "action", "char": "chintu", "action": "give", "target": "golu", "item": "gift" },
+        { "type": "line", "char": "golu", "emotion": "happy", "hindi": "हाहाहा! थैंक यू दादी! अब इनाम पक्का!", "hinglish": "Hahaha! Thank you Dadi! Ab inaam pakka!", "english": "Hahaha! Thank you Dadi! Now the prize is sure!" }
+      ] }
+  ]
+}

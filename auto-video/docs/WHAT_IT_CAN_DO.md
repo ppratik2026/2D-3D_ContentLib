@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.4 — Auto acting, village places, make many Stickmen at once
+
+- **Auto acting:** in a Stickman video a strong line now picks a pose by itself: "hahaha" → laugh and point / laughing bent over, shy → hand behind the head, scared → shivering, a shocked "!" → both hands on the head, an angry "!" → angry point and stamp. Only when you have not put your own pose there.
+- **Switch things off** (editor → ✨ Life & motion → New features): 🧍 hands move while talking, 🧍 hand on hip / chin while listening, 🎭 auto acting (tick it to use it in the other 2D styles too), 🖐 fingers on resting hands.
+- **3 new village backgrounds** (Flat look, fit the Stickman): village lane with a wooden fence, dirt path, haystack and log pile; khet with crops, scarecrow and tube well; house aangan with charpai, chulha and tiled roof.
+- **Characters tab:** "Make N … in the Flat 2D / 🧍 Stickman / 🫘 Bean look" makes many characters at once (different names, colours, hair, clothes). **☑ Select to delete** ticks many characters and deletes them together.
+- The Stickman clothes (T-shirt / Kurta / Dress / No shirt) and trousers chosen in the designer now stay in story videos too.
+
 ## v1.56.3 — Stickman gets everything the Flat 2D style has, plus comic acting
 
 - All ~100 poses, ~70 actions, 38 faces, the walks, sitting and props were checked on the Stickman, and these were fixed:

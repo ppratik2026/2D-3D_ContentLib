@@ -9,6 +9,16 @@ export function poseAt(tl, sc, id, t) { let best = null;
     const e = p.blend === 'snap' ? Math.min(0.06, (t1 - t0) / 3) : p.blend === 'slow' ? (t1 - t0) / 2.2 : Math.min(0.35, (t1 - t0) / 3); const k = Math.min(1, (t - t0) / e, (t1 - t) / e); const w = k * k * (3 - 2 * k); let wa = w; if (t - t0 < e * 1.6) { const q = Math.min(1, (t - t0) / (e * 1.6)); wa = q < 0.25 ? -0.12 * Math.sin((Math.PI * q) / 0.25) : (() => { const x = (q - 0.25) / 0.75 - 1; return 1 + 2.70158 * x * x * x + 1.70158 * x * x; })(); } /* v1.31 anticipation (small move back) + overshoot (a bit past, then settle) */
     best = { ...p, w, wa, _t0: t0, _d: t1 - t0 }; }
   return best && best.anim ? gagPose(best, t) : best; }
+// v1.56.4 auto acting: a strong line picks a comic pose by itself (laugh → laugh and point, fear → shiver, anger with "!" → angry point …).
+// Only when the scene has no pose of that person at that moment; the line's own feeling stays on the face. Off with life.stAuto = 0.
+export function autoPoseOf(line) { if (!line || !line.char || line.char === 'narrator') return null; const tx = `${line.hinglish || ''} ${line.english || ''} ${line.hindi || ''}`.toLowerCase(); const em = String(line.emotion || '').toLowerCase(); const bang = /!/.test(tx); const h = ((Number(line.id) || 0) * 7919) % 10;
+  if (/\b(ha ?ha|haha+|hehe+|lol)\b|😂|🤣|हाहा/.test(tx) || em === 'laugh') return h % 2 ? 'laugh_bend' : 'laugh_point';
+  if (/sharma|blush|शरमा/.test(tx) || em === 'shy') return 'shy_head';
+  if (em === 'scared') return bang || h < 6 ? 'shiver' : 'scared';
+  if (em === 'surprised' && bang) return h < 5 ? 'head_hold_shock' : 'shocked';
+  if (em === 'angry' && bang) return h < 6 ? 'angry_stomp_point' : 'angry_fist';
+  return null; }
+export function autoPoseAt(line, t) { const k_ = autoPoseOf(line); if (!k_ || line.start == null || line.end == null) return null; if (t < line.start - 0.1 || t > line.end + 0.25) return null; const q = Math.min(1, (t - line.start + 0.1) / 0.4, (line.end + 0.25 - t) / 0.45); if (q <= 0) return null; const w = q * q * (3 - 2 * q); const { label, emotion, ...v } = POSE_PRESETS[k_]; return { ...v, ...(/laugh/.test(k_) ? { emotion } : {}), w, wa: w, _t0: line.start - 0.1, _d: line.end - line.start + 0.35, _auto: k_ }; }
 // v1.54.54 comedy timing poses: the body changes in steps while the pose lasts
 export const DT_SNAP = 0.85; /* double take: the snap back comes this long after the start */
 function gagPose(p, t) { const d = t - p._t0, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

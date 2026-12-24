@@ -450,7 +450,88 @@ def hospital():
     p.save('bg_flat_hospital', {'name': 'Flat: hospital room', 'place': 'hospital', 'time': 'day', 'indoor': True, 'tags': ['flat', 'hospital', 'doctor', 'patient', 'clinic'], 'groundNear': 0.95, 'groundFar': 0.76, 'heightNear': 0.6,
         'seats': [{'type': 'bed', 'x': 0.45, 'y': 0.545, 'w': 0.32}]})
 
-ALL = [cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital]
+# v1.56.4 more village places: lane with fence + path + log pile, khet (field), aangan (courtyard)
+def fence(p, x0, x1, y, h=0.09, col='#b98a4c'):
+    n = max(2, int((x1 - x0) / 0.035))
+    p.rect(x0, y - h * 0.75, x1, y - h * 0.62, col, ow=5); p.rect(x0, y - h * 0.35, x1, y - h * 0.22, col, ow=5)
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n; p.poly([(x - 0.008, y), (x - 0.008, y - h * 0.9), (x, y - h), (x + 0.008, y - h * 0.9), (x + 0.008, y)], col, ow=5)
+
+def logs(p, x, y, k=1.0):
+    for row, n in enumerate([4, 3, 2]):
+        for i in range(n):
+            cx = x + (i - (n - 1) / 2) * 0.034 * k; cy = y - 0.017 * k - row * 0.03 * k
+            p.circ(cx, cy, 0.017 * k, '#b07a4a', ow=5); p.circ(cx, cy, 0.009 * k, '#d9a874', ol=False); p.circ(cx, cy, 0.003 * k, '#8a5a3c', ol=False)
+
+def bush(p, x, y, k=1.0, c=('#3f9b5a', '#4fb06a')):
+    for dx, dy, r, cc in [(-0.025, -0.02, 0.028, c[0]), (0.02, -0.022, 0.03, c[1]), (0, -0.04, 0.03, c[0])]: p.circ(x + dx * k, y + dy * k, r * k, cc)
+
+def tilehouse(p, x, y, w, h, wall='#f1dcb2', roof='#c0583b', door='#7a4a2a'):
+    p.rect(x, y - h, x + w, y, wall); p.rect(x + w * 0.4, y - h * 0.62, x + w * 0.6, y, door)
+    p.rect(x + w * 0.1, y - h * 0.7, x + w * 0.28, y - h * 0.4, '#8fc8e8'); p.line([(x + w * 0.19, y - h * 0.7), (x + w * 0.19, y - h * 0.4)], w=5)
+    p.rect(x + w * 0.72, y - h * 0.7, x + w * 0.9, y - h * 0.4, '#8fc8e8'); p.line([(x + w * 0.81, y - h * 0.7), (x + w * 0.81, y - h * 0.4)], w=5)
+    p.poly([(x - w * 0.1, y - h), (x + w * 0.12, y - h * 1.6), (x + w * 0.88, y - h * 1.6), (x + w * 1.1, y - h)], roof)
+    for i in range(1, 4): yy = y - h - h * 0.6 * i / 4; p.line([(x - w * 0.1 + w * 0.22 * i / 4, yy), (x + w * 1.1 - w * 0.22 * i / 4, yy)], (150, 60, 40, 255), 4)
+
+def haystack(p, x, y, k=1.0):
+    p.poly([(x - 0.06 * k, y), (x - 0.045 * k, y - 0.08 * k), (x, y - 0.13 * k), (x + 0.045 * k, y - 0.08 * k), (x + 0.06 * k, y)], '#e8c25a')
+    for i in range(5): p.line([(x - 0.04 * k + i * 0.02 * k, y - 0.01 * k), (x - 0.03 * k + i * 0.015 * k, y - 0.07 * k)], (200, 160, 60, 255), 4)
+    p.rect(x - 0.003 * k, y - 0.16 * k, x + 0.003 * k, y - 0.12 * k, '#8a5a3c', ol=False)
+
+def village_lane():
+    p = Pic('#bfe6f5'); p.cloud(0.18, 0.1, 1.0); p.cloud(0.5, 0.07, 0.75); p.cloud(0.82, 0.13, 0.9)
+    p.poly([(0, 0.5), (0.25, 0.4), (0.5, 0.48), (0.75, 0.38), (1, 0.47), (1, 0.6), (0, 0.6)], '#9cc98a', ol=False)
+    p.rect(-0.01, 0.55, 1.01, 0.74, '#a9d36a', ol=False)
+    tilehouse(p, 0.05, 0.66, 0.22, 0.17); hut(p, 0.72, 0.64, 0.15, 0.15, '#f0d3a0', '#b98a4c')
+    tree(p, 0.38, 0.66, 1.25); tree(p, 0.95, 0.64, 0.85)
+    fence(p, -0.01, 0.3, 0.74); fence(p, 0.62, 1.01, 0.74)
+    bush(p, 0.33, 0.74, 1.1); bush(p, 0.58, 0.74, 0.9); haystack(p, 0.53, 0.66, 0.8)
+    p.rect(-0.01, 0.74, 1.01, 1.01, '#a9d36a', ol=False)
+    p.poly([(0.36, 0.74), (0.56, 0.74), (0.75, 1.01), (0.12, 1.01)], '#e3c48f', ol=False); p.rect(-0.01, 0.84, 1.01, 1.01, '#e3c48f', ol=False)
+    p.line([(0, 0.74), (0.36, 0.74)], w=6); p.line([(0.56, 0.74), (1, 0.74)], w=6)
+    for i in range(26): p.circ(random.Random(i).uniform(0, 1), random.Random(i + 5).uniform(0.86, 0.99), 0.004, '#c9a874', ol=False)
+    for i in range(10): x = random.Random(i + 40).uniform(0, 1); p.line([(x, 0.8), (x + 0.006, 0.775), (x + 0.012, 0.8)], (120, 170, 70, 255), 5) if abs(x - 0.45) > 0.2 else None
+    logs(p, 0.88, 0.85, 1.2)
+    p.save('bg_flat_village_lane', {'name': 'Flat: village lane (fence, path, logs)', 'place': 'village_street', 'time': 'day', 'indoor': False, 'tags': ['flat', 'village', 'gaon', 'lane', 'fence', 'path', 'house', 'stickman'], 'groundNear': 0.97, 'groundFar': 0.8, 'heightNear': 0.6, 'seats': [{'type': 'seat', 'x': 0.88, 'y': 0.85}]})
+
+def khet():
+    p = Pic('#c7ecf7'); p.circ(0.12, 0.13, 0.06, '#fff3b0', ol=False); p.cloud(0.45, 0.1, 0.9); p.cloud(0.8, 0.07, 1.0)
+    p.poly([(0, 0.45), (0.3, 0.36), (0.6, 0.44), (1, 0.34), (1, 0.52), (0, 0.52)], '#9cc98a', ol=False)
+    p.rect(-0.01, 0.5, 1.01, 0.76, '#e8cf6a', ol=False)
+    for r in range(6):
+        y = 0.53 + r * 0.04
+        for i in range(30): x = i / 29; p.line([(x, y + 0.03), (x + 0.004, y), (x + 0.012, y + 0.03)], (170, 140, 40, 255) if r % 2 else (130, 160, 60, 255), 5)
+    hut(p, 0.78, 0.5, 0.11, 0.1, '#f0d3a0', '#b98a4c'); tree(p, 0.07, 0.56, 1.0)
+    # scarecrow
+    p.rect(0.597, 0.5, 0.603, 0.7, '#8a5a3c', ol=False); p.rect(0.56, 0.56, 0.64, 0.566, '#8a5a3c', ol=False); p.poly([(0.575, 0.565), (0.625, 0.565), (0.62, 0.63), (0.58, 0.63)], '#d9433b'); p.circ(0.6, 0.53, 0.025, '#f1dcb2'); p.poly([(0.565, 0.515), (0.635, 0.515), (0.6, 0.48)], '#e8c25a')
+    # tube well + pipe
+    p.rect(0.3, 0.64, 0.4, 0.72, '#c9c4bc'); p.rect(0.33, 0.6, 0.37, 0.64, '#5f6b7a'); p.rect(0.37, 0.615, 0.43, 0.63, '#5f6b7a'); p.line([(0.43, 0.63), (0.44, 0.68)], '#6fb6e0', 10)
+    p.rect(-0.01, 0.76, 1.01, 1.01, '#d9b77e', ol=False); p.line([(0, 0.76), (1, 0.76)], w=6)
+    p.rect(-0.01, 0.755, 1.01, 0.775, '#8fbf5a', ol=False)
+    for i in range(18): p.circ(random.Random(i + 70).uniform(0, 1), random.Random(i + 90).uniform(0.8, 0.99), 0.004, '#b89562', ol=False)
+    p.save('bg_flat_khet', {'name': 'Flat: khet (field, scarecrow, tube well)', 'place': 'field', 'time': 'day', 'indoor': False, 'tags': ['flat', 'village', 'gaon', 'field', 'khet', 'farm', 'kisan', 'stickman'], 'groundNear': 0.97, 'groundFar': 0.8, 'heightNear': 0.6, 'seats': []})
+
+def aangan():
+    p = Pic('#bfe6f5'); p.cloud(0.7, 0.08, 0.9)
+    p.rect(-0.01, 0.2, 1.01, 0.72, '#e9c99a', ol=False)  # mud wall of the house
+    p.rect(-0.01, 0.12, 1.01, 0.22, '#c0583b'); [p.line([(0, 0.14 + i * 0.025), (1, 0.14 + i * 0.025)], (150, 60, 40, 255), 4) for i in range(3)]
+    p.rect(0.08, 0.34, 0.2, 0.72, '#7a4a2a'); p.circ(0.185, 0.55, 0.006, '#e8c25a', ol=False)
+    p.rect(0.28, 0.36, 0.4, 0.52, '#8fc8e8'); [p.line([(0.28 + i * 0.03, 0.36), (0.28 + i * 0.03, 0.52)], w=5) for i in range(1, 4)]
+    p.rect(0.72, 0.36, 0.84, 0.52, '#8fc8e8'); [p.line([(0.72 + i * 0.03, 0.36), (0.72 + i * 0.03, 0.52)], w=5) for i in range(1, 4)]
+    p.rect(0.48, 0.3, 0.62, 0.32, '#8a5a3c'); [p.poly([(0.49 + i * 0.045, 0.3), (0.5 + i * 0.045, 0.25), (0.52 + i * 0.045, 0.25), (0.53 + i * 0.045, 0.3)], c) for i, c in enumerate(['#c96f4a', '#d9a441', '#9aa3ad'])]
+    # chulha with pot
+    p.poly([(0.85, 0.72), (0.87, 0.64), (0.97, 0.64), (0.99, 0.72)], '#b07a4a'); p.ell(0.87, 0.58, 0.97, 0.66, '#5f6b7a'); p.circ(0.92, 0.7, 0.012, '#f08c1a', ol=False)
+    p.rect(-0.01, 0.72, 1.01, 1.01, '#d7b88a', ol=False); p.line([(0, 0.72), (1, 0.72)], w=6)
+    for i in range(7): p.line([(0, 0.76 + i * 0.04), (1, 0.76 + i * 0.04)], (200, 168, 120, 255), 3)
+    # charpai
+    p.rect(0.36, 0.8, 0.62, 0.84, '#b98a4c')
+    for i in range(10): p.line([(0.367 + i * 0.026, 0.805), (0.367 + i * 0.026, 0.835)], (240, 225, 190, 255), 4)
+    p.rect(0.365, 0.84, 0.377, 0.9, '#6b4426'); p.rect(0.603, 0.84, 0.615, 0.9, '#6b4426')
+    plant(p, 0.26, 0.74, 1.0, '#d9a441')
+    p.save('bg_flat_aangan', {'name': 'Flat: village house aangan (courtyard, charpai, chulha)', 'place': 'village_house_out', 'time': 'day', 'indoor': False, 'tags': ['flat', 'village', 'gaon', 'aangan', 'courtyard', 'ghar', 'charpai', 'stickman'], 'groundNear': 0.97, 'groundFar': 0.78, 'heightNear': 0.6,
+        'seats': [{'type': 'seat', 'x': 0.43, 'y': 0.86}, {'type': 'seat', 'x': 0.55, 'y': 0.86}, {'type': 'door', 'x': 0.14, 'y': 0.76}]})
+
+ALL = [cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital, village_lane, khet, aangan]
 only = sys.argv[2:]
 for f in ALL:
     if not only or f.__name__ in only: f(); print('ok', f.__name__)

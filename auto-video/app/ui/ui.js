@@ -208,7 +208,7 @@ $('#libOpen').onclick = () => api.call('library:open'); $('#libRefresh').onclick
 // ---------- characters ----------
 let chars = [], sel = null;
 // v1.54.1 the list is drawn once; typing in Search only shows / hides cards (instant, also with hundreds of characters)
-const castQ = (c) => [c.name, c.role, c.gender, c.age, c.look, c.personality, ...(c.styles || []), ...(c.series || []).map((x) => x.title || x), c.hat, c.hair_style, c.outfit, c.kind].filter((x) => x && typeof x === 'string').join(' ').toLowerCase();
+const castQ = (c) => [c.name, c.role, c.gender, c.age, c.look, c.personality, ...(c.styles || []), ...(c.series || []).map((x) => x.title || x), c.hat, c.hair_style, c.outfit, c.kind, c.look_style === 'stick' ? 'stickman stick' : c.look_style === 'bean' ? 'bean' : ''].filter((x) => x && typeof x === 'string').join(' ').toLowerCase();
 function filterCast() { const q = ($('#castFind')?.value || '').toLowerCase().trim(); const words = q.split(/\s+/).filter(Boolean); let n = 0, all = 0;
   $('#castList').querySelectorAll('.castc').forEach((el) => { all++; const ok = !words.length || words.every((w) => el.dataset.q.includes(w)); el.hidden = !ok; if (ok) n++; });
   const m = $('#castFindN'); if (m) m.textContent = !all ? '' : words.length ? (n ? `${n} of ${all} found` : `No character matches "${q}"`) : `${all} characters`; }
@@ -222,10 +222,17 @@ async function loadCastList() { let list = []; try { list = await api.call('cast
 $('#castList').onchange = async (e) => { const id = e.target.dataset.voice; if (id) await api.call('cast:update', { id, patch: { voice: e.target.value } }); const sz = e.target.dataset.size; if (sz) await api.call('cast:update', { id: sz, patch: { size: +e.target.value } }); };
 window.AVReloadCast = () => { loadCastList(); loadCastPick(); };
 $('#castNew').onclick = () => window.AVDesign(null); $('#castBean').onclick = () => window.AVBeanPick(); $('#castStick').onclick = () => window.AVStickPick(); $('#castFind').oninput = () => filterCast();
-$('#castGen').onclick = async () => { const b = $('#castGen'); b.disabled = true; try { const l = await api.call('cast:generate', { count: +$('#genN').value || 20, gender: $('#genG').value, age: $('#genA').value }); window.AVReloadCast(); alert(`${l.length} new characters made — they are at the top of the list. Click ✏️ Design on any of them to change it.`); } finally { b.disabled = false; } };
+$('#castGen').onclick = async () => { const b = $('#castGen'); b.disabled = true; try { const l = await api.call('cast:generate', { count: +$('#genN').value || 20, gender: $('#genG').value, age: $('#genA').value, look: $('#genL').value }); window.AVReloadCast(); alert(`${l.length} new characters made — they are at the top of the list. Click ✏️ Design on any of them to change it.`); } finally { b.disabled = false; } };
 $('#castList').addEventListener('click', async (e) => { const d = e.target.dataset; if (d.design) window.AVDesign(d.design); if (d.dup) { const n = await api.call('cast:duplicate', d.dup); window.AVReloadCast(); window.AVDesign(n.id); }
   if (d.use) { castSel.add(d.use); await loadCastPick(); document.querySelector('[data-tab=new]').click(); document.querySelector('#castPick')?.scrollIntoView({ block: 'center' }); } });
 $('#castList').onclick = async (e) => { const id = e.target.dataset.castdel; if (id && confirm('Delete this saved character?')) { await api.call('cast:delete', id); loadCastList(); loadCastPick(); } };
+// v1.56.4 select many characters and delete them together
+const castSelN = () => { $('#castSelN').textContent = $('#castList').querySelectorAll('.castsel:checked').length; };
+const castSelOn = (on) => { $('#castSelBar').hidden = !on; $('#castSelMode').hidden = on; $('#castList').classList.toggle('selmode', on); $('#castList').querySelectorAll('.castc').forEach((el) => { let cb = el.querySelector('.castsel'); if (on && !cb) { const l_ = document.createElement('label'); l_.className = 'check castselL'; l_.innerHTML = '<input type="checkbox" class="castsel"> select'; el.prepend(l_); } if (!on) el.querySelector('.castselL')?.remove(); }); castSelN(); };
+$('#castSelMode').onclick = () => castSelOn(true); $('#castSelDone').onclick = () => castSelOn(false);
+$('#castList').addEventListener('change', (e) => { if (e.target.classList.contains('castsel')) castSelN(); });
+$('#castSelAll').onclick = () => { $('#castList').querySelectorAll('.castc:not([hidden]) .castsel').forEach((c) => { c.checked = true; }); castSelN(); };
+$('#castSelDel').onclick = async () => { const ids = [...$('#castList').querySelectorAll('.castsel:checked')].map((c) => c.closest('.castc').dataset.id); if (!ids.length) return alert('Tick the characters to delete first.'); if (!confirm(`Delete ${ids.length} character(s)? Videos already made are not changed.`)) return; for (const id of ids) await api.call('cast:delete', id); castSelOn(false); loadCastList(); loadCastPick(); };
 async function loadChars() { loadCastList(); chars = await api.call('chars:list');
   $('#chList').innerHTML = chars.map((c) => `<div class="ch${sel === c.id ? ' on' : ''}" data-id="${c.id}"><div class="t">${esc(c.name)}</div><div class="tags">${c.gender === 'female' ? 'Female' : 'Male'} · ${esc(c.age)} · ${esc((c.styles || []).join('/'))}</div>
     <div class="tags">${esc((c.tags || []).join(', '))}${c.builtin ? ' · built-in' : ''}${c.mv?.pack && !c.mv.off ? ' · 🎬 ' + (c.mv.own ? 'own moves' : 'library walk') : ''}</div></div>`).join('');
