@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.7 — Big groups stop cleanly
+
+- A group of 3+ walks in already in the order they will stand, a comfortable step apart, and each one stops right on their own spot: no turning round, no sideways or backwards shuffle at the end.
+- Leaving, a big group keeps its line: everyone turns to the way out and walks at the same pace (no bunching up, no running).
+
 ## v1.56.6 — Big groups walk together (5–8 people)
 
 - **3 or more people who come in / leave together** now walk in one loose line, half a body apart, each a little deeper into the picture with a small zig-zag — not all on top of each other. Their feet are out of step, like real people.
