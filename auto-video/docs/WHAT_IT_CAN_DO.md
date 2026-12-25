@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.12 — 9:16 videos of any length
+
+- A 9:16 video can be as long as you like (the story length goes up to 120 min, as for 16:9). Nothing is cut at 1 or 3 minutes.
+- 📱 Make a Short: lengths 1:30, 2, 3, 5 and 10 min added (before, the most was 60 s), plus “Whole video”.
+- Over 3:00 the Export panel only tells you that YouTube shows it as a normal vertical video (not in the Shorts feed); #shorts is added only to tall videos of 3:00 or less.
+
 ## v1.56.11 — Everything for the 9:16 video set on its own
 
 Tick **▯ 9:16 view** under the preview: whatever you change then is only for the tall video; the 16:9 video stays as it was.

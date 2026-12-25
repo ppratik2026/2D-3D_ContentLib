@@ -343,7 +343,7 @@ const H = {
   'shorts:suggest': (o) => shortsLib.suggest(vDir(o.dir), Number(o.len) || 45),
   'shorts:list': (dir) => shortsLib.listShorts(vDir(dir)).map((f) => ({ name: f, url: `av://videos/${encodeURIComponent(path.basename(dir))}/shorts/${encodeURIComponent(f)}?${Date.now()}` })),
   'shorts:make': async (o, e) => { const busy = (i, label = 'Cutting and framing 9:16…') => e.sender.send('busy', { title: 'Making the Short', label, i, n: 100 }); busy(0);
-    try { await makeShortFor(vDir(o.dir), { start: Number(o.start) || 0, dur: o.whole ? 0 : Math.max(5, Math.min(60, Number(o.dur) || 45)), mode: o.mode, focus: Number(o.focus ?? 0.5), subs: o.subs !== false, title: o.title || '' }, (p, lb) => busy(Math.round(p * 100), lb)); }
+    try { await makeShortFor(vDir(o.dir), { start: Number(o.start) || 0, dur: o.whole ? 0 : Math.max(5, Number(o.dur) || 45) /* v1.56.12 no 60 s cap: a 9:16 part can be any length */, mode: o.mode, focus: Number(o.focus ?? 0.5), subs: o.subs !== false, title: o.title || '' }, (p, lb) => busy(Math.round(p * 100), lb)); }
     finally { e.sender.send('busy', null); } return H['shorts:list'](o.dir); },
   'shorts:open': (dir) => { const d = path.join(vDir(dir), 'shorts'); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); },
   // ---- YouTube kit ----
