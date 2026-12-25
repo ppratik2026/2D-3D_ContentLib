@@ -49,7 +49,7 @@ function drawOne(ctx, it, t, W, H, frame) {
   const S = TEXT_STYLES[it.style] || TEXT_STYLES.caption; const anim = !it.anim || it.anim === 'auto' ? S.anim : it.anim; const p = t - it.t0, q = it.t1 - t, dur = it.t1 - it.t0;
   const inS = Math.max(0.1, Number(it.inSec) || 0.45); const EZ = TEXT_EASE[it.ease] || ease; const k = EZ(p / inS); const outS = Math.max(0.1, Number(it.outSec) || 0.3); const qo = it.out && it.out !== 'fade' && it.out !== 'none' ? 1 - cl(q / outS) : 0; /* 0 → 1 while it leaves */
   const out = anim === 'none' && !it.out ? 1 : it.out === 'none' ? 1 : Math.min(1, q / outS); const col = it.color || S.color; const fam = `${FONTS[it.font] || FONTS[S.font]}, AVMukta, AVHind, sans-serif`;
-  const sz = (it.size || 1) * H; const x = (it.x ?? S.x) * W, y = (it.y ?? S.y) * H; let text = String(it.text);
+  const V_ = W < H; /* v1.56.11 a 9:16 video: the text's own size / place there */ const sz = (V_ ? Number(it.sizeV ?? (it.size || 1) * 0.55) : (it.size || 1)) * H; const x = (V_ && it.xV != null ? it.xV : (it.x ?? S.x)) * W, y = (V_ && it.yV != null ? it.yV : (it.y ?? S.y)) * H; let text = String(it.text);
   // entry animation → alpha / scale / offset
   let a = anim === 'none' ? 1 : Math.min(k, out), sc = 1, dx = 0, dy = 0;
   if (anim === 'pop') sc = 0.3 + 0.7 * back(p / 0.35); if (anim === 'bounce') { sc = 0.3 + 0.7 * back(p / 0.4); dy = -Math.abs(Math.sin(p * 5)) * Math.exp(-p * 2.2) * 0.05 * H; }

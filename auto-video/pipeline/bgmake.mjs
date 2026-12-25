@@ -42,18 +42,18 @@ Reply with ONLY JSON: {"floorNear":0.9,"floorFar":0.85,"personHeight":0.45,"time
 
 // desc → saved background (reuses an earlier AI background made for the same description)
 // painters: 'gemini' (Gemini picture models, needs billing on the key) and/or 'free' (Pollinations FLUX, no key)
-export async function makeStoryBackground({ desc, style, time = 'day', key, chain = [], painters = ['gemini', 'free'], onLog = () => {} }) {
+export async function makeStoryBackground({ desc, style, time = 'day', tall = false, key, chain = [], painters = ['gemini', 'free'], onLog = () => {} }) {
   const th = THEMES[style] || THEMES.cartoon2d; const want = String(desc).trim().toLowerCase();
-  for (const id of fs.readdirSync(BG_DIR)) { try { const b = JSON.parse(fs.readFileSync(path.join(BG_DIR, id, 'background.json'), 'utf8')); if (b.ai && b.ai.desc === want && b.ai.style === style && (b.time || 'day') === time) return { bg: b, reused: true }; } catch {} }
-  let img = null, err = null;
-  for (const pt of painters) { try { if (pt === 'gemini') { if (!key) continue; img = await makeImage(key, bgPrompt(desc, style, time), { onLog }); } else img = await makeImageFree(bgPrompt(desc, style, time), { onLog }); break; } catch (e) { err = e; onLog(`${pt === 'gemini' ? 'Gemini' : 'Free painter'}: ${e.message}`); } }
+  for (const id of fs.readdirSync(BG_DIR)) { try { const b = JSON.parse(fs.readFileSync(path.join(BG_DIR, id, 'background.json'), 'utf8')); if (b.ai && b.ai.desc === want && b.ai.style === style && (b.time || 'day') === time && !!b.tall === !!tall) return { bg: b, reused: true }; } catch {} }
+  let img = null, err = null; const P_ = bgPrompt(desc, style, time) + (tall ? ' Tall vertical 9:16 portrait picture: the floor fills the lower part, the main things are in the middle.' : '');
+  for (const pt of painters) { try { if (pt === 'gemini') { if (!key) continue; img = await makeImage(key, P_, { onLog, aspect: tall ? '9:16' : '16:9' }); } else img = await makeImageFree(P_, { onLog, ...(tall ? { width: 1080, height: 1920 } : {}) }); break; } catch (e) { err = e; onLog(`${pt === 'gemini' ? 'Gemini' : 'Free painter'}: ${e.message}`); } }
   if (!img) throw err || new Error('no painter available');
-  let id = 'bg_ai_' + slug(desc), k = 1; while (fs.existsSync(path.join(BG_DIR, id))) id = `bg_ai_${slug(desc)}_${++k}`;
+  let id = 'bg_ai_' + (tall ? 'tall_' : '') + slug(desc), k = 1; while (fs.existsSync(path.join(BG_DIR, id))) id = `bg_ai_${slug(desc)}_${++k}`;
   const ext = /png/.test(img.mime) ? '.png' : '.jpg'; fs.mkdirSync(path.join(BG_DIR, id), { recursive: true }); fs.writeFileSync(path.join(BG_DIR, id, 'image' + ext), Buffer.from(img.b64, 'base64'));
-  const m = await markPicture(chain, img.b64, img.mime, style, onLog);
+  const m = tall ? null : await markPicture(chain, img.b64, img.mime, style, onLog); /* a tall picture uses the tall defaults; seats are added in the editor */
   const words = want.split(/[^a-z]+/).filter((w) => w.length > 3).slice(0, 6);
   const b = { id, name: 'AI: ' + String(desc).slice(0, 60), file: `backgrounds/${id}/image${ext}`, place: m?.place || 'other', time: m?.time && /day|night|evening|morning/.test(m.time) ? m.time : time, indoor: !!m?.indoor,
-    tags: [...(th.tag ? [th.tag] : []), 'ai', ...words], groundNear: m?.groundNear ?? th.near, groundFar: m?.groundFar ?? th.far, heightNear: m?.heightNear ?? th.height, seats: m?.seats || [], ai: { desc: want, style, model: img.model, made: new Date().toISOString() } };
+    tags: [...(th.tag ? [th.tag] : []), 'ai', ...(tall ? ['tall'] : []), ...words], ...(tall ? { tall: true } : {}), groundNear: tall ? 0.9 : m?.groundNear ?? th.near, groundFar: tall ? 0.8 : m?.groundFar ?? th.far, heightNear: tall ? 0.38 : m?.heightNear ?? th.height, seats: m?.seats || [], ai: { desc: want, style, model: img.model, made: new Date().toISOString() } };
   fs.writeFileSync(path.join(BG_DIR, id, 'background.json'), JSON.stringify(b, null, 2));
   return { bg: b, reused: false };
 }

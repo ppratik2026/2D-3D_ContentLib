@@ -22,12 +22,12 @@ export function suggest(folder, len = 45) {
   return picked.sort((x, y) => x.start - y.start);
 }
 
-function assFor({ lines, lang, start, dur, title, font }) {
-  const F = font || (lang === 'hindi' ? 'Mukta' : 'Poppins'); const W = 1080, H = 1920;
+function assFor({ lines, lang, start, dur, title, font, sv = {} }) {
+  const F = font || (lang === 'hindi' ? 'Mukta' : 'Poppins'); const W = 1080, H = 1920; const k = Math.min(2, Math.max(0.6, Number(sv.size) || 1)), mv = Math.round(H * (1 - Math.min(0.92, Math.max(0.3, Number(sv.y) || 0.755)))), bs = sv.box ? '3,4,0' : '1,6,2'; /* v1.56.11 9:16 subtitle size / height / dark box */
   const head = ['[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '', '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Sub,${F},78,${hex('#ffffff')},${hex('#ffffff')},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,2,2,70,70,470,1`,
-    `Style: Name,${F},56,${hex('#ffd166')},${hex('#ffd166')},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,5,2,2,70,70,600,1`,
+    `Style: Sub,${F},${Math.round(78 * k)},${hex('#ffffff')},${hex('#ffffff')},${sv.box ? '&H66000000' : '&H00000000'},&H64000000,-1,0,0,0,100,100,0,0,${bs},2,70,70,${mv},1`,
+    `Style: Name,${F},${Math.round(56 * k)},${hex('#ffd166')},${hex('#ffd166')},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,5,2,2,70,70,${mv + Math.round(130 * k)},1`,
     `Style: Title,${F},84,${hex('#ffd400')},${hex('#ffd400')},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,3,8,60,60,170,1`,
     '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'];
   const ev = []; if (title) ev.push(`Dialogue: 0,${tc(0)},${tc(dur)},Title,,0,0,0,,${clean(title)}`);
@@ -49,8 +49,8 @@ export function followExpr(segs) { if (!(segs || []).some((g) => g.x != null && 
 // v1.54.66 a real 9:16 render (picture only, drawn at 1080×1920) + the video's sound + big 9:16 subtitles → shorts/vertical_full_follow.mp4
 export async function verticalFromRaw({ ffmpegPath, folder, raw, onProgress = () => {} }) {
   const src = sourceOf(folder, true); const dir = path.join(folder, 'shorts'); fs.mkdirSync(dir, { recursive: true }); const out = path.join(dir, 'vertical_full_follow.mp4');
-  const S = loadSubs(folder); const ass = path.join(dir, 'short.ass'); const dur = 36000;
-  fs.writeFileSync(ass, assFor({ lines: S.lines, lang: S.style?.lang || 'hinglish', start: 0, dur, title: '', font: S.style?.font }));
+  const S = loadSubs(folder); const ass = path.join(dir, 'short.ass'); const dur = 36000; let sv = {}; try { sv = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')).edits?.render?.subV || {}; } catch {}
+  fs.writeFileSync(ass, assFor({ lines: S.lines, lang: S.style?.lang || 'hinglish', start: 0, dur, title: '', font: S.style?.font, sv }));
   const total = Number(S.duration) || 0;
   await new Promise((ok, fail) => { const p = spawn(ffmpegPath, ['-y', '-i', raw, '-i', src, '-filter_complex', `[0:v]ass='${escF(ass)}':fontsdir='${escF(FONTS_DIR)}'[v]`, '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out], { cwd: dir });
     let err = ''; p.stderr.on('data', (d) => { const s = String(d); err = (err + s).slice(-2000); const m = s.match(/time=(\d+):(\d+):(\d+\.\d+)/); if (m && total) onProgress(Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / total)); });

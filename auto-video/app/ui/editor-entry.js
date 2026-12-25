@@ -13,7 +13,7 @@ window.AVChalk = CHALK; /* v1.54.57 the room builder draws with the same code as
 let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
 let E = null;
-window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), setVert: (on) => !!E?.eng.setVert?.(on),
+window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamAt: (t) => E?.eng.vcamAt?.(t) ?? null, setVert: (on) => !!E?.eng.setVert?.(on),
   grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, faceList: FACE_LIST, lookDirs: LOOK_DIRS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   storyTimes: (tl, sc) => storyTimes(tl, sc),
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },

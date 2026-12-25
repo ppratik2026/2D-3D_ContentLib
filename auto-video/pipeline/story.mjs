@@ -26,7 +26,10 @@ const LANG_RULE = {
 };
 export const sys = (language = 'hinglish') => `${SYSTEM}\n${LANG_RULE[language] || LANG_RULE.hinglish}`;
 // characters that must be used as they are (picked from the library, or the series cast)
-function castRule(fixed = [], plan = {}) { const lead = plan.lead && fixed.find((c) => c.id === plan.lead || c.castId === plan.lead);
+/* v1.56.11 a 9:16-only video: few people per scene, so all fit in the tall frame */
+const vertRule = (plan = {}) => (plan.vertical ? '\nThis is a VERTICAL 9:16 video (YouTube Shorts / Reels): keep at most 3 characters in each scene (2 is best), keep them close together, and keep scenes short and punchy with a hook in the first seconds.' : '');
+function castRule(fixed = [], plan = {}) { return castRule0(fixed, plan) + vertRule(plan); }
+function castRule0(fixed = [], plan = {}) { const lead = plan.lead && fixed.find((c) => c.id === plan.lead || c.castId === plan.lead);
   const roles = `${lead ? `\nThe MAIN character (the hero the story follows from start to end) is ${lead.name} (id "${lead.id}").` : plan.mains ? '\nCreate the main character (the hero) yourself so that it fits the genre.' : ''}${plan.mains ? `\nThe story has exactly ${plan.mains} main character${plan.mains > 1 ? 's' : ''} with big roles (the hero included); every other character is a small side role that the genre needs (e.g. crime: inspector, constable, witness; family drama: parents, relatives).` : ''}`;
   if (!fixed.length) return roles;
   if (plan.only) return roles + `\nUse EXACTLY these characters (no other named characters; unnamed crowd is fine). Keep their ids, names, gender, age and role:\n${fixed.map((c) => `- ${JSON.stringify(Object.fromEntries(Object.entries(c).filter(([k]) => !['castId', 'voice'].includes(k))))}`).join('\n')}`;

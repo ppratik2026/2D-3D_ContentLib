@@ -60,7 +60,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
 
   // backgrounds (cover-fit into 16:9; mirrored repeat so chases can scroll them)
   const tl_ = new THREE.TextureLoader(); const bgTex = {}, fit = {}; const TALLS = new Set(Object.values(tl.edits?.bgTall || {})), tallFit = {}; const KT = (9 / 16) / AR; const sqx = (x) => 0.5 + (x - 0.5) * KT;
-  const BGI = (sc) => { if (vMode) { const id = tl.edits?.bgTall?.[sc.index]; if (id && tallFit[id] && bgTex[id]) return id; } return sc.background; }; const tallOn = (sc) => BGI(sc) !== sc.background; /* v1.56.10 9:16 only: this scene's own tall picture */
+  const BGI = (sc) => { if (vMode) { const id = tl.edits?.bgTall?.[sc.index]; if (id && tallFit[id] && bgTex[id]) return id; } return sc.background; }; const tallOn = (sc) => BGI(sc) !== sc.background; const POS = (sc) => (vMode && tl.edits?.posV?.[sc.index]) || tl.edits?.pos?.[sc.index]; /* v1.56.11 where people stand: its own copy for 9:16 */ /* v1.56.10 9:16 only: this scene's own tall picture */
   // big pictures (4K) are scaled to 2560 px wide: the video is 1280×720 and long films can use many backgrounds (GPU memory)
   const loadBg = async (u) => { const img = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => fail(new Error('background not found: ' + u)); i.src = u; });
     let src = img; if (img.width > 2560) { const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round((img.height * 2560) / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
@@ -166,11 +166,11 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         else if (ty === 'snow') { const s_ = 0.006 + r3 * 0.005; m.scale.set(s_, s_, 1); m.position.set(wrap(r2 * AR + Math.sin(t * 0.8 + i) * 0.02 - pan * 0.4, AR), 1.05 - wrap(t * 0.07 * sp + r1, 1.15), 46); } } } }
 
   const B0 = (sc) => tl.backgrounds?.[BGI(sc)] || { groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
-  const bgEdit = (sc) => { const e = (vMode ? tl.edits?.bgV : tl.edits?.bg)?.[sc.index]; return e && (Math.abs((Number(e.zoom) || 1) - 1) > 0.001 || e.dx || e.dy) ? { z: Math.min(2.5, Math.max(0.4, Number(e.zoom) || 1)), /* v1.56.8 smaller than 1 too */ dx: Number(e.dx) || 0, dy: Number(e.dy) || 0 } : null; };
+  const bgEdit = (sc) => { const e = (vMode ? tl.edits?.bgV : tl.edits?.bg)?.[sc.index]; return e && (Math.abs((Number(e.zoom) || 1) - 1) > 0.001 || e.dx || e.dy || (e.people && Math.abs(e.people - 1) > 0.001) || e.gn != null || e.gf != null) ? { z: Math.min(2.5, Math.max(0.4, Number(e.zoom) || 1)), /* v1.56.8 smaller than 1 too */ dx: Number(e.dx) || 0, dy: Number(e.dy) || 0, p: Math.min(2, Math.max(0.4, Number(e.people) || 1)), gn: e.gn != null ? +e.gn : null, gf: e.gf != null ? +e.gf : null } : null; }; /* v1.56.11 + people size and the floor lines */
   const bCache = new Map();
-  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = (vMode ? 'v' : 'h') + sc.index + '|' + BGI(sc) + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
+  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = (vMode ? 'v' : 'h') + sc.index + '|' + BGI(sc) + '|' + e.z + '|' + e.dx + '|' + e.dy + '|' + e.p + '|' + e.gn + '|' + e.gf; if (bCache.has(key)) return bCache.get(key);
     const tx = (x) => (x - 0.5) * e.z + 0.5 + e.dx, ty = (y) => (y == null ? y : (y - 0.5) * e.z + 0.5 + e.dy);
-    const b = { ...b0, groundNear: ty(b0.groundNear), groundFar: ty(b0.groundFar), heightNear: b0.heightNear * e.z, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}), ...(m.cx0 != null ? { cx0: tx(m.cx0), cx1: tx(m.cx1) } : {}) })) };
+    const gN = e.gn ?? ty(b0.groundNear), gF = Math.min(gN - 0.02, e.gf ?? ty(b0.groundFar)); const b = { ...b0, groundNear: gN, groundFar: gF, heightNear: b0.heightNear * e.z * e.p, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}), ...(m.cx0 != null ? { cx0: tx(m.cx0), cx1: tx(m.cx1) } : {}) })) };
     bCache.set(key, b); return b; };
   const marks = (b) => [...(b.seats || []).map((m, i) => ({ type: 'seat', ...m, i })), ...(b.builder ? propSpots(b.builder).map((m, i) => ({ ...m, i: 900 + i })) : [])]; /* v1.54.61 + where to stand at the fridge / stove / TV */
   const farScaleOf = (b) => Math.max(0.45, 1 - (b.groundNear - b.groundFar) * 1.9);
@@ -373,6 +373,10 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     const p = { b, ms, ev, vkeys, akeys, chase, involved, inside, anchor, sp, parked }; plan.set(sc, p); return p;
   }
   const PARK = { x: 0.8, row: 1 }; const VSCALE = 0.85;
+  /* v1.56.11 the 9:16 window per scene: follow who talks (the export's own path), stay in the middle, or keep everyone in */
+  let vcamLast = null; function vcamX(sc, S, t) { if (tallOn(sc)) return 0.5; const m = tl.edits?.vcam?.[sc.index]; if (m === 'center') return 0.5; if (m !== 'both') return null;
+    const xs = Object.values(S.C).filter((c) => c.visible && !c.inV && c.x > -0.05 && c.x < 1.05).map((c) => c.x); if (!xs.length) return 0.5; const cx = (Math.min(...xs) + Math.max(...xs)) / 2; let f = Math.max(0, Math.min(1, (cx - 0.158) / 0.684));
+    if (vcamLast && vcamLast.sc === sc.index && t > vcamLast.t && t - vcamLast.t < 0.2) f = vcamLast.f + (f - vcamLast.f) * 0.15; vcamLast = { sc: sc.index, t, f }; return f; }
   const AR_ = AR; function stateAt(sc, t) { const TQ = tallOn(sc); const AR = TQ ? AR_ * KT : AR_; /* v1.56.10 a tall 9:16 picture: people are placed as if the picture were the whole world, then put inside the middle window */
     const p = planOf(sc); const b = p.b;
     const C = {}, V = {}; let scroll = 0, chasing = null, shake = 0, crowd = { mood: null, count: 0 }, baraat = null; const A = {}; const FX = { fires: [], booms: [], game: null, splash: [] }; const links = {};
@@ -384,7 +388,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
       C[id] = { visible: sc.initial.includes(id), x: an ? an.x : s.x, row: s.row, home: s, feetY: an ? an.y : null, face: s.x < 0.5 ? 1 : -1, walk: 0, run: 0, sit: an && SIT_TYPES.has(an.type) ? 1 : 0, lie: 0, anchor: an || null, inV: null, inK: 0, cuffed: false, grab: null, struggle: 0 };
       if (an && an.type === 'bed') C[id].lie = 1;
       if (p.inside[id]) { C[id].inV = p.inside[id]; C[id].inK = 1; C[id].visible = false; }
-      const pe = tl.edits?.pos?.[sc.index]?.[id]; if (pe && !p.inside[id]) { const cc = C[id]; // timeline editor: where this person is at the start of the scene
+      const pe = POS(sc)?.[id]; if (pe && !p.inside[id]) { const cc = C[id]; // timeline editor: where this person is at the start of the scene
         if (pe.seat != null && pe.seat >= 0) { const m = p.ms[pe.seat]; if (m) { cc.anchor = m; cc.x = m.x; cc.feetY = m.y; cc.sit = SIT_TYPES.has(m.type) ? 1 : 0; cc.lie = m.type === 'bed' ? 1 : 0; } }
         else { if (pe.seat === -1) { cc.anchor = null; cc.feetY = null; cc.sit = 0; cc.lie = 0; } if (pe.seat === -2) { cc.anchor = null; cc.feetY = null; cc.sit = 1; cc.lie = 0; } /* sitting right here (no seat in the picture) */ if (pe.x != null) { cc.x = pe.x; cc.edX = true; } if (pe.row != null) cc.row = pe.row; cc.home = { x: cc.x, row: cc.row }; }
         if (pe.face) cc.face = pe.face; if (pe.hidden) cc.visible = false; }
@@ -720,7 +724,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   function renderAt(t) {
     if (tl.flat) flattenScene();
     const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[BGI(sc)] || null; if (bgMat.map !== tex && !(curLayer && curLayer.id === BGI(sc) && bgMat.map === curLayer.tex[0])) { bgMat.map = tex; bgMat.needsUpdate = true; }
-    const S = stateAt(sc, t); if (VIEW && tallOn(sc)) VIEW.x = 0.5;
+    const S = stateAt(sc, t); if (VIEW) { const vx = vcamX(sc, S, t); if (vx != null) VIEW.x = vx; }
     if (tex) { const f = fit[BGI(sc)]; tex.offset.x = f.ox + S.scroll * f.rx; }
     drawFore(sc);
     for (const [id, g] of Object.entries(coverGroups)) g.visible = id === BGI(sc);
@@ -748,7 +752,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         else if (m.open) { // riders sit on top: no clipping; hips on the seat, ride pose
           const hip = a.hipY * (s * 1.7 * (a.height / 1.7) / a.height) * 0.94; py = 1 - fy + lerp(0, seat[1] * s - hip, c.inK) + (v.bob ? Math.abs(Math.sin(t * 17)) * 0.004 : 0); pz = zOf(fy) - 0.4 + lerp(0.6, 0.05, c.inK) * s; c.sit = 0; c.ride = c.inK; c.pillion = c.inV.seat > 0; c.rideType = m.type;
         } else clip.constant = -(1 - fy + (v.alt || 0) + (m.floor ?? 0.36) * s); }
-      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? (c.anchor.quilt ? heightAt(b, b.groundNear) / 1.7 : ((c.anchor.w || 0.3) * AR * 0.8) / 1.7) : heightAt(b, fy) / 1.7; /* a built bed: the sleeper keeps their own size */ px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa && c.sit > 0.05 && !c.lie) { const u = sc_ * 1.7 * Math.min(1, c.sit); px += (Number(pa.sdx) || 0) * u * (c.face || 1); py += (Number(pa.sdy) || 0) * u; } } /* v1.54.29 seat adjust: forward / back, up / down */
+      else { const fy = c.feetY ?? rowY(b, c.row); sc_ = c.anchor && c.anchor.type === 'bed' ? (c.anchor.quilt ? heightAt(b, b.groundNear) / 1.7 : ((c.anchor.w || 0.3) * AR * 0.8) / 1.7) : heightAt(b, fy) / 1.7; /* a built bed: the sleeper keeps their own size */ px = c.x * AR; py = 1 - fy; pz = zOf(fy); sh.visible = c.lie < 0.5; const pa = POS(sc)?.[id]; if (pa && c.sit > 0.05 && !c.lie) { const u = sc_ * 1.7 * Math.min(1, c.sit); px += (Number(pa.sdx) || 0) * u * (c.face || 1); py += (Number(pa.sdy) || 0) * u; } } /* v1.54.29 seat adjust: forward / back, up / down */
       if (c.swim && !c.inV) { py -= 0.02 * sc_ * 1.7; if (sc.weather !== 'underwater') clip.constant = -(py + 0.13 * sc_); else py += 0.12; }
       if (c.jump) py += c.jump * 0.05 * sc_ * 1.7; if (S.FX.moving && !c.walk) py += Math.abs(Math.sin(t * 9 + px * 7)) * 0.0025;
       if (sc.weather === 'underwater' && !c.inV) { py += 0.01 + Math.sin(t * 1.3 + px * 5) * 0.006; }
@@ -832,7 +836,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         if (together && pz.w > 0.02 && poseTurn(pz, sc, t) == null && !pp.back) { pp.yaw = lerp(pp.yaw, 0, Math.min(1, pz.w)); }
         if (pz.facing && (pz.w > 0.5 || (pz.facing === 'front' && pz.w > 0.02)) && poseTurn(pz, sc, t) == null) { if (pz.facing === 'back') { pp.back = true; pp.yaw = 0; } else if (pz.facing === 'front') { pp.back = false; pp.yaw = lerp(pp.yaw, 0, Math.min(1, pz.w)); if (!pz.gaze && !pz.look && pz.w > 0.5) pp.look = null; } /* v1.54.40 facing the camera: the face looks at the camera too, not round at the speaker */ else { pp.back = false; pp.yaw = (pz.facing === 'right' ? 1 : -1) * FACE; } } } }
       if (pp.pose?.gaze && pp.pose.w > 0.3 && actors[pp.pose.gaze] && vis.includes(pp.pose.gaze)) { pp.look = headPos(actors[pp.pose.gaze]).clone(); if (!c.walk && !c.run && poseTurn(pp.pose, sc, t) == null && !pp.pose.facing) { pp.back = false; pp.yaw = (st[pp.pose.gaze].x > c.x ? 1 : -1) * Math.abs(pp.yaw || FACE); } } /* v1.26 eyes follow a person */
-      { const pa = tl.edits?.pos?.[sc.index]?.[id]; if (pa?.slean && c.sit > 0.05) pp.seatLean = Number(pa.slean) * Math.min(1, c.sit); } /* v1.54.29 leaning back on the seat */ { const ch_ = a.ch || {}, pz_ = pp.pose; let fg = Number(ch_.feet) || 0, hg = Number(ch_.hands) || 0; if (pz_ && pz_.w > 0) { const w_ = Math.min(1, pz_.w); if (pz_.feet != null) fg = lerp(fg, Number(pz_.feet) || 0, w_); if (pz_.hands_gap != null) hg = lerp(hg, Number(pz_.hands_gap) || 0, w_); } if (fg) pp.feetGap = fg; if (hg) pp.handGap = hg; } /* v1.54.41 gap between the feet / hands: the person's own setting, a pose can change it */
+      { const pa = POS(sc)?.[id]; if (pa?.slean && c.sit > 0.05) pp.seatLean = Number(pa.slean) * Math.min(1, c.sit); } /* v1.54.29 leaning back on the seat */ { const ch_ = a.ch || {}, pz_ = pp.pose; let fg = Number(ch_.feet) || 0, hg = Number(ch_.hands) || 0; if (pz_ && pz_.w > 0) { const w_ = Math.min(1, pz_.w); if (pz_.feet != null) fg = lerp(fg, Number(pz_.feet) || 0, w_); if (pz_.hands_gap != null) hg = lerp(hg, Number(pz_.hands_gap) || 0, w_); } if (fg) pp.feetGap = fg; if (hg) pp.handGap = hg; } /* v1.54.41 gap between the feet / hands: the person's own setting, a pose can change it */
       for (const h_ of holdsNow(sc, t)) { if (h_.who === id) { if (h_.hand === 'B') pp.carryB = h_.reach || 1; else pp.carryF = h_.reach || 1; } }
       if (a.flat) flatExtras(id, c, a, pp, t, S);
       if (pp.pose && (pp.pose.armF || pp.pose.armB)) { if (pp.pose.armF) pp.holdF = null; if (pp.pose.armB) pp.holdB = null; }
@@ -1095,5 +1099,5 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { tallAt: (t) => tallOn(sceneAt(t)), setVert: (on) => { if (VIEW || !!on === vMode) return false; vMode = !!on; invalidate(); return true; }, setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { vcamAt: (t) => { const sc = sceneAt(t); if (!tallOn(sc) && !['center', 'both'].includes(tl.edits?.vcam?.[sc.index])) return null; return vcamX(sc, stateAt(sc, t), t); }, tallAt: (t) => tallOn(sceneAt(t)), setVert: (on) => { if (VIEW || !!on === vMode) return false; vMode = !!on; invalidate(); return true; }, setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

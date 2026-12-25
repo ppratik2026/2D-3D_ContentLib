@@ -616,6 +616,18 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.11 — Everything for the 9:16 video set on its own
+
+Tick **▯ 9:16 view** under the preview: whatever you change then is only for the tall video; the 16:9 video stays as it was.
+- **People's places**: drag people (or seat them) in 9:16 view and those places are kept only for the tall video. The first time, it starts from the 16:9 places.
+- **People size** and the **floor lines** (green front line, blue back line) are in 🏞 Background → 📐 size box, saved per shape like the background zoom.
+- **9:16 subtitles**: Export → ▯ 9:16 subtitles: size, height and a dark box behind the words. The editor's 9:16 view shows them the same way as the export.
+- **Safe zone**: tick “Safe zone” next to “9:16 view” to see where YouTube Shorts / Reels put the channel name, the buttons and the caption. Keep faces and words out of the red parts.
+- **9:16 camera per scene** (Scene panel): Follow who is talking (as before), Stay in the middle, or Keep everyone in.
+- **Text / titles**: in 9:16 view, drag a text to give it its own 9:16 place; “▯ 9:16 size” sets its size there.
+- **AI stories** made only as 9:16 keep at most 3 people in a scene. With “new backgrounds”, the AI paints tall 9:16 pictures (the 16:9 copy uses the closest existing background).
+- **Shorts check**: the Export panel says if the video is longer than 3:00 (then it is not a Short). Uploading a tall video of 3:00 or less adds #shorts to the title, description and tags.
+
 ## v1.56.10 — A tall picture only for the 9:16 video
 
 - Editor → 🏞 Background → **▯ 9:16 picture (only for the tall video)**: 📤 Upload a 9:16 picture (best 1080 × 1920), or pick one you uploaded before. ✕ Use the normal background takes it off.
