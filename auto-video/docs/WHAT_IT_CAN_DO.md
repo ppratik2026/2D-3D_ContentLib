@@ -616,6 +616,12 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.8 — Background size in every shape (9:16 too)
+
+- Editor → 🏞 Background → **📐 Background size & position**: ➖ Smaller / ➕ Bigger / ↺ Normal buttons and sliders for size (50%–200%), left / right and up / down. The same sliders are in the scene panel on the right.
+- Works in 16:9 and 9:16. The seats, sofa spots and floor move with the picture, so people still sit and stand in the right place.
+- Smaller than 100% (new): fits more of the room in the tall 9:16 picture; the empty edges are filled with a soft, darker copy of the same picture.
+
 ## v1.56.7 — Big groups stop cleanly
 
 - A group of 3+ walks in already in the order they will stand, a comfortable step apart, and each one stops right on their own spot: no turning round, no sideways or backwards shuffle at the end.
