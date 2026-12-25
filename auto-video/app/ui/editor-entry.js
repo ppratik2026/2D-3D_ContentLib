@@ -12,12 +12,13 @@ window.AVChalk = CHALK; /* v1.54.57 the room builder draws with the same code as
 
 let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
-let E = null;
+let E = null; let QK = 1; /* v1.56.13 preview sharpness: 1 = full; less while playing / dragging so it stays smooth */
 window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamAt: (t) => E?.eng.vcamAt?.(t) ?? null, setVert: (on) => !!E?.eng.setVert?.(on),
   grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, faceList: FACE_LIST, lookDirs: LOOK_DIRS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   storyTimes: (tl, sc) => storyTimes(tl, sc),
+  quality(k) { QK = k; E?.eng.setScale?.(k); }, getQuality: () => QK,
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
-  async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url }); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
+  async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url, live: true }); eng.setScale?.(QK); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
   pick: (nx, ny) => E?.eng.pick?.(nx, ny) || null,
   pickFurn: (nx, ny) => (E?.eng.pickFurn ? E.eng.pickFurn(nx, ny) : -1),

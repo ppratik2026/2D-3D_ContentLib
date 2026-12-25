@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.13 — Smoother studio
+- **Play:** the preview draws at lower sharpness while playing when the PC can't keep up (checked twice a second, from 100% down to 35%) and is fully sharp again the moment you pause. It starts at the sharpness that was smooth last time.
+- **Less work each frame:** the clock is drawn on a small canvas, the playhead and the 9:16 window move by transform, the time slider is updated 8 times a second, and marks and pose handles are skipped while playing. The 9:16 window follows the speaker at the same speed on slow and fast PCs.
+- **Dragging:** while you drag a person in the preview, the time slider or any slider, frames are drawn at most once per screen refresh at 60% sharpness, then sharp again when you let go. The side panel waits until you stop scrubbing.
+- **3D:** the first frame of a scene with many people no longer freezes for seconds (measured 13 s → 2.8 s with 7 people, on a PC without a graphics card).
+- **Autosave** waits while you play or drag.
+- Measured without a graphics card (software drawing): flat 2D play 10.7 → 16.7 frames a second; 9:16 view 14 frames a second. A PC with a graphics card is faster.
+
 ## v1.56.12 — 9:16 videos of any length
 
 - A 9:16 video can be as long as you like (the story length goes up to 120 min, as for 16:9). Nothing is cut at 1 or 3 minutes.

@@ -20,12 +20,14 @@ import { emphAt, talkKind, startle } from './acting.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
 export async function createEngine(o) { const e = await createEngineRaw(o); const r = e.renderAt; e.renderAt = (t) => r(warpTime(o.tl, t)); return e; }
-async function createEngineRaw({ canvas, width, height, tl, url, view = null }) {
+/* v1.56.13 three.js works out a moving (skinned) body's size by moving every point of it on the CPU, once per body: with 7 people that is ~900k points and froze the first frame of a scene for seconds. The size is only used to sort what is drawn first (these bodies are never culled), and three never updates it later anyway, so the body's resting size is used instead: same order, no freeze */
+{ const P_ = THREE.SkinnedMesh.prototype; if (!P_.__vmFastBS) { P_.__vmFastBS = true; P_.computeBoundingSphere = function () { const g = this.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); this.boundingSphere = (this.boundingSphere || new THREE.Sphere()).copy(g.boundingSphere); this.boundingSphere.radius *= 1.5; }; } }
+async function createEngineRaw({ canvas, width, height, tl, url, view = null, live = false }) {
   /* v1.54.66 a real 9:16 render: the picture is the same 16:9 world, but only a 9:16 window of it is drawn, at full 1080×1920 sharpness, and the window slides to whoever talks */ const VIEW = view ? { w: view.w, h: view.h, fw: Math.round(view.h * width / height), x: 0.5 } : null; const toView = (c) => { if (VIEW) c.setViewOffset(VIEW.fw, VIEW.h, Math.round(VIEW.x * (VIEW.fw - VIEW.w)), 0, VIEW.w, VIEW.h); };
-  if (tl.mode === 'stage') return createStageEngine({ canvas, width, height, tl, url, view });
+  if (tl.mode === 'stage') return createStageEngine({ canvas, width, height, tl, url, view, live });
   const style = tl.style; const realistic = style === 'realistic';
   const perf = tl.perf || {};
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.aa !== false, preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.aa !== false, preserveDrawingBuffer: !live }); /* v1.56.13 the editor copies the picture straight after drawing it: no need to keep the buffer */
   renderer.setPixelRatio(perf.scale || 1); renderer.setSize(VIEW ? VIEW.w : width, VIEW ? VIEW.h : height, false);
   renderer.shadowMap.enabled = perf.shadows !== false; renderer.shadowMap.type = realistic ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = realistic ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -319,5 +321,5 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null }) 
   function floorScreen(x, z) { const v = new THREE.Vector3(x, 0, z).project(_grabCam || camera); return { nx: (v.x + 1) / 2, ny: (1 - v.y) / 2 }; }
   let _grabCam = null; /* the camera when the piece was grabbed: the auto camera follows the people (and so the chair) while dragging, so the mouse maths uses the camera from the start */
   function floorAt(nx, ny, h, grab) { _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, grab && _grabCam ? _grabCam : camera); const p = new THREE.Vector3(); _fl.constant = -(h == null ? 0 : h); const ok = _ray.ray.intersectPlane(_fl, p); _fl.constant = 0; return ok && p.distanceTo((grab && _grabCam ? _grabCam : camera).position) < 40 ? { x: p.x, z: p.z } : null; }
-  return { setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  return { setScale: (k) => { const r = (perf.scale || 1) * Math.max(0.25, Math.min(1, k)); if (Math.abs(renderer.getPixelRatio() - r) > 0.01) renderer.setPixelRatio(r); }, /* v1.56.13 the editor draws smaller while playing / dragging */ setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }
