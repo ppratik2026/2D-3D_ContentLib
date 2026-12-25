@@ -3,6 +3,13 @@
 The story AI uses these automatically. You can also write them yourself in a pasted story.
 
 
+
+## v1.61.0 — Vehicles in the editor
+- Edit tab → "🚗 Vehicle in this scene" (2D styles): pick car, taxi, police jeep, ambulance, van or auto, a colour, and where it is parked.
+- Buttons for the chosen person at the playhead: Get in, Drive away, Drive in, Get out, Horn. Drive away / Get out use the vehicle that person got into.
+- Door and engine sounds come with the moves.
+- Flat 2D people sit higher in the car so their shoulders show.
+
 ## v1.60.0 — Car: driver looks right
 - 2D styles (Stickman, Flat, Bean): taller car cabin, so the driver's head, shoulders and arms show in the window.
 - New steering wheel and dashboard; the driver's hands hold the wheel and it turns a little while driving.
