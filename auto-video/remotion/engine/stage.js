@@ -45,7 +45,7 @@ const ROLE = [
 ];
 
 export async function createStageEngine({ canvas, width, height, tl, url, view = null }) {
-  const perf = tl.perf || {}; const AR = width / height; /* v1.54.66 a real 9:16 render: the picture is the same 16:9 world, but only a 9:16 window of it is drawn, at full 1080×1920 sharpness, and the window slides to whoever talks */ const VIEW = view ? { w: view.w, h: view.h, fw: Math.round(view.h * width / height), x: 0.5 } : null; const toView = (c) => { if (VIEW) c.setViewOffset(VIEW.fw, VIEW.h, Math.round(VIEW.x * (VIEW.fw - VIEW.w)), 0, VIEW.w, VIEW.h); };
+  const perf = tl.perf || {}; const AR = width / height; /* v1.54.66 a real 9:16 render: the picture is the same 16:9 world, but only a 9:16 window of it is drawn, at full 1080×1920 sharpness, and the window slides to whoever talks */ const VIEW = view ? { w: view.w, h: view.h, fw: Math.round(view.h * width / height), x: 0.5 } : null; let vMode = !!VIEW; /* v1.56.9 9:16 has its own background size / position (edits.bgV) */ const toView = (c) => { if (VIEW) c.setViewOffset(VIEW.fw, VIEW.h, Math.round(VIEW.x * (VIEW.fw - VIEW.w)), 0, VIEW.w, VIEW.h); };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: perf.aa !== false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(perf.scale || 1); renderer.setSize(VIEW ? VIEW.w : width, VIEW ? VIEW.h : height, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
   renderer.localClippingEnabled = true;
@@ -163,9 +163,9 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         else if (ty === 'snow') { const s_ = 0.006 + r3 * 0.005; m.scale.set(s_, s_, 1); m.position.set(wrap(r2 * AR + Math.sin(t * 0.8 + i) * 0.02 - pan * 0.4, AR), 1.05 - wrap(t * 0.07 * sp + r1, 1.15), 46); } } } }
 
   const B0 = (sc) => tl.backgrounds?.[sc.background] || { groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
-  const bgEdit = (sc) => { const e = tl.edits?.bg?.[sc.index]; return e && (Math.abs((Number(e.zoom) || 1) - 1) > 0.001 || e.dx || e.dy) ? { z: Math.min(2.5, Math.max(0.4, Number(e.zoom) || 1)), /* v1.56.8 smaller than 1 too */ dx: Number(e.dx) || 0, dy: Number(e.dy) || 0 } : null; };
+  const bgEdit = (sc) => { const e = (vMode ? tl.edits?.bgV : tl.edits?.bg)?.[sc.index]; return e && (Math.abs((Number(e.zoom) || 1) - 1) > 0.001 || e.dx || e.dy) ? { z: Math.min(2.5, Math.max(0.4, Number(e.zoom) || 1)), /* v1.56.8 smaller than 1 too */ dx: Number(e.dx) || 0, dy: Number(e.dy) || 0 } : null; };
   const bCache = new Map();
-  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = sc.index + '|' + sc.background + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
+  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = (vMode ? 'v' : 'h') + sc.index + '|' + sc.background + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
     const tx = (x) => (x - 0.5) * e.z + 0.5 + e.dx, ty = (y) => (y == null ? y : (y - 0.5) * e.z + 0.5 + e.dy);
     const b = { ...b0, groundNear: ty(b0.groundNear), groundFar: ty(b0.groundFar), heightNear: b0.heightNear * e.z, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}), ...(m.cx0 != null ? { cx0: tx(m.cx0), cx1: tx(m.cx1) } : {}) })) };
     bCache.set(key, b); return b; };
@@ -1091,5 +1091,5 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { setVert: (on) => { if (VIEW || !!on === vMode) return false; vMode = !!on; invalidate(); return true; }, setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

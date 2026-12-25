@@ -616,6 +616,13 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.9 — 16:9 and 9:16 kept apart; the 9:16 video is the main file
+
+- Background size & position is now saved **separately** for ▭ 16:9 and ▯ 9:16. With "9:16 view" ticked under the preview you set the tall video; untick it to set the wide one. The box title says which one you are changing.
+- A 9:16-only video: the tall video is now copied next to final.mp4 as **final_9x16.mp4**. "Open folder" selects it, the Dashboard and Library show it, and YouTube upload sends it.
+- The finished job in the queue has a **▶ Play** button (▶ Play ▯ 9:16 for tall videos).
+- Old 9:16-only projects: the size you set before becomes the 9:16 setting.
+
 ## v1.56.8 — Background size in every shape (9:16 too)
 
 - Editor → 🏞 Background → **📐 Background size & position**: ➖ Smaller / ➕ Bigger / ↺ Normal buttons and sliders for size (50%–200%), left / right and up / down. The same sliders are in the scene panel on the right.

@@ -168,7 +168,7 @@ async function pump() {
     STAGES.forEach((k) => (job.stages[k].state = 'done'));
     Object.assign(job, { status: 'done', folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
     try { const T = JSON.parse(fs.readFileSync(path.join(r.folder, 'timeline.json'), 'utf8')); if (T.edits?.render?.vertical) { const only = T.edits.render.shape === '9:16'; job.status = 'running'; job.msg = 'Making the 9:16 video…'; broadcast(true); let lastB = 0; const vr = await verticalOrCopy(r.folder, (p, label) => { job.progress = p; job.msg = `${label || 'Making the 9:16 video'} ${Math.round(p * 100)}%`; if (Date.now() - lastB > 1000) { lastB = Date.now(); broadcast(); } }); job.status = 'done'; job.progress = 1;
-      try { fs.writeFileSync(path.join(r.folder, 'shape.json'), JSON.stringify({ shape: only ? '9:16' : 'both' })); } catch {} if (only && typeof vr === 'string') { job.file16 = job.file; job.file = vr; job.msg = 'Done — ▯ 9:16 video'; } else job.msg = 'Done — ▭ 16:9 + ▯ 9:16 videos'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
+      try { fs.writeFileSync(path.join(r.folder, 'shape.json'), JSON.stringify({ shape: only ? '9:16' : 'both' })); } catch {} if (typeof vr === 'string') putVertTop(r.folder, vr); if (only && typeof vr === 'string') { job.file16 = job.file; job.file = path.join(r.folder, 'final_9x16.mp4'); job.msg = 'Done — ▯ 9:16 video'; } else job.msg = 'Done — ▭ 16:9 + ▯ 9:16 videos'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
   } catch (e) {
     if (job.run !== myRun) return;
     const msg = String(e.message || e);
@@ -244,6 +244,9 @@ function serve() {
 }
 
 // ---------- UI IPC ----------
+/* v1.56.9 a 9:16-only video: its tall file is "the video" everywhere (folder, Dashboard, YouTube); a copy sits next to final.mp4 as final_9x16.mp4 */
+function vertMain(folder) { try { if (JSON.parse(fs.readFileSync(path.join(folder, 'shape.json'), 'utf8')).shape !== '9:16') return null; const top = path.join(folder, 'final_9x16.mp4'); if (fs.existsSync(top)) return top; const sd = path.join(folder, 'shorts'); const vf = fs.existsSync(sd) ? fs.readdirSync(sd).find((f) => /^vertical_full.*\.mp4$/.test(f)) : null; return vf ? path.join(sd, vf) : null; } catch { return null; } }
+function putVertTop(folder, vr) { const top = path.join(folder, 'final_9x16.mp4'); try { fs.rmSync(top, { force: true }); try { fs.linkSync(vr, top); } catch { fs.copyFileSync(vr, top); } return top; } catch { return vr; } }
 function libraryList() {
   if (!fs.existsSync(OUTPUT)) return [];
   return fs.readdirSync(OUTPUT).filter((d) => !d.startsWith('.') && fs.existsSync(path.join(OUTPUT, d, 'final.mp4'))).map((d) => {
@@ -362,7 +365,7 @@ const H = {
   'yt:disconnect': () => { const s = readSettings(); if (s.youtube) { delete s.youtube.token; delete s.youtube.channel; } writeSettings(s); return H['yt:status'](); },
   'yt:upload': async (o, e) => { const y = readSettings().youtube || {}; if (!dec(y.token)) throw new Error('Connect your YouTube channel in Settings → YouTube first.'); const folder = vDir(o.dir);
     const token = await yt.accessToken({ clientId: y.clientId, clientSecret: dec(y.secret), refreshToken: dec(y.token) }); e.sender.send('busy', { title: 'Uploading to YouTube', label: 'Uploading…', i: 0, n: 100 });
-    try { const r = await yt.upload({ token, file: path.join(folder, 'final.mp4'), meta: o.meta, onProgress: (p) => e.sender.send('busy', { title: 'Uploading to YouTube', label: `Uploading ${Math.round(p * 100)}%`, i: Math.round(p * 100), n: 100 }) });
+    try { const r = await yt.upload({ token, file: vertMain(folder) || path.join(folder, 'final.mp4'), meta: o.meta, onProgress: (p) => e.sender.send('busy', { title: 'Uploading to YouTube', label: `Uploading ${Math.round(p * 100)}%`, i: Math.round(p * 100), n: 100 }) });
       let thumb = null; const jpg = path.join(folder, 'thumbnail.jpg'); if (o.thumb !== false && fs.existsSync(jpg)) { try { await yt.setThumbnail({ token, videoId: r.id, jpg }); thumb = 'set'; } catch (err) { thumb = err.message; } }
       const info = { id: r.id, url: `https://youtu.be/${r.id}`, at: new Date().toISOString(), publishAt: o.meta.publishAt || null, privacy: o.meta.publishAt ? 'scheduled' : o.meta.privacy, thumb }; fs.writeFileSync(path.join(folder, 'youtube_uploaded.json'), JSON.stringify(info, null, 2)); return info; }
     finally { e.sender.send('busy', null); } },
@@ -537,7 +540,7 @@ const H = {
     try { const bf = path.join(f, 'brand.json'); if (fs.existsSync(bf)) await brandLib.applyBrand({ ffmpegPath, file: path.join(f, 'final.mp4'), brand: JSON.parse(fs.readFileSync(bf, 'utf8')), duration: dur, onProgress: (p) => e.sender.send('subs:progress', p) }); } catch (err) { console.warn(err); } /* the re-burned video gets the logo / intro / outro again */
     return { ok: true, burned: true }; },
   'subs:default': (style) => { const s = readSettings(); s.subStyle = style; writeSettings(s); return true; },
-  'library:open': (dir) => shell.openPath(dir ? path.join(OUTPUT, dir) : OUTPUT),
+  'library:open': (dir) => { const v = dir ? vertMain(path.join(OUTPUT, dir)) : null; if (v) { shell.showItemInFolder(v); return ''; } return shell.openPath(dir ? path.join(OUTPUT, dir) : OUTPUT); },
   // v1.45: ✏️ edit a finished video again — a new editable copy (same story, voices, your editor changes); the old video stays
   'library:reedit': async (dir) => { const src = path.join(OUTPUT, path.basename(String(dir))); const rd = (f) => { try { return JSON.parse(fs.readFileSync(path.join(src, f), 'utf8')); } catch { return null; } };
     const pj = rd('project.vmedit.json'); const story = pj?.story || rd('story.json'), tl = pj?.timeline || rd('timeline.json'); if (!story || !tl) throw new Error('This video was made before editing was saved with it — it cannot be opened in the editor.');
