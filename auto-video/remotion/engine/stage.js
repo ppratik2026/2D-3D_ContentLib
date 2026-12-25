@@ -394,6 +394,9 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     const grpForm = (G, dir, dx, r0) => { /* v1.54.47 the formation of people walking together, from the editor's gap settings (edits.groupGap[scene]) */
       const GG = tl.edits?.groupGap?.[sc.index] || {}; const dr = Number(GG.depth ?? 0.19), sd = Number(GG.side ?? 0);
       if (GG.shape === 'v') { const rk = G.i === 0 ? 0 : Math.ceil(G.i / 2) * (G.i % 2 ? 1 : -1); const mid = Math.min(Math.max(r0, Math.ceil((G.n - 1) / 2) * dr), 0.92 - Math.ceil((G.n - 1) / 2) * dr); return { row: Math.max(0, mid + rk * dr), offA: -dir * Math.abs(rk) * dx * Math.max(0.35, Math.abs(sd) || 0.6) }; } /* leader in front, the others behind on both sides */
+      if (G.n >= 3 && GG.side == null && GG.depth == null) { /* v1.56.6 a big group (3+): a loose line across the picture, each one a little deeper and half a body apart, a small zig-zag so nobody hides anybody */
+        const d3 = Math.min(0.12, 0.6 / (G.n - 1)), rT = Math.min(r0, Math.max(0, 0.9 - (G.n - 1) * d3)); const zz = (G.i % 2 ? 0.08 : -0.08) * dx;
+        return { row: rT + G.i * d3, offA: dir * (((G.n - 1) / 2 - G.i) * dx * 0.62 + zz) }; }
       const rTop = Math.min(r0, Math.max(0, 0.92 - (G.n - 1) * dr)); return { row: rTop + G.i * dr, offA: dir * G.i * dx * sd }; };
     const gapOf = (cc) => (0.5 * heightAt(b, feet(cc))) / AR; // one comfortable step apart
     function applyLinks() { for (const [f, l] of Object.entries(links)) { const L = C[l.to], F = C[f]; if (!L || !F) continue; L.linkLead = { id: f, mode: l.mode }; F.link = { id: l.to, mode: l.mode };
@@ -446,7 +449,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
             const GG = tl.edits?.groupGap?.[sc.index] || {}; const { row, offA } = grpForm(G, dir, dx, r0); c.row = row;
             let lx = cx; const half = ((G.n - 1) / 2) * dx * Number(tl.edits?.groupGap?.[sc.index]?.spread ?? 1); if (lx - half < 0.08) lx = 0.08 + half; if (lx + half > 0.92) lx = 0.92 - half;
             /* walking: the formation the editor chose (side by side by default) */ const spr = Number(GG.spread ?? 1); const offS = dir * ((G.n - 1) / 2 - G.i) * dx * spr; /* standing: a little apart so nobody hides anybody */
-            go(c, xs, lx, false); c.x += lerp(offA, offS, sm(0.72, 1, k)); c.walkDist = (Math.abs(lx - xs) * k * AR) / Math.max(0.05, hh / 1.7); c.inGroup = !done ? G.lead : null; if (done) c.home = { x: lx + offS, row }; c.leaving = !done; break; }
+            go(c, xs, lx, false); c.x += lerp(offA, offS, sm(0.72, 1, k)); c.walkDist = (Math.abs(lx - xs) * k * AR) / Math.max(0.05, hh / 1.7) + (G.n >= 3 ? G.i * 0.29 : 0); c.inGroup = !done ? G.lead : null; if (done) c.home = { x: lx + offS, row }; c.leaving = !done; break; }
           { const dm = lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 in through the door of a built room: it opens, they step in, it closes behind them */
             const q1 = 0.26, kd = Math.min(1, k / q1); (FX.doors ||= {})[dm.id] = Math.max(FX.doors[dm.id] || 0, sm(0, 0.3, kd) * (1 - sm(q1 + 0.12, q1 + 0.26, k)));
             if (k < q1) { c.x = dm.x; c.feetY = lerp(dm.y - 0.03, dm.y, sm(0.3, 1, kd)); c.fade = 1 - sm(0.25, 0.75, kd); c.walk = 1; c.face = c.home.x >= dm.x ? 1 : -1; c.walkDist = kd * 0.8; }
@@ -457,14 +460,14 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
           if (e._grp && e._grp.n > 1) { /* v1.54.47 people who leave together: they gather into the same formation as when walking in, then walk out side by side, in step */
             const G = e._grp; const gk = G.ids.join(',') + '@' + e.t0; const S0 = (grpStart[gk] ||= G.ids.map((id) => { const o = C[id]; return o ? { x: o.x, row: o.row ?? 0, fy: o.feetY } : { x: 0.5, row: 0 }; }));
             const me = S0[G.i]; const gx0 = S0.reduce((a_, o) => a_ + o.x, 0) / S0.length; const r0 = Math.min(...S0.map((o) => o.row)); const dir = gx0 < 0.5 ? -1 : 1; const hh = heightAt(b, rowY(b, r0)); const dx = ((tl.bean ? 0.62 : 0.42) * hh) / AR;
-            const FM = G.ids.map((_, i) => grpForm({ ...G, i }, dir, dx, r0)); const { row, offA } = FM[G.i]; const span = (G.n + 1) * dx; const xe = dir > 0 ? 1.1 + span : -0.1 - span;
+            const rk = G.n >= 3 ? (() => { const o_ = S0.map((o, i) => [o.x * dir, i]).sort((p_, q_) => q_[0] - p_[0]); const r_ = []; o_.forEach(([, i], j) => { r_[i] = j; }); return r_; })() : null; /* v1.56.6 a big group: the one nearest the way out walks in front */ const FM = G.ids.map((_, i) => grpForm({ ...G, i: rk ? rk[i] : i }, dir, dx, r0)); const { row, offA } = FM[G.i]; const span = (G.n + 1) * dx; const xe = dir > 0 ? 1.1 + span : -0.1 - span;
             /* the meeting point is where the one nearest the door already is: nobody walks backwards, the one in front waits for the others */
             const gx = dir > 0 ? Math.max(...S0.map((o, i) => o.x - FM[i].offA)) : Math.min(...S0.map((o, i) => o.x - FM[i].offA));
             const dAll = S0.map((o, i) => Math.abs(gx + FM[i].offA - o.x)); const dMax = Math.max(...dAll), dB = Math.abs(xe - gx); const tA = Math.min(0.5, Math.max(0.12, dMax / Math.max(0.001, dMax + dB)));
             free(c); c.feetY = null; c.leaving = true; const kA = sm(0, tA, k), kB = sm(tA, 1, k); const ax = gx + offA; const run = e.kind === 'run_exit';
             const dA = dAll[G.i]; const wd = (d_) => (d_ * AR) / Math.max(0.05, hh / 1.7);
             if (kB <= 0) { c.x = lerp(me.x, ax, kA); c.row = lerp(me.row, row, kA); if (kA < 1 && dA > 0.004) { c.face = dir; c[run ? 'run' : 'walk'] = 1; } else { c.face = dir; c.walk = c.run = 0; } /* the one in front turns to the door and waits */ c.walkDist = wd(dA * kA); }
-            else { c.row = row; c.x = lerp(ax, xe + offA, kB); c.face = dir; c[run ? 'run' : 'walk'] = done ? 0 : 1; c.walkDist = lerp(wd(dA), 0, sm(tA, tA + 0.12, k)) + wd(dB * kB); /* steps fall into time with the others */ }
+            else { c.row = row; c.x = lerp(ax, xe + offA, kB); c.face = dir; c[run ? 'run' : 'walk'] = done ? 0 : 1; c.walkDist = lerp(wd(dA), 0, sm(tA, tA + 0.12, k)) + wd(dB * kB) + (G.n >= 3 ? G.i * 0.29 : 0); /* steps fall into time with the others */ }
             c.inGroup = !done ? G.lead : null; if (done) c.visible = false; break; }
           { const dm = e.kind === 'exit' && lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 out through the door of a built room: walk to it, it opens, through, it closes */
             c.leaving = true; const x0 = c.x, y0 = feet(c); free(c); const q1 = Math.min(0.7, Math.max(0.3, Math.abs(dm.x - x0) * 1.6)); const wd0 = (Math.abs(dm.x - x0) * AR) / Math.max(0.05, heightAt(b, dm.y) / 1.7);

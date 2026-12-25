@@ -98,7 +98,12 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null }) 
   function evOf(sc) { const acts = (tl.edits?.acts || []).filter((a) => a.scene === sc.index && sc.cast.includes(a.char)); const hid = (tl.edits?.hideEvents || []).filter((k) => k.startsWith(sc.index + '|')); const base = storyEvents(tl, sc); /* v1.54.44 hidden / moved story actions, together-entries */ if (!acts.length) return MV.expand(sc, base, sc.end); const key = JSON.stringify(hid) + JSON.stringify(tl.edits?.evMoves || {}) + JSON.stringify(tl.edits?.soloEnter || {}) + (tl.edits?.groupWalk === false) + JSON.stringify(acts); const c = evCache.get(sc.index); if (c?.key === key) return c.ev;
     const ev = [...base, ...acts.map((a) => ({ kind: MOVE.has(a.name) ? a.name : 'gesture', name: a.name, char: a.char, t0: spanOf(tl, sc, a)[0], t1: Math.max(spanOf(tl, sc, a)[0] + 0.4, spanOf(tl, sc, a)[1]), target: a.target || null, speed: a.speed, react: a.react }))].sort((x, y) => x.t0 - y.t0); const ev2 = MV.expand(sc, ev, sc.end); evCache.set(sc.index, { key, ev: ev2 }); return ev2; }
   const faceAt = (sc, id, t) => { let f = null; for (const x of tl.edits?.faces || []) if (x.scene === sc.index && x.char === id && t >= spanOf(tl, sc, x)[0] && t < spanOf(tl, sc, x)[1]) f = x; return f; };
-  function slotOf0(sc, id) { const S = sets[sc.location]; const i = sc.cast.indexOf(id); return S.slots[(i < 0 ? 0 : i) % S.slots.length]; }
+  function slotOf0(sc, id) { const S = sets[sc.location]; const i0 = sc.cast.indexOf(id); const i = i0 < 0 ? 0 : i0; const n = sc.cast.length;
+    if (n <= S.slots.length) return S.slots[i % S.slots.length];
+    /* v1.56.6 more people than the place has spots: everybody stands in one loose line across the place (a small zig-zag), nobody on top of anybody */
+    const L = S.slots.map((q) => q.stand); const cx = L.reduce((a_, q) => a_ + q.pos.x, 0) / L.length, cz = L.reduce((a_, q) => a_ + q.pos.z, 0) / L.length; const yw = Math.atan2(L.reduce((a_, q) => a_ + Math.sin(q.yaw), 0), L.reduce((a_, q) => a_ + Math.cos(q.yaw), 0));
+    const sp = Math.min(0.85, 5.6 / Math.max(1, n - 1)); const base = S.slots[i % S.slots.length];
+    return { stand: { pos: V3(cx + (i - (n - 1) / 2) * sp, 0, cz + (i % 2 ? -0.35 : 0.1)), yaw: yw * 0.5 }, seat: base.seat }; }
   // v1.54.51 your own furniture in front of a picture (editor → Background → Your furniture): sc.picFurn = [{ type, x, z, rot, scale, color, who, who2 }]
   // a person given a seat (or, with no names set, the cast in order) sits there; with the 3D furniture off, the others stand
   const furnG = new THREE.Group(); scene.add(furnG); let furnKey = null; const seatCache = new Map();
@@ -127,8 +132,10 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null }) 
       if (t < e.t0) break;
       const k = Math.min(1, (t - e.t0) / (e.t1 - e.t0)), done = t >= e.t1;
       const walkTo = (from, to, run) => { const p = from.clone().lerp(to, done ? 1 : k); const d = to.clone().sub(from); st.pos = p; if (!done && d.lengthSq() > 1e-4) { st.yaw = Math.atan2(d.x, d.z); st[run ? 'run' : 'walk'] = 1; } else { st.walk = st.run = 0; } };
-      if (e.kind === 'enter') { st.visible = true; st.sit = 0; walkTo(S.entrance.pos, slot.stand.pos); if (done) st.yaw = slot.stand.yaw; }
-      else if (e.kind === 'exit' || e.kind === 'run_exit') { const from = st.pos.clone(); st.sit = 0; walkTo(from, S.entrance.pos, e.kind === 'run_exit'); if (done) st.visible = false; }
+      /* v1.56.6 people who come in / leave together: side by side across the way, a little zig-zag, not all out of one spot */
+      const gOff = (to) => { const G = e._grp; if (!G || G.n < 2) return S.entrance.pos; const d = to.clone().sub(S.entrance.pos).setY(0); if (d.lengthSq() < 1e-4) return S.entrance.pos; d.normalize(); const pr = new THREE.Vector3(-d.z, 0, d.x); return S.entrance.pos.clone().addScaledVector(pr, ((G.n - 1) / 2 - G.i) * 0.62).addScaledVector(d, -(G.i % 2) * 0.35); };
+      if (e.kind === 'enter') { st.visible = true; st.sit = 0; walkTo(gOff(slot.stand.pos), slot.stand.pos); if (done) st.yaw = slot.stand.yaw; }
+      else if (e.kind === 'exit' || e.kind === 'run_exit') { const from = st.pos.clone(); st.sit = 0; walkTo(from, gOff(from), e.kind === 'run_exit'); if (done) st.visible = false; }
       else if (e.kind === 'walk_to') { const tgt = e.target && actors[e.target] ? bodyState(sc, e.target, e.t0).pos : slot.stand.pos; const from = st.pos.clone(); const to = tgt.clone().add(from.clone().sub(tgt).setY(0).normalize().multiplyScalar(0.85)); st.sit = 0; walkTo(from, to); if (done) { const d = tgt.clone().sub(to); st.yaw = Math.atan2(d.x, d.z); } }
       else if (e.kind === 'sit' && slot.seat) { const from = st.pos.clone(); const app = slot.stand.pos; const dW = Math.hypot(from.x - app.x, from.z - app.z);
         if (dW > 0.35 && st.sit < 0.05) { /* v1.54.52 far from the seat: walk to it first, turn, then sit (before: slid to the seat) */ const wt = dW / 1.25, u = t - e.t0;

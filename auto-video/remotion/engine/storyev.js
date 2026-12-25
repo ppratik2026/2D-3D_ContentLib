@@ -43,7 +43,7 @@ export function storyEvents(tl, sc) {
   for (const o of out) { if (!GK.has(o.kind) || !sc.cast.includes(o.char)) continue; const i = idx.get(o); const g = i != null ? grpOf.get(i) : extra.get(o); if (!g) continue; if (i != null && M[pre + i] && g[0] !== i) continue; (byG.get(g) || byG.set(g, []).get(g)).push(o); }
   const groups = [...byG.values()].filter((g) => g.length > 1);
   const rep = new Map();
-  for (const g of groups) { const t0 = g[0].t0; const d = Math.max(...g.map((x) => (x.t1 ?? x.t0 + 2.4) - x.t0)); const ids = g.map((x) => x.char);
+  for (const g of groups) { const t0 = g[0].t0; const d = Math.max(...g.map((x) => (x.t1 ?? x.t0 + 2.4) - x.t0), g.length >= 3 ? 1.8 + 0.4 * g.length : 0); /* v1.56.6 a big group needs a little more time to walk in / out without rushing */ const ids = g.map((x) => x.char);
     g.forEach((x, i) => rep.set(x, { ...x, t0, t1: t0 + d, _grp: { ids, i, n: g.length, lead: ids[0] } })); }
   const ev = (rep.size ? out.map((e) => rep.get(e) || e) : out).slice().sort((x, y) => x.t0 - y.t0);
   const times = new Map(); for (const [o, i] of idx) { const r = rep.get(o) || o; times.set(i, { t0: r.t0, t1: r.t1 ?? r.t0 + 1, grp: r._grp ? r._grp.n : 0 }); }

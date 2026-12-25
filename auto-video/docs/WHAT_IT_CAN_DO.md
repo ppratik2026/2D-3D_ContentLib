@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.6 — Big groups walk together (5–8 people)
+
+- **3 or more people who come in / leave together** now walk in one loose line, half a body apart, each a little deeper into the picture with a small zig-zag — not all on top of each other. Their feet are out of step, like real people.
+- **Leaving:** the one nearest the way out walks in front, and a big group gets a little more time, so nobody rushes or waits frozen.
+- **3D:** people who walk in together start side by side; when a place has fewer standing spots than people, everybody stands in one line across the place.
+- **AI stories and scripts:** up to 8 people in one scene (was 6).
+- The editor's group gap settings (Group gap) still win when you set them.
+
 ## v1.56.5 — High-five, slip and get up, saree and bags, punchline zoom
 
 - **Two-person moves in stories too:** handshake, 🙌 high_five (new: hands meet up high, "TAALI!"), shoulder_hand, pranam_feet, hug — AI stories and scripts can use them, and they are in the editor's "Two people" list.

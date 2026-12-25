@@ -108,7 +108,7 @@ function normalizeOutline(o, totalSec) {
   o.scenes = (o.scenes || []).filter(Boolean).map((s) => ({
     location: LOCATIONS[s.location] ? s.location : 'street', time_of_day: TIMES_OF_DAY.includes(s.time_of_day) ? s.time_of_day : 'day',
     background: s.background ? String(s.background) : '', weather: ['rain', 'storm', 'fog', 'wind', 'snow', 'underwater'].includes(s.weather) ? s.weather : 'none',
-    present: (Array.isArray(s.present) ? s.present : []).map((x) => matchId(x, o.characters)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).slice(0, 6),
+    present: (Array.isArray(s.present) ? s.present : []).map((x) => matchId(x, o.characters)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8),
     ...(s.decor && /^(diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi)$/i.test(String(s.decor)) ? { decor: String(s.decor).toLowerCase() } : {}), /* v1.54.60 the decor reaches the video */
     summary: String(s.summary || ''), seconds: Math.max(12, Number(s.seconds) || 30) }));
   if (!o.scenes.length) throw new Error('Gemini returned no scenes');
@@ -153,7 +153,7 @@ export function normalizeBeats(beats, chars, sc) {
       out.push(a);
     }
   }
-  if (!sc.present.length) sc.present = [...new Set(out.map((b) => b.char).filter((c) => c && c !== 'narrator'))].slice(0, 6);
+  if (!sc.present.length) sc.present = [...new Set(out.map((b) => b.char).filter((c) => c && c !== 'narrator'))].slice(0, 8);
   // anyone who speaks must be in the scene
   sc.unsupported = [...new Set(unsupported)];
   const arrives = (id) => out.some((x) => x.type === 'action' && ((x.action === 'enter' && x.char === id) || (['drive_in', 'car_chase'].includes(x.action) && (x.char === id || x.with?.includes(id) || x.chasers?.includes(id))) || (x.action === 'foot_chase' && (x.char === id || x.chasers?.includes(id)))));
