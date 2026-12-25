@@ -2,7 +2,7 @@
 // black hips, long thin legs, big black shoes, black hands with fingers (point, open palm, V, thumbs up …),
 // and a big open laughing mouth. Same parts as the other flat actors, so poseFlat animates it (walk, talk, faces, poses).
 import * as THREE from 'three';
-import { mat, INK, shade, circle, pill, bar, addPattern } from './flat.js';
+import { mat, INK, shade, circle, pill, bar, addPattern, patOpt } from './flat.js';
 import { lookOf } from './stick.js';
 
 export function createStick2Actor(scene, ch) {
@@ -30,10 +30,10 @@ export function createStick2Actor(scene, ch) {
     const g = new THREE.Group(); const ol = new THREE.Mesh(new THREE.ShapeGeometry(S(ow), 10), mat(INK)); ol.position.z = z; const fl = new THREE.Mesh(new THREE.ShapeGeometry(S(0), 10), mat(col)); fl.position.z = z + 0.001; g.add(ol, fl); return g; };
   const sw = kid ? 150 : 178;
   if (L.clothes === 'none') { const st = bar(lw, (hipH + shirtH + 10) * u, INK, -0.001); st.position.y = (hipH + shirtH) * u / 2; torso.add(st); }
-  else { const long = L.clothes === 'kurta' ? 70 : 0; { const tg = tee(L.shirt, sw * u, (sw + 10 + long * 0.25) * u, (shirtH + long) * u, (hipH - long) * u, 0.008); torso.add(tg); if (ch.top_pattern && ch.top_pattern !== 'none') { const ink = new THREE.Color(INK); addPattern(tg, ch.top_pattern, sw * u * 0.33, (m) => m.material.color.equals(ink)); } } /* v1.58 shirt pattern on the stickman too */
+  else { const long = L.clothes === 'kurta' ? 70 : 0; { const tg = tee(L.shirt, sw * u, (sw + 10 + long * 0.25) * u, (shirtH + long) * u, (hipH - long) * u, 0.008); torso.add(tg); if (ch.top_pattern && ch.top_pattern !== 'none') { const ink = new THREE.Color(INK); addPattern(tg, ch.top_pattern, sw * u * 0.33, (m) => m.material.color.equals(ink), patOpt(ch, 'top')); } } /* v1.58 shirt pattern on the stickman too */
     if (L.clothes === 'kurta') { const pk = bar(5 * u, 80 * u, shade(L.shirt, 0.7), 0.011); pk.position.set(0, (hipH + shirtH - 50) * u, 0); torso.add(pk); }
     if (L.clothes === 'dress') { const t0 = (sw + 10) / 2, t1 = t0 + (saree ? 46 : 70), hh = saree ? legPx * 0.78 : 150; const S = (o) => new THREE.Shape([new THREE.Vector2((-t0 - o) * u, (6 + o) * u), new THREE.Vector2((t0 + o) * u, (6 + o) * u), new THREE.Vector2((t1 + o) * u, (-hh - o) * u), new THREE.Vector2((-t1 - o) * u, (-hh - o) * u)]);
-      const sk = new THREE.Group(); const ln = new THREE.Mesh(new THREE.ShapeGeometry(S(6)), mat(INK)); ln.position.z = -0.002; const fl = new THREE.Mesh(new THREE.ShapeGeometry(S(0)), mat(L.shirt)); sk.add(ln, fl); if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(fl, ch.top_pattern, sw * u * 0.33); sk.position.set(0, hipY + (hipH + 6) * u, 0.045); body.add(sk); a._skirt = sk; a._step = 0.85; } }
+      const sk = new THREE.Group(); const ln = new THREE.Mesh(new THREE.ShapeGeometry(S(6)), mat(INK)); ln.position.z = -0.002; const fl = new THREE.Mesh(new THREE.ShapeGeometry(S(0)), mat(L.shirt)); sk.add(ln, fl); if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(fl, ch.top_pattern, sw * u * 0.33, null, patOpt(ch, 'top')); sk.position.set(0, hipY + (hipH + 6) * u, 0.045); body.add(sk); a._skirt = sk; a._step = 0.85; } }
   // v1.56.5 saree pallu across the chest, school bag / sling bag
   if (saree) { const pc = shade(L.shirt, 0.6); const pl = pill(64 * u, shirtH * 1.08 * u, pc, ow, 0.013, 12 * u); pl.rotation.z = -0.55; pl.position.set(-sw * 0.06 * u, (hipH + shirtH * 0.52) * u, 0); torso.add(pl); const bd = bar(9 * u, shirtH * 1.02 * u, '#f2c230', 0.0135); bd.rotation.z = -0.55; bd.position.set(-sw * 0.06 * u + 20 * u, (hipH + shirtH * 0.52) * u + 12 * u, 0); torso.add(bd); }
   { const bagT = ch.bag || 'none', bagC = /^#[0-9a-f]{6}$/i.test(ch.bag_color || '') ? ch.bag_color : '#6b3e22';

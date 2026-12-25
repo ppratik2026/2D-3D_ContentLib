@@ -7,7 +7,7 @@ import { armTarget, faceFx, DOODLE_ADD, POSE_PRESETS } from './pose.js';
 import { setMarks, faceDoodles } from './marks.js';
 import { actingOf, saccade } from './acting.js';
 
-export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar, addPattern };
+export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar, addPattern, patOpt };
 const SKINS = ['#f1c79a', '#e5b07e', '#d79d6c', '#f6d2b0', '#c98d5e', '#eab98c'];
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 const mat = (c) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), side: THREE.DoubleSide }); m.userData.outlineParameters = { visible: false }; return m; };
@@ -37,7 +37,17 @@ function patTex(p) { if (PAT[p] !== undefined) return PAT[p]; if (typeof documen
   else return (PAT[p] = null);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return (PAT[p] = t); }
 const PAT_SIZE = { flowers: 2.4, leaves: 2.4, stars: 2.2, bandhani: 1.7, diamonds: 1.4, zigzag: 1.5, plaid: 2.2 }; /* v1.58 motifs need a bigger tile to read */
-function addPattern(root, p, per, skip) { const t = p && p !== 'none' ? patTex(p) : null; if (!t) return; root.traverse((m) => { if (!m.isMesh || !m.material || (skip && skip(m))) return; const tt = t.clone(); tt.needsUpdate = true; const sz = PAT_SIZE[p] || 1; tt.repeat.set(1 / (per * sz), 1 / (per * sz)); m.material.map = tt; m.material.needsUpdate = true; }); }
+// v1.58.1 a pattern in its own colour: the tile is painted in the cloth colour with the design in the chosen colour (the mesh then shows the tile as it is)
+const hexRGB = (h) => { const s = String(h || '').replace('#', ''); return s.length === 6 ? [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16)) : null; };
+function patTex2(p, cloth, c2) { const key = p + '|' + cloth + '|' + c2; if (PAT[key] !== undefined) return PAT[key]; const base = patTex(p); const A = hexRGB(cloth), B = hexRGB(c2); if (!base || !A || !B) return (PAT[key] = null);
+  const src = base.image, N = src.width, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); x.drawImage(src, 0, 0); const im = x.getImageData(0, 0, N, N), d = im.data;
+  const L = new Float32Array(N * N), hist = new Map(); for (let i = 0; i < N * N; i++) { const l = Math.round((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3); L[i] = l; hist.set(l, (hist.get(l) || 0) + 1); }
+  let bg = 255, bc = -1; for (const [l, c] of hist) if (c > bc) { bc = c; bg = l; } let mx = 1; for (let i = 0; i < N * N; i++) mx = Math.max(mx, Math.abs(L[i] - bg));
+  for (let i = 0; i < N * N; i++) { const w = Math.abs(L[i] - bg) / mx; for (let k = 0; k < 3; k++) d[i * 4 + k] = Math.round(A[k] * (1 - w) + B[k] * w); d[i * 4 + 3] = 255; } x.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return (PAT[key] = t); }
+function addPattern(root, p, per, skip, opt = {}) { const t = p && p !== 'none' ? patTex(p) : null; if (!t) return; const sz = (PAT_SIZE[p] || 1) * (Number(opt.size) || 1);
+  root.traverse((m) => { if (!m.isMesh || !m.material || (skip && skip(m))) return; let tt = null; if (opt.color) { const t2 = patTex2(p, '#' + m.material.color.getHexString(), opt.color); if (t2) { tt = t2.clone(); m.material.color.set('#ffffff'); } } tt ||= t.clone(); tt.needsUpdate = true; tt.repeat.set(1 / (per * sz), 1 / (per * sz)); m.material.map = tt; m.material.needsUpdate = true; }); }
+const patOpt = (ch, part) => ({ color: /^#[0-9a-f]{6}$/i.test(ch?.[part + '_pattern_color'] || '') ? ch[part + '_pattern_color'] : null, size: { small: 0.6, big: 1.6 }[ch?.pattern_size] || 1 });
 const bar = (w, h, color, z = 0) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(rrect(w, h, Math.min(w, h) / 2), 6), mat(color)); m.position.z = z; return m; };
 
 function outfit(ch) { // colours and extras from the role
@@ -100,7 +110,7 @@ export function createFlatActor(scene, ch, tex) { if (ch && ch.age === 'baby') c
   const legColor = O.robe ? INK : userLeg ? ch.bottom_color : O.legs !== INK ? O.legs : fem ? '#3b3b48' : ch.bottom_color || '#2f3a4f'; const lw = 0.068 * k;
   const legB = mkLimb(thigh, shin, lw, shade(legColor, 0.68), -0.03, null, true), legF = mkLimb(thigh, shin, lw, legColor, 0.03, null, true);
   legB.top.position.set(-0.05 * k, hipY, -0.03); legF.top.position.set(0.05 * k, hipY, 0.03); body.add(legB.top, legF.top);
-  if (!O.robe && ch.bottom_pattern && ch.bottom_pattern !== 'none') { const sc = new THREE.Color(ch.shoes_color || INK); for (const L of [legB, legF]) addPattern(L.top, ch.bottom_pattern, 0.055 * k, (m) => m.material.color.equals(sc)); } /* v1.54.29 pants pattern */
+  if (!O.robe && ch.bottom_pattern && ch.bottom_pattern !== 'none') { const sc = new THREE.Color(ch.shoes_color || INK); for (const L of [legB, legF]) addPattern(L.top, ch.bottom_pattern, 0.055 * k, (m) => m.material.color.equals(sc), patOpt(ch, 'bottom')); } /* v1.54.29 pants pattern */
   const armW = 0.056 * k; const sleeve = O.coat || O.top;
   const armB = mkLimb(armU, armL, armW, O.robe ? INK : INK, -0.05, skin, false), armF = mkLimb(armU, armL, armW, INK, 0.06, skin, false);
   for (const arm of [armB, armF]) { arm.hand = arm.end.children[0]; arm.hands = {}; const fing = (len, ang, x = 0, wd = 0.024) => { const g = new THREE.Group(); g.rotation.z = ang; const f = pill(wd * k, len, skin, 0.012, -0.001); f.position.set(x, -len / 2 - 0.02 * k, 0); g.add(f); return g; }; /* v1.54.16 hand shapes */
@@ -117,7 +127,7 @@ export function createFlatActor(scene, ch, tex) { if (ch && ch.age === 'baby') c
   // torso
   const torso = new THREE.Group(); torso.position.set(0, hipY + torsoH / 2 - 0.01, 0); body.add(torso);
   const tH = O.robe ? torsoH + legLen * 0.55 : O.kurta ? torsoH + legLen * 0.32 : torsoH; const tY = O.robe ? -legLen * 0.27 : O.kurta ? -legLen * 0.16 : 0;
-  const t0 = pill(torsoW, tH, O.coat || O.top, 0.02, 0, torsoW * 0.45); t0.position.y = tY; torso.add(t0); if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(t0, ch.top_pattern, 0.07 * k, (m) => m.material.color.equals(new THREE.Color(INK))); /* v1.54.29 shirt pattern */
+  const t0 = pill(torsoW, tH, O.coat || O.top, 0.02, 0, torsoW * 0.45); t0.position.y = tY; torso.add(t0); if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(t0, ch.top_pattern, 0.07 * k, (m) => m.material.color.equals(new THREE.Color(INK)), patOpt(ch, 'top')); /* v1.54.29 shirt pattern */
   const deco = new THREE.Group(); torso.add(deco); const torsoMain = torso; { const torso = deco; // front details (hidden in back view)
   if (O.stripes) for (let i = 0; i < 5; i++) { const s = bar(torsoW * 0.92, 0.035 * k, O.stripes, 0.004); s.position.y = -tH / 2 + 0.08 * k + i * 0.08 * k; torso.add(s); }
   if (O.coat) { const inner = pill(torsoW * 0.36, tH * 0.92, O.top, 0.01, 0.005, 0.05); inner.position.y = 0.01; torso.add(inner); }
@@ -285,7 +295,7 @@ function gesture(name, kk, t, ph, P) {
 const lerp = (a, b, k) => a + (b - a) * k;
 // v1.55.1 stickman: every change glides — arms, head tilt, brows and the mouth curve follow their targets with a soft spring (ease in + ease out)
 function stickSmooth(a, t, walking) { const P = a.parts, S = (a._sm ||= { t: null, m: {} }); const dt = S.t == null ? -1 : t - S.t; if (dt !== 0) S.t = t; const snap = dt < 0 || dt > 0.25;
-  const spr = (key, tgt, w) => { let q = S.m[key]; if (!q || snap) { S.m[key] = { x: tgt, v: 0 }; return tgt; } if (dt === 0) return q.x; const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n; for (let i = 0; i < n; i++) { q.v += (w * w * (tgt - q.x) - 2 * w * q.v) * h; q.x += q.v * h; } return q.x; };
+  const spK = a._gsp > 1 ? a._gsp : 1; /* v1.58.1 a fast action: the joints follow faster too */ const spr = (key, tgt, w) => { w *= spK; let q = S.m[key]; if (!q || snap) { S.m[key] = { x: tgt, v: 0 }; return tgt; } if (dt === 0) return q.x; const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n; for (let i = 0; i < n; i++) { q.v += (w * w * (tgt - q.x) - 2 * w * q.v) * h; q.x += q.v * h; } return q.x; };
   const wA = walking ? 40 : 10.5; for (const [nm, A] of [['F', P.armF], ['B', P.armB]]) { A.top.rotation.z = spr('s' + nm, A.top.rotation.z, wA); A.knee.rotation.z = spr('e' + nm, A.knee.rotation.z, wA * 1.15); }
   P.head.rotation.z = spr('ht', P.head.rotation.z, 9); P.brows.forEach((b, i) => { b.rotation.z = spr('br' + i, b.rotation.z, 11); b.position.y = spr('by' + i, b.position.y, 11); });
   const MC = a._mouthC; if (!MC) return; const lineOn = P.smile.visible || (P.smileNeutral && P.smileNeutral.visible);
@@ -394,7 +404,7 @@ export function poseFlat(a, t, st) {
     if (P.humanG && !WS && !run) { const ag_ = a.ch?.age === 'old' ? 0.72 : 1; /* v1.56.5 elders: shorter, slower steps */ const hg = humanGait(dist / legL / (ag_ < 1 ? 0.8 : 1) + (a.id.length % 7) * 0.2, P.thigh / legL); hipF = hg.F.h * ag_; kneeF = -hg.F.k * ag_; hipB = hg.B.h * ag_; kneeB = -hg.B.k * ag_; rollF = -hg.F.r; rollB = -hg.B.r; drop = legL * (1 - hg.hh); gaitP = hg.ph; if (moving) a._hgOn = [hipF, hipB]; } /* v1.55 stickman: the human walk */
     if (!moving) { const q_ = settle_ * settle_; hipF *= q_; kneeF *= q_; hipB *= q_; kneeB *= q_; drop *= q_; rollF *= q_; rollB *= q_; gait = false; } } /* v1.54.36 slowing down at the end of a walk: the stride closes smoothly instead of snapping to standing */ hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat); if (PZ0?.sit === 'floor') { hipF = lerp(hipF, 1.85, pSit); kneeF = lerp(kneeF, -3.45, pSit); hipB = lerp(hipB, 1.62, pSit); kneeB = lerp(kneeB, -3.2, pSit); } if (PZ0?.legs === 'cross' && seat > 0.5) { hipF += 0.4; kneeF -= 0.62; } /* v1.54.21 floor: knees up, shins folded back flat (cross-legged); chair: one thigh over the other, the shin hangs */ /* floor: legs folded; one leg over the other */
   if (P.humanG && seat < 0.5 && !st.lie && !r && !(WS && moving)) { const q = moving ? 0 : 1 - (settle_ > 0.02 ? settle_ * settle_ : 0); if (q > 0) { const fs_ = face === 0 ? 0.45 : 1; hipF += 0.13 * q * fs_; hipB -= 0.12 * q * fs_; kneeF -= 0.03 * q; kneeB -= 0.04 * q; } } /* v1.55 a standing stickman keeps the feet a little apart */
-  const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, t, st.gesture?.ph ?? ((t * 0.5) % 1), P);
+  const gsp = st.gesture?.speed; a._gsp = gsp || 1; const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, gsp ? st.gesture.t0 + (t - st.gesture.t0) * gsp : t, st.gesture?.ph ?? ((t * 0.5) % 1), P); /* v1.58.1 a faster / slower action moves the hands faster / slower */
   if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; }
   if (WS?.wheel && gait && seat < 0.5 && !st.lie) { const ph_ = gaitP * Math.PI * 4; hipF = Math.sin(ph_) * 1.35; hipB = Math.sin(ph_ + Math.PI) * 1.35; kneeF = -0.35 - 0.9 * Math.max(0, Math.cos(ph_)); kneeB = -0.35 - 0.9 * Math.max(0, Math.cos(ph_ + Math.PI)); } /* v1.54.53 wheel legs: a fast circle of legs */
   { const sk = st.skid || 0; if (sk > 0 && seat < 0.5 && !st.lie && face !== 0) { hipF = lerp(hipF, 0.75, sk); kneeF = lerp(kneeF, -0.05, sk); hipB = lerp(hipB, -0.15, sk); kneeB = lerp(kneeB, -0.75, sk); } } /* v1.54.53 skid stop: the front heel digs in */

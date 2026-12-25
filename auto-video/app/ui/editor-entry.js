@@ -29,7 +29,7 @@ window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamA
   toStage: (nx, ny, t) => E?.eng.toStage?.(nx, ny, t) || null,
   info: (t) => E?.eng.editorInfo?.(t) || null,
   invalidate: () => { const p = E?.eng.invalidate?.(); if (p && p.then) p.then((n) => { if (n) window.dispatchEvent(new Event('av:movesready')); }).catch(() => {}); },
-  inspect: (t) => E?.eng.inspect?.(t) || null,
+  inspect: (t) => E?.eng.inspect?.(t) || null, walkPoint: (nx, ny, t) => E?.eng.toStage?.(nx, ny, t) || E?.eng.walkPoint?.(nx, ny, t) || null, charsAt: (t) => { const I = E?.eng.inspect?.(t); return I?.chars?.length ? I.chars : E?.eng.charsXY?.(t) || []; }, /* v1.58.1 walks in 3D rooms too */
   poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
   ambientAuto: (i) => E?.eng.ambientAuto?.(i) || [],
   loadProp: async (f) => (E?.eng.loadProp ? E.eng.loadProp(f) : false),

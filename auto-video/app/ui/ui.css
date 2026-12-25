@@ -371,5 +371,5 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 /* v1.58 walk patterns + move sets */
 #edFloat.mkit{max-width:min(560px,94vw);max-height:90vh;overflow:auto}
 #edFloat .mkrow{display:flex;align-items:center;gap:8px;padding:4px 8px;flex-wrap:wrap}#edFloat .mkrow>b{min-width:58px;font-size:12px;opacity:.8}
-#edFloat .mkrow input{flex:1;min-width:140px}
+#edFloat .mkrow input{flex:1;min-width:140px}#edFloat .mkrow input[type=checkbox]{flex:none;min-width:0;width:auto}
 .mkrow .chips .chip{cursor:pointer}

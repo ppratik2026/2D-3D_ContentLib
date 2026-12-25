@@ -123,6 +123,25 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     for (const id in map) { const st = map[id]; map[id] = { stand: { pos: st.pos.clone().add(st.side || V3(Math.sin(st.yaw) * 0.55, 0, Math.cos(st.yaw) * 0.55)), yaw: st.yaw }, seat: { pos: st.pos.clone(), yaw: st.yaw }, seatH: st.h, user: true }; }
     seatCache.set(sc.index, { key, map }); return map; }
   function slotOf(sc, id) { const m = userSeats(sc); if (m?.[id]) return m[id]; const s0 = slotOf0(sc, id); if (PIC[sc.index] && sc.picKeep === false) return { stand: s0.stand, seat: null }; return s0; }
+  // v1.58.1 the editor's walks (Walk to, Run, path, group, walk patterns) in 3D rooms: x 0..1 = left..right of the floor, row 0..1 = front..back
+  const FLOOR = {};
+  function floorBox(sc) { const k = sc.location; if (FLOOR[k]) return FLOOR[k]; let x0 = -4.2, x1 = 4.2, zf = 2.4, zb = -3.6; const S = sets[k];
+    try { const b = new THREE.Box3().setFromObject(S.group); if (Number.isFinite(b.min.x) && b.max.x - b.min.x > 3) { x0 = Math.max(x0, b.min.x + 0.7); x1 = Math.min(x1, b.max.x - 0.7); zf = Math.min(zf, b.max.z - 0.7); zb = Math.max(zb, b.min.z + 0.7); } } catch {}
+    if (x1 - x0 < 2) { x0 = -2; x1 = 2; } if (zf - zb < 1.5) { zf = 1.5; zb = -1.5; } return (FLOOR[k] = { x0, x1, zf, zb }); }
+  const toWorld = (sc, x, row) => { const f = floorBox(sc); return V3(f.x0 + (f.x1 - f.x0) * x, 0, f.zf + (f.zb - f.zf) * row); };
+  const fromWorld = (sc, p) => { const f = floorBox(sc); return { x: (p.x - f.x0) / (f.x1 - f.x0), row: (p.z - f.zf) / (f.zb - f.zf) }; };
+  const EASE = { smooth: (k) => k * k * (3 - 2 * k), in: (k) => k * k, out: (k) => 1 - (1 - k) * (1 - k) };
+  function editWalks(sc, id, t, st) { const W = (tl.edits?.walks || []).filter((w) => w.scene === sc.index && w.char === id && w.toX != null).sort((a, b) => a.at - b.at); if (!W.length || !st.visible) return;
+    let p = st.pos.clone(), dist = 0, yaw = null, row0 = fromWorld(sc, p).row, pEnd = -9;
+    for (const w of W) { const t0 = sc.start + (Number(w.at) || 0), d = Math.max(0.2, Number(w.dur) || 1);
+      if (t < t0) { if (yaw != null && t0 - pEnd < 0.15) { const to = toWorld(sc, Math.max(-0.08, Math.min(1.08, Number(w.toX))), w.toRow != null ? Math.max(0, Math.min(1, Number(w.toRow))) : row0); if (Math.hypot(to.x - p.x, to.z - p.z) > 0.02) { const y1 = Math.atan2(to.x - p.x, to.z - p.z); yaw += Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)) * 0.5; } } break; } /* v1.58.1 a tiny gap between two parts keeps the half turn */
+      const to = toWorld(sc, Math.max(-0.08, Math.min(1.08, Number(w.toX))), w.toRow != null ? Math.max(0, Math.min(1, Number(w.toRow))) : row0); const L = Math.hypot(to.x - p.x, to.z - p.z); const k = Math.min(1, (t - t0) / d);
+      if (k < 1) { const e = (EASE[w.ease] || ((v) => v))(k); st.pos = p.clone().lerp(to, e); st.sit = 0; if (L > 0.02) { const y1 = Math.atan2(to.x - p.x, to.z - p.z); const wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v)); let yy = y1;
+          if (yaw != null && k < 0.3 && Math.abs(t0 - pEnd) < 0.15) yy = yaw + wrap(y1 - yaw) * (0.5 + 0.5 * (k / 0.3)); /* v1.58.1 smooth corner: half of the turn before the corner, half after */
+          const nx = W[W.indexOf(w) + 1]; if (nx && k > 0.7 && Math.abs(sc.start + (Number(nx.at) || 0) - (t0 + d)) < 0.15) { const to2 = toWorld(sc, Math.max(-0.08, Math.min(1.08, Number(nx.toX))), nx.toRow != null ? Math.max(0, Math.min(1, Number(nx.toRow))) : (w.toRow ?? row0)); if (Math.hypot(to2.x - to.x, to2.z - to.z) > 0.02) { const y2 = Math.atan2(to2.x - to.x, to2.z - to.z); yy = y1 + wrap(y2 - y1) * 0.5 * ((k - 0.7) / 0.3); } }
+          st.yaw = yy; st[w.run ? 'run' : 'walk'] = 1; st.walkDist = dist + L * e; } return; }
+      if (L > 0.02) yaw = Math.atan2(to.x - p.x, to.z - p.z); p = to; dist += L; pEnd = t0 + d; row0 = w.toRow ?? row0; }
+    st.pos = p; st.sit = 0; if (yaw != null) st.yaw = yaw; }
   function bodyState(sc, id, t) {
     const S = sets[sc.location], slot = slotOf(sc, id); const ev = evOf(sc).filter((e) => e.char === id && e.kind !== 'gesture').sort((a, b) => a.t0 - b.t0);
     const firstPosture = ev.find((e) => e.kind === 'sit' || e.kind === 'stand');
@@ -147,6 +166,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
       else if (e.kind === 'stand' && st.sit > 0) { st.pos = (slot.seat ? slot.seat.pos : st.pos).clone().lerp(slot.stand.pos, sm(0.3, 1, k)); st.sit = 1 - sm(0, 0.7, k); }
     }
     { const o3 = tl.edits?.pos3d?.[sc.index]?.[id]; if (o3 && !st.sit) { st.pos.x += Number(o3.dx) || 0; st.pos.z += Number(o3.dz) || 0; } if (o3?.rot != null && o3.rot !== '' && !st.walk && !st.run) st.yaw += (Number(o3.rot) * Math.PI) / 180; }
+    editWalks(sc, id, t, st);
     st.drop = Math.max(0.2, actors[id].hipY - ((slot.seatH || S.seatH) + 0.12));
     return st;
   }
@@ -323,5 +343,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
   function floorScreen(x, z) { const v = new THREE.Vector3(x, 0, z).project(_grabCam || camera); return { nx: (v.x + 1) / 2, ny: (1 - v.y) / 2 }; }
   let _grabCam = null; /* the camera when the piece was grabbed: the auto camera follows the people (and so the chair) while dragging, so the mouse maths uses the camera from the start */
   function floorAt(nx, ny, h, grab) { _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, grab && _grabCam ? _grabCam : camera); const p = new THREE.Vector3(); _fl.constant = -(h == null ? 0 : h); const ok = _ray.ray.intersectPlane(_fl, p); _fl.constant = 0; return ok && p.distanceTo((grab && _grabCam ? _grabCam : camera).position) < 40 ? { x: p.x, z: p.z } : null; }
-  return { setScale: (k) => { const r = (perf.scale || 1) * Math.max(0.25, Math.min(1, k)); if (Math.abs(renderer.getPixelRatio() - r) > 0.01) renderer.setPixelRatio(r); LITE = k < 1; renderer.shadowMap.autoUpdate = !LITE; renderer.shadowMap.needsUpdate = true; }, /* v1.57 while playing / dragging in the editor shadows are worked out every 4th frame */ /* v1.56.13 the editor draws smaller while playing / dragging */ setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  function walkPoint(nx, ny, t) { const f = floorAt(nx, ny, 0); if (!f) return null; const q = fromWorld(sceneAt(t), V3(f.x, 0, f.z)); return { x: Math.max(-0.05, Math.min(1.05, q.x)), row: Math.max(0, Math.min(1, q.row)) }; }
+  function charsXY(t) { const sc = sceneAt(t); const out = []; for (const id of sc.cast) { if (!actors[id]) continue; const s = bodyState(sc, id, t); if (!s.visible) continue; const q = fromWorld(sc, s.pos); out.push({ id, x: q.x, row: q.row, sit: s.sit > 0.5, yaw: s.yaw }); } return out; }
+  return { walkPoint, charsXY, setScale: (k) => { const r = (perf.scale || 1) * Math.max(0.25, Math.min(1, k)); if (Math.abs(renderer.getPixelRatio() - r) > 0.01) renderer.setPixelRatio(r); LITE = k < 1; renderer.shadowMap.autoUpdate = !LITE; renderer.shadowMap.needsUpdate = true; }, /* v1.57 while playing / dragging in the editor shadows are worked out every 4th frame */ /* v1.56.13 the editor draws smaller while playing / dragging */ setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

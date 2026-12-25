@@ -8,7 +8,7 @@
   const PACE = { slow: 9, normal: 6, fast: 3.6, run: 2.4 };
   const PACE_LABEL = { slow: '🐢 Slow', normal: '🚶 Normal', fast: '⚡ Fast', run: '🏃 Run' };
   const segDur = (a, b, pace) => Math.max(0.4, Math.hypot(b.x - a.x, (b.row - a.row) * 0.6) * (PACE[pace] || 6));
-  const posAt = (id, t) => { const c = (window.AVEditor.inspect(t)?.chars || []).find((z) => z.id === id); return c ? { x: c.x ?? 0.5, row: c.row ?? 0.2 } : null; };
+  const posAt = (id, t) => { const c = (window.AVEditor.charsAt?.(t) || window.AVEditor.inspect(t)?.chars || []).find((z) => z.id === id); return c ? { x: c.x ?? 0.5, row: c.row ?? 0.2 } : null; };
 
   const PATTERNS = {
     pace: { label: '↔ Back and forth', hint: 'walks a few steps and comes back (tehelna)' },
@@ -26,8 +26,8 @@
     for (let r = 0; r < reps; r++) {
       if (kind === 'pace') { out.push({ x: p.x + dir * 0.28 * s, row: p.row }, { x: p.x, row: p.row }); }
       else if (kind === 'circle') { const R = 0.13 * s, RR = 0.2 * s; const cr = p.row + rs * RR; const a0 = Math.atan2(p.row - cr, 0); /* the circle goes into the place (never off the front) and ends where it started */
-        for (let k = 1; k <= 8; k++) { const a = a0 + dir * (k / 8) * Math.PI * 2; out.push({ x: p.x + Math.sin(a - a0) * R * dir, row: cr + Math.sin(a) * RR }); } }
-      else if (kind === 'eight') { const A = 0.12 * s, B = 0.4 * s; for (let k = 1; k <= 12; k++) { const u = (k / 12) * Math.PI * 2; out.push({ x: p.x + dir * A * Math.sin(2 * u), row: p.row + rs * B * (1 - Math.cos(u)) / 2 }); } }
+        for (let k = 1; k <= 12; k++) { const a = a0 + dir * (k / 12) * Math.PI * 2; /* v1.58.1 12 points: softer turns */ out.push({ x: p.x + Math.sin(a - a0) * R * dir, row: cr + Math.sin(a) * RR }); } }
+      else if (kind === 'eight') { const A = 0.12 * s, B = 0.4 * s; for (let k = 1; k <= 16; k++) { const u = (k / 16) * Math.PI * 2; out.push({ x: p.x + dir * A * Math.sin(2 * u), row: p.row + rs * B * (1 - Math.cos(u)) / 2 }); } }
       else if (kind === 'zigzag') { for (let k = 1; k <= 4; k++) out.push({ x: p.x + dir * (0.09 * k + r * 0.36) * s, row: p.row + rs * (k % 2 ? 0.22 : 0) * s }); }
       else if (kind === 'wander') { const off = [[0.12, 0.15], [-0.05, 0.3], [-0.15, 0.08], [0, 0]]; for (const [dx, dr] of off) out.push({ x: p.x + dir * dx * s * (r % 2 ? -1 : 1), row: p.row + rs * dr * s }); }
       else if (kind === 'outback') { out.push({ x: dir > 0 ? -0.16 : 1.16, row: p.row, wait: 1.2 }, { x: p.x, row: p.row }); }
@@ -37,17 +37,21 @@
     return out.map((q) => ({ ...q, x: q.wait != null ? q.x : cl(q.x, 0.05, 0.95), row: cl(q.row, 0.01, 0.95) }));
   }
 
-  function addPattern(id, kind, { size = 1, reps = 1, pace = 'normal', follow = null } = {}) {
-    const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const p = posAt(id, E.t) || { x: 0.5, row: 0.2 };
+  function addPattern(id, kind, { size = 1, reps = 1, pace = 'normal', follow = null, delay = 0, silent = false } = {}) {
+    const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const p = posAt(id, E.t); if (!p) return { n: 0, absent: true }; /* v1.58.1 not in the picture yet (still coming in) */
     const pts = points(kind, p, size, reps, { follow, sc, t0: E.t, id }); if (!pts.length) return { n: 0 };
-    const pid = 'pt' + Date.now().toString(36); let t = E.t - sc.start, cur = p, n = 0, cut = false; const W = (x.ed().walks ||= []);
+    const pid = 'pt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); let t = E.t - sc.start + delay, cur = p, n = 0, cut = false; const W = (x.ed().walks ||= []);
     for (const q of pts) { const d = q.follow ? 1.2 : segDur(cur, q, pace); if (sc.start + t + d > sc.end - 0.1) { cut = true; break; }
       W.push({ scene: sc.index, char: id, toX: +q.x.toFixed(3), toRow: +q.row.toFixed(3), at: +t.toFixed(2), dur: +d.toFixed(2), path: true, pid, pattern: kind, ...(pace === 'run' ? { run: true } : {}), ...(pace !== 'normal' ? { pace } : {}) });
       t += d + (q.wait || 0); cur = q; n++; }
-    if (n) { E.sel = 'walk:' + (W.length - n); x.changed(); x.drawAll(); }
+    if (n && !silent) { E.sel = 'walk:' + (W.length - n); x.changed(); x.drawAll(); }
     return { n, cut, end: sc.start + t };
   }
 
+  // v1.58.1 several people do the pattern: all together, or one after another (like a queue)
+  function addPatternGroup(ids, kind, opts = {}, mode = 'together') { const x = X(); let n = 0, cut = false, end = 0; const absent = [];
+    ids.forEach((id, i) => { const r = addPattern(id, kind, { ...opts, delay: mode === 'chain' ? i * 0.8 : 0, silent: true, follow: kind === 'follow' ? (i ? ids[i - 1] : opts.follow) : null }); if (r.absent) absent.push(id); n += r.n; cut ||= r.cut; end = Math.max(end, r.end || 0); });
+    if (n) { x.changed(); x.drawAll(); } return { n, cut, end, absent, people: ids.length - absent.length }; }
   // speed of a walk (and the rest of its path / group): the time each part takes follows the distance
   function setPace(w, pace, all) {
     const x = X(); const sc = x.ED.tl.scenes[w.scene]; const W = x.ed().walks || [];
@@ -107,28 +111,41 @@
       <div class="mkrow"><b>Speed</b>${chips('pace', Object.entries(PACE_LABEL), pace0)}</div>
       <div class="mkrow"><b>Size</b>${chips('size', [['0.6', 'Small'], ['1', 'Medium'], ['1.5', 'Big']], '1')}</div>
       <div class="mkrow"><b>Repeat</b>${chips('reps', [['1', '1×'], ['2', '2×'], ['3', '3×'], ['4', '4×']], '1')}</div>
+      ${others.length ? `<div class="mkrow"><b>Who</b><label class="check" style="display:inline-flex;gap:5px;align-items:center;width:auto;margin-right:10px"><input type="checkbox" style="width:auto" checked disabled> ${esc(x.chName(id))}</label>${others.map((c) => `<label class="check" style="display:inline-flex;gap:5px;align-items:center;width:auto;margin-right:10px"><input type="checkbox" style="width:auto" data-who="${esc(c)}"> ${esc(x.chName(c))}</label>`).join('')}</div>
+      <div class="mkrow"><b>Group</b>${chips('gmode', [['together', '👥 All together'], ['chain', '🚶‍♂️🚶 One after another']], 'together')}</div>` : ''}
       ${others.length ? `<div class="mkrow"><b>Follow</b><select id="mkFollow">${others.map((c) => `<option value="${esc(c)}">${esc(x.chName(c))}</option>`).join('')}</select></div>` : ''}
       <div class="small muted" style="padding:4px 8px">Each part is a walk block on ${esc(x.chName(id))}'s row: drag it, stretch it or delete it. Click a walk to change its speed later.</div>`);
     d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { d.remove(); return; } const c = e.target.closest('.chip[data-v]'); if (c) { c.parentElement.querySelectorAll('.chip').forEach((z) => z.classList.toggle('on', z === c)); if (c.parentElement.dataset.g === 'pace') { x.ed().walkPace = c.dataset.v === 'normal' ? undefined : c.dataset.v; } return; }
       const b = e.target.closest('[data-pat]'); if (!b || b.disabled) return; const kind = b.dataset.pat; const pace = pick(d, 'pace') || 'normal';
-      const r = addPattern(id, kind, { size: +pick(d, 'size') || 1, reps: +pick(d, 'reps') || 1, pace, follow: kind === 'follow' ? d.querySelector('#mkFollow')?.value : null });
+      const who = [id, ...[...d.querySelectorAll('[data-who]:checked')].map((c) => c.dataset.who)]; const gm = pick(d, 'gmode') || 'together';
+      const r = addPatternGroup(who, kind, { size: +pick(d, 'size') || 1, reps: +pick(d, 'reps') || 1, pace, follow: kind === 'follow' ? d.querySelector('#mkFollow')?.value : null }, gm);
+      if (who.length > 1 && r.n) { d.remove(); msg(`${PATTERNS[kind].label}: ${r.people} people ${gm === 'chain' ? 'one after another' : 'together'}, ${r.n} walk parts, until ${x.fmt(r.end)}${r.absent.length ? ` — not in the picture now: ${r.absent.map(x.chName).join(', ')}` : ''}${r.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.`); return; }
+      if (r.absent.includes(id)) r.absent_ = true;
       d.remove(); if (!x.is3D()) { const w = $('#edWide'); if (w && !w.checked) { w.checked = true; x.frame(); } }
-      msg(r.n ? `${PATTERNS[kind].label} for ${x.chName(id)}: ${r.n} walk part${r.n > 1 ? 's' : ''}, ${PACE_LABEL[pace]}, until ${x.fmt(r.end)}${r.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.` : `No room for this pattern before the scene ends — move the playhead earlier.`); };
+      msg(r.absent_ ? `${x.chName(id)} is not in the picture at ${x.fmt(E.t)} yet (maybe still walking in) — move the playhead to when they stand there.` : r.n ? `${PATTERNS[kind].label} for ${x.chName(id)}: ${r.n} walk part${r.n > 1 ? 's' : ''}, ${PACE_LABEL[pace]}, until ${x.fmt(r.end)}${r.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.` : `No room for this pattern before the scene ends — move the playhead earlier.`); };
   }
 
+  // v1.58.1 preview a move set: add it for a moment, play that part once, then take it away again
+  let PV = null;
+  function stopPreview() { if (!PV) return; const x = X(), E = x.ED, p = PV; PV = null; cancelAnimationFrame(p.raf); if (E.playing) x.play(); x.ed().acts = p.acts; E.sel = p.sel; x.changed(); x.drawAll(); x.seek(p.t0); }
+  function preview(id, s) { stopPreview(); const x = X(), E = x.ED; if (E.playing) x.play(); const snap = { acts: JSON.parse(JSON.stringify(x.ed().acts || [])), sel: E.sel, t0: E.t };
+    const r = addSet(id, s); if (!r.n) { x.ed().acts = snap.acts; x.changed(); x.drawAll(); msg(`Could not preview this set here${r.skipped.length ? ' (' + r.skipped.join(', ') + ' not available for this person)' : ''}.`); return; }
+    PV = { ...snap, raf: 0 }; msg(`▶ Preview: ${s.name} (${r.n} moves, ${x.fmt(snap.t0)}–${x.fmt(r.end)}). It goes away after playing — click the set's name to keep it.`); x.seek(snap.t0); x.play();
+    const watch = () => { if (!PV) return; if (!E.playing && E.t > snap.t0 + 0.2) { stopPreview(); return; } if (E.t >= r.end) { stopPreview(); msg(`Preview of ${s.name} done. Click its name to add it.`); return; } PV.raf = requestAnimationFrame(watch); }; PV.raf = requestAnimationFrame(watch); }
   function setMenu(id) { const x = X(); const E = x.ED; const L = mySets();
-    const card = (s, i, mine) => `<button data-set="${mine ? 'm' : 'r'}${i}" title="${esc(s.steps.map((z) => (typeof z === 'string' ? z : z.name).replace(/^mv:[^/]*\//, '').replace(/_/g, ' ')).join(' → '))}">${esc(s.name)}<span class="small muted"> ${s.steps.length} moves</span></button>`;
+    const card = (s, i, mine) => `<button class="ghost" data-prev="${mine ? 'm' : 'r'}${i}" title="Preview: plays the set once, then takes it away">▶</button><button data-set="${mine ? 'm' : 'r'}${i}" title="${esc(s.steps.map((z) => (typeof z === 'string' ? z : z.name).replace(/^mv:[^/]*\//, '').replace(/_/g, ' ')).join(' → '))}">${esc(s.name)}<span class="small muted"> ${s.steps.length} moves</span></button>`;
     const d = float(`<div class="fh"><b>🎞 Move set — ${esc(x.chName(id))}</b><span class="small muted">from ${x.fmt(E.t)}</span><button data-f="x" title="close">✕</button></div>
-      <div class="small muted" style="padding:2px 8px">Ready sets</div><div class="fg">${READY_SETS.map((s, i) => card(s, i, false)).join('')}</div>
-      <div class="small muted" style="padding:2px 8px">My sets${L.length ? '' : ' — none yet'}</div><div class="fg">${L.map((s, i) => card(s, i, true) + `<button data-del="${i}" class="ghost" title="Delete this set">🗑</button>`).join('')}</div>
+      <div class="small muted" style="padding:2px 8px">Ready sets — ▶ to preview, the name to add</div><div class="fg" style="grid-template-columns:auto 1fr auto 1fr">${READY_SETS.map((s, i) => card(s, i, false)).join('')}</div>
+      <div class="small muted" style="padding:2px 8px">My sets${L.length ? '' : ' — none yet'}</div><div class="fg" style="grid-template-columns:auto 1fr auto">${L.map((s, i) => card(s, i, true) + `<button data-del="${i}" class="ghost" title="Delete this set">🗑</button>`).join('')}</div>
       <div class="mkrow"><input id="mkSetName" placeholder="Name for a new set"><button id="mkSave" class="ghost" title="Saves the actions ${esc(x.chName(id))} does from the playhead to the end of the scene">💾 Save ${esc(x.chName(id))}'s moves from here</button></div>
       <div class="small muted" style="padding:4px 8px">The moves come one after another on the Actions track from the playhead. A set works for any person (also in other videos).</div>`);
-    d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { d.remove(); return; }
+    d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { stopPreview(); d.remove(); return; }
       const del = e.target.closest('[data-del]'); if (del) { const M = mySets(); M.splice(+del.dataset.del, 1); saveSets(M); setMenu(id); return; }
       if (e.target.closest('#mkSave')) { const nm = d.querySelector('#mkSetName').value.trim() || `${x.chName(id)}'s moves`; const n = saveSetFrom(id, nm); if (!n) { msg(`${x.chName(id)} has no actions from ${x.fmt(E.t)} to the end of this scene — add some first, or move the playhead back.`); return; } msg(`💾 Set “${nm}” saved (${n} moves)`); setMenu(id); return; }
-      const b = e.target.closest('[data-set]'); if (!b) return; const k = b.dataset.set; const s = k[0] === 'r' ? READY_SETS[+k.slice(1)] : mySets()[+k.slice(1)]; if (!s) return; d.remove();
+      const pv = e.target.closest('[data-prev]'); if (pv) { const k = pv.dataset.prev; const s = k[0] === 'r' ? READY_SETS[+k.slice(1)] : mySets()[+k.slice(1)]; if (s) preview(id, s); return; }
+      const b = e.target.closest('[data-set]'); if (!b) return; stopPreview(); const k = b.dataset.set; const s = k[0] === 'r' ? READY_SETS[+k.slice(1)] : mySets()[+k.slice(1)]; if (!s) return; d.remove();
       const r = addSet(id, s); msg(r.n ? `🎞 ${s.name} for ${x.chName(id)}: ${r.n} moves until ${x.fmt(r.end)}${r.skipped.length ? ` (left out: ${r.skipped.join(', ')})` : ''}. ▶ Play to see it.` : `Could not add this set here${r.skipped.length ? ' (' + r.skipped.join(', ') + ' not available for this person)' : ''}.`); };
   }
 
-  window.AVMotionKit = { PACE, PACE_LABEL, PATTERNS, READY_SETS, points, addPattern, setPace, addSet, saveSetFrom, mySets, patternMenu, setMenu, segDur };
+  window.AVMotionKit = { PACE, PACE_LABEL, PATTERNS, READY_SETS, points, addPattern, setPace, addSet, saveSetFrom, mySets, patternMenu, setMenu, segDur, preview, stopPreview, addPatternGroup };
 })();

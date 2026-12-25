@@ -2,7 +2,7 @@
 // a tiny face (dot eyes, thick flat brows, a short mouth), beanies / caps / hair. Same parts as the flat actors,
 // so poseFlat (IK arms, planted-feet walk, sitting, gestures, faces) animates them.
 import * as THREE from 'three';
-import { hash, mat, INK, shade, rrect } from './flat.js';
+import { hash, mat, INK, shade, rrect, addPattern, patOpt } from './flat.js';
 
 const fill = (geo, c, z = 0) => { const m = new THREE.Mesh(geo, mat(c)); m.position.z = z; return m; };
 const caps = (w, h, c, z = 0) => fill(new THREE.ShapeGeometry(rrect(w, h, w / 2), 16), c, z);
@@ -58,6 +58,9 @@ export function createBeanActor(scene, ch) {
       const sk = new THREE.Group(); sk.position.set(0, hipY + 0.03 * k, 0.05); const skM = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-W * 0.4, 0), new THREE.Vector2(W * 0.4, 0), new THREE.Vector2(W * 0.48, -legLen * 0.78), new THREE.Vector2(-W * 0.48, -legLen * 0.78)])), mat(CL.top)); sk.add(skM); const skB = fill(new THREE.PlaneGeometry(W * 0.96, 0.035 * k), CL.bottom, 0.001); skB.position.y = -legLen * 0.76; sk.add(skB); body.add(sk); a._skirt = sk; } /* the saree down to the ankles */
     else if (CL.kind === 'school') { band(bot - 1, bot + capH * 0.2, CL.bottom, 0.002); band(bot + capH * 0.2, bot + capH * 0.6, CL.top, 0.003); const kn = fill(new THREE.CircleGeometry(0.02 * k, 10), '#c0283a', 0.005); kn.position.set(W * 0.08, bot + capH * 0.57, 0); torso.add(kn); const tie = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.016 * k, 0), new THREE.Vector2(0.016 * k, 0), new THREE.Vector2(0.024 * k, -capH * 0.2), new THREE.Vector2(0, -capH * 0.24), new THREE.Vector2(-0.024 * k, -capH * 0.2)])), mat('#c0283a')); tie.position.set(W * 0.08, bot + capH * 0.56, 0.005); torso.add(tie); }
     else { band(bot - 1, bot + capH * 0.2, CL.bottom, 0.002); band(bot + capH * 0.2, bot + capH * 0.6, CL.top, 0.003); } } /* v1.54 shirt + pants on the bean */
+  if (CL && (ch.top_pattern || ch.bottom_pattern)) { const ct = new THREE.Color(CL.top), cb = new THREE.Color(CL.bottom); /* v1.58.1 cloth patterns on the bean's clothes */
+    if (ch.top_pattern && ch.top_pattern !== 'none') addPattern(torso, ch.top_pattern, 0.07 * k, (m) => !m.material.color.equals(ct), patOpt(ch, 'top'));
+    if (ch.bottom_pattern && ch.bottom_pattern !== 'none' && !ct.equals(cb)) addPattern(torso, ch.bottom_pattern, 0.06 * k, (m) => !m.material.color.equals(cb) || !!m.material.map, patOpt(ch, 'bottom')); }
   const deco = new THREE.Group(); torso.add(deco);
   // arms: the back arm is hidden behind the bean (darker), the front arm has a thin dark outline
   const mkArm = (c, z, line) => { const top = new THREE.Group(); top.position.z = z; top.add(seg(aw, armU, c, 0, line)); const knee = new THREE.Group(); knee.position.y = -armU; top.add(knee);

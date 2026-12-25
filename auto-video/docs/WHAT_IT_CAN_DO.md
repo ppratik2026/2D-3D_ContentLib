@@ -616,6 +616,29 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.59.0 — Walking in 3D rooms, action speed, group patterns, pattern colours, move set preview
+
+**Walking in 3D rooms**
+- Walk to, Run to, Path, Group walk and Walk patterns now work in 3D rooms too. Before, clicking “Walk to” in a 3D video did nothing. In a test (Saat Dost), Golu walked from the left side to the spot that was clicked, with leg steps, and a circle pattern went all the way round.
+- If a person is not in the picture yet at the playhead (still walking in), the pattern menu says so instead of starting from a wrong place.
+- Turns at the corners of a pattern are now soft in 3D: half of the turn happens just before the corner and half just after. In a zig-zag test the biggest turn in one frame went from 101° to 15°.
+- Circle and figure-eight patterns use more points (12 and 16), so the path is rounder.
+
+**Speed of an action (2D)**
+- Click an action block (wave, clap, dance, namaste…) to get Speed chips: 🐢 Slow (0.6×), 🚶 Normal, ⚡ Fast (1.5×), 🚀 Very fast (2×). The hands and body move that much faster or slower; the block keeps its length.
+- Measured: a wave moved the hand back and forth 3 times a second at normal speed, 6 times at 2× and 2 times at 0.6× (flat 2D and Stickman both).
+
+**Walk patterns for several people**
+- The pattern menu has a “Who” row: tick more people (2–5 or more) and choose 👥 All together or 🚶 One after another. Everybody walks the same pattern from where they stand. With “Follow someone”, each one follows the person before.
+
+**Cloth patterns**
+- New in the designer: Shirt pattern colour, Pants pattern colour and Pattern size (Small / Medium / Big). For example a blue shirt with yellow flowers, or big green checks.
+- Patterns now also show on the Bean's clothes (Bean Night look with clothes).
+- Not done: Stickman trousers stay plain lines (the legs are thin lines, so a pattern does not show there). The Stickman shirt and dress do show patterns.
+
+**Move set preview**
+- In the Move set menu each set has a ▶ button: it plays the set once on the person from the playhead and then takes it away again. Click the set's name to keep it.
+
 ## v1.58.0 — Faster motion editing, walk speed, walk patterns, move sets, more cloth patterns
 
 **Faster editing**
