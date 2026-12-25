@@ -1,0 +1,134 @@
+// v1.58 Motion kit: walk patterns, walking speed and move sets for the editor.
+// Everything is made of the editor's normal blocks (walks on the person's row, actions on the Actions track),
+// so each part can still be dragged, stretched or deleted on the timeline afterwards.
+(() => {
+  const X = () => window.__EDX; const $ = (s) => document.querySelector(s); const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  // seconds to walk across the whole picture (0 → 1): the "speed" of a walk
+  const PACE = { slow: 9, normal: 6, fast: 3.6, run: 2.4 };
+  const PACE_LABEL = { slow: '🐢 Slow', normal: '🚶 Normal', fast: '⚡ Fast', run: '🏃 Run' };
+  const segDur = (a, b, pace) => Math.max(0.4, Math.hypot(b.x - a.x, (b.row - a.row) * 0.6) * (PACE[pace] || 6));
+  const posAt = (id, t) => { const c = (window.AVEditor.inspect(t)?.chars || []).find((z) => z.id === id); return c ? { x: c.x ?? 0.5, row: c.row ?? 0.2 } : null; };
+
+  const PATTERNS = {
+    pace: { label: '↔ Back and forth', hint: 'walks a few steps and comes back (tehelna)' },
+    circle: { label: '⭕ Circle', hint: 'walks round in a circle and ends where it started' },
+    zigzag: { label: '〰 Zig-zag', hint: 'zig-zag forward across the place' },
+    eight: { label: '∞ Figure of eight', hint: 'two loops, like an 8' },
+    wander: { label: '🌀 Wander around', hint: 'slowly walks to a few spots nearby' },
+    outback: { label: '🚪 Go out and come back', hint: 'walks off the side, waits, comes back' },
+    follow: { label: '👣 Follow someone', hint: 'walks behind another person, wherever they go' },
+  };
+
+  // the points a pattern walks through, starting at p (positions: x 0..1 left→right, row 0 front … 1 back)
+  function points(kind, p, size, reps, { follow, sc, t0, id } = {}) {
+    const dir = p.x < 0.5 ? 1 : -1; const rs = p.row < 0.5 ? 1 : -1; const s = size; /* towards the middle and into the place */ const out = [];
+    for (let r = 0; r < reps; r++) {
+      if (kind === 'pace') { out.push({ x: p.x + dir * 0.28 * s, row: p.row }, { x: p.x, row: p.row }); }
+      else if (kind === 'circle') { const R = 0.13 * s, RR = 0.2 * s; const cr = p.row + rs * RR; const a0 = Math.atan2(p.row - cr, 0); /* the circle goes into the place (never off the front) and ends where it started */
+        for (let k = 1; k <= 8; k++) { const a = a0 + dir * (k / 8) * Math.PI * 2; out.push({ x: p.x + Math.sin(a - a0) * R * dir, row: cr + Math.sin(a) * RR }); } }
+      else if (kind === 'eight') { const A = 0.12 * s, B = 0.4 * s; for (let k = 1; k <= 12; k++) { const u = (k / 12) * Math.PI * 2; out.push({ x: p.x + dir * A * Math.sin(2 * u), row: p.row + rs * B * (1 - Math.cos(u)) / 2 }); } }
+      else if (kind === 'zigzag') { for (let k = 1; k <= 4; k++) out.push({ x: p.x + dir * (0.09 * k + r * 0.36) * s, row: p.row + rs * (k % 2 ? 0.22 : 0) * s }); }
+      else if (kind === 'wander') { const off = [[0.12, 0.15], [-0.05, 0.3], [-0.15, 0.08], [0, 0]]; for (const [dx, dr] of off) out.push({ x: p.x + dir * dx * s * (r % 2 ? -1 : 1), row: p.row + rs * dr * s }); }
+      else if (kind === 'outback') { out.push({ x: dir > 0 ? -0.16 : 1.16, row: p.row, wait: 1.2 }, { x: p.x, row: p.row }); }
+    }
+    if (kind === 'follow' && follow) { // sample where the other person is, a little behind them
+      const T = 4 * reps; for (let k = 1; k <= Math.ceil(T / 1.2); k++) { const t = t0 + k * 1.2; if (t > sc.end - 0.2) break; const q = posAt(follow, t); if (!q) break; const back = q.x > p.x ? -0.1 : 0.1; out.push({ x: q.x + back, row: q.row + 0.02, follow: true }); } }
+    return out.map((q) => ({ ...q, x: q.wait != null ? q.x : cl(q.x, 0.05, 0.95), row: cl(q.row, 0.01, 0.95) }));
+  }
+
+  function addPattern(id, kind, { size = 1, reps = 1, pace = 'normal', follow = null } = {}) {
+    const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const p = posAt(id, E.t) || { x: 0.5, row: 0.2 };
+    const pts = points(kind, p, size, reps, { follow, sc, t0: E.t, id }); if (!pts.length) return { n: 0 };
+    const pid = 'pt' + Date.now().toString(36); let t = E.t - sc.start, cur = p, n = 0, cut = false; const W = (x.ed().walks ||= []);
+    for (const q of pts) { const d = q.follow ? 1.2 : segDur(cur, q, pace); if (sc.start + t + d > sc.end - 0.1) { cut = true; break; }
+      W.push({ scene: sc.index, char: id, toX: +q.x.toFixed(3), toRow: +q.row.toFixed(3), at: +t.toFixed(2), dur: +d.toFixed(2), path: true, pid, pattern: kind, ...(pace === 'run' ? { run: true } : {}), ...(pace !== 'normal' ? { pace } : {}) });
+      t += d + (q.wait || 0); cur = q; n++; }
+    if (n) { E.sel = 'walk:' + (W.length - n); x.changed(); x.drawAll(); }
+    return { n, cut, end: sc.start + t };
+  }
+
+  // speed of a walk (and the rest of its path / group): the time each part takes follows the distance
+  function setPace(w, pace, all) {
+    const x = X(); const sc = x.ED.tl.scenes[w.scene]; const W = x.ed().walks || [];
+    const list = (all && (w.pid || w.gid) ? W.filter((z) => (w.pid && z.pid === w.pid) || (w.gid && z.gid === w.gid)) : [w]).sort((a, b) => a.at - b.at);
+    const byChar = {}; for (const z of list) (byChar[z.char] ||= []).push(z);
+    for (const segs of Object.values(byChar)) { let cur = posAt(segs[0].char, sc.start + segs[0].at - 0.02) || { x: segs[0].toX, row: segs[0].toRow }; let t = segs[0].at;
+      for (let i = 0; i < segs.length; i++) { const z = segs[i]; const gap = i ? Math.max(0, z.at - (segs[i - 1]._oldEnd ?? z.at)) : 0; z._oldEnd = z.at + z.dur; if (i) t += gap; z.at = +t.toFixed(2);
+        const to = { x: z.toX, row: z.toRow ?? cur.row }; z.dur = +segDur(cur, to, pace).toFixed(2); if (pace === 'run') z.run = true; else delete z.run; if (pace === 'normal') delete z.pace; else z.pace = pace; t += z.dur; cur = to; }
+      for (const z of segs) delete z._oldEnd; }
+    x.changed(); x.drawAll(); return list.length;
+  }
+
+  // ---------- move sets ----------
+  const READY_SETS = [
+    { name: '🙏 Greeting', steps: ['wave', 'namaste', 'nod'] },
+    { name: '😄 Happy', steps: ['laugh', 'clap', 'dance'] },
+    { name: '😠 Angry', steps: ['angry', 'point', 'angry'] },
+    { name: '🤔 Thinking', steps: ['scratch_head', 'think', 'nod'] },
+    { name: '😱 Shocked', steps: ['shock', 'hands_up', 'cower'] },
+    { name: '😢 Sad', steps: ['cry', 'sit'] },
+    { name: '📱 Phone call', steps: ['phone', 'look_around', 'phone'] },
+    { name: '☕ Tea time', steps: ['hold_cup', 'sip', 'nod'] },
+    { name: '🪔 Pooja', steps: ['namaste', 'pray', 'aarti'] },
+    { name: '🍌 Funny slip', steps: ['slip', 'scratch_head', 'laugh'] },
+    { name: '👋 Goodbye', steps: ['wave', 'exit'] },
+  ];
+  // 3D people play moves from the moves library: the nearest library move for each step (none → left out, and the message says so)
+  const MAP3 = { wave: 'wave', namaste: 'bow', pray: 'bow', aarti: 'bow', nod: 'thumbs-up', laugh: 'laugh', clap: 'clap', dance: 'cheer', angry: 'fighting-stance', point: 'point', think: 'look-around', scratch_head: 'look-around', look_around: 'look-around', shock: 'cheer', hands_up: 'cheer', cry: 'cry', sit: 'sit-down-chair', phone: 'phone-call', hold_cup: 'talk', sip: 'talk', slip: 'lie-down', sleep: 'sleep', lie: 'lie-down' };
+  function step3D(name) { if (/^mv:/.test(name)) return { name }; const P = (window.AVMoves?.list() || [])[0]; const id = MAP3[name]; const c = P && id && P.clips.find((z) => z.id === id); return c ? { name: 'mv:' + P.pack + '/' + c.id, dur: c.loop ? 2.5 : c.dur } : null; }
+  const mySets = () => { try { return JSON.parse(localStorage.getItem('vm.moveSets') || '[]'); } catch { return []; } };
+  const saveSets = (L) => localStorage.setItem('vm.moveSets', JSON.stringify(L.slice(0, 60)));
+
+  function addSet(id, set, gap = 0.2) {
+    const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); let t = E.t, n = 0, skipped = [];
+    for (const st of set.steps) { const s = typeof st === 'string' ? { name: st } : st; if (t > sc.end - 0.4) { skipped.push(s.name); continue; }
+      let it = { type: 'act', name: s.name, dur: s.dur }; if (x.is3D() && x.ED.tl.mode !== 'stage' && !/^mv:/.test(s.name)) { const m = step3D(s.name); if (!m) { skipped.push(s.name); continue; } it = { type: 'act', name: m.name, dur: s.dur || m.dur }; }
+      const before = (x.ed().acts || []).length; E.dropChar = id; try { x.addItem(it, t); } finally { E.dropChar = null; } const A = x.ed().acts || []; if (A.length === before) { skipped.push(s.name); continue; }
+      const a = A[A.length - 1]; if (s.dur) a.dur = s.dur; a.at = +Math.max(0, t - sc.start).toFixed(2); t = sc.start + a.at + a.dur + gap; n++; }
+    x.changed(); x.drawAll(); return { n, skipped, end: t };
+  }
+  // save what this person does from the playhead to the end of the scene as a set
+  function saveSetFrom(id, name) { const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const rel = E.t - sc.start;
+    const A = (x.ed().acts || []).filter((a) => a.scene === sc.index && a.char === id && a.at + (a.dur || 2) > rel).sort((a, b) => a.at - b.at);
+    if (!A.length) return 0; const L = mySets().filter((s) => s.name !== name); L.unshift({ name, steps: A.map((a) => ({ name: a.name, dur: +(a.dur || 2.5).toFixed(2) })), mine: true }); saveSets(L); return A.length; }
+
+  // ---------- floating windows (same look as the person menu) ----------
+  function float(html) { document.getElementById('edFloat')?.remove(); const d = document.createElement('div'); d.id = 'edFloat'; d.classList.add('mvq', 'mkit'); d.innerHTML = html; document.body.appendChild(d);
+    d.style.left = Math.max(8, innerWidth / 2 - d.offsetWidth / 2) + 'px'; d.style.top = Math.max(8, Math.min(innerHeight - d.offsetHeight - 8, innerHeight / 2 - d.offsetHeight / 2)) + 'px'; return d; }
+  const msg = (t) => { const m = $('#edMsg'); if (m) m.textContent = t; };
+  const chips = (name, opts, on) => `<div class="chips" data-g="${name}">${opts.map(([k, l]) => `<span class="chip${k === on ? ' on' : ''}" data-v="${k}">${l}</span>`).join('')}</div>`;
+  const pick = (d, g) => d.querySelector(`[data-g="${g}"] .chip.on`)?.dataset.v;
+
+  function patternMenu(id) { const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const others = x.visChars(sc).filter((c) => c !== id && c !== 'narrator');
+    const pace0 = x.ed().walkPace || 'normal';
+    const d = float(`<div class="fh"><b>🔁 Walk pattern — ${esc(x.chName(id))}</b><span class="small muted">from ${x.fmt(E.t)}</span><button data-f="x" title="close">✕</button></div>
+      <div class="fg mkpat">${Object.entries(PATTERNS).map(([k, v]) => `<button data-pat="${k}" title="${esc(v.hint)}"${k === 'follow' && !others.length ? ' disabled' : ''}>${v.label}</button>`).join('')}</div>
+      <div class="mkrow"><b>Speed</b>${chips('pace', Object.entries(PACE_LABEL), pace0)}</div>
+      <div class="mkrow"><b>Size</b>${chips('size', [['0.6', 'Small'], ['1', 'Medium'], ['1.5', 'Big']], '1')}</div>
+      <div class="mkrow"><b>Repeat</b>${chips('reps', [['1', '1×'], ['2', '2×'], ['3', '3×'], ['4', '4×']], '1')}</div>
+      ${others.length ? `<div class="mkrow"><b>Follow</b><select id="mkFollow">${others.map((c) => `<option value="${esc(c)}">${esc(x.chName(c))}</option>`).join('')}</select></div>` : ''}
+      <div class="small muted" style="padding:4px 8px">Each part is a walk block on ${esc(x.chName(id))}'s row: drag it, stretch it or delete it. Click a walk to change its speed later.</div>`);
+    d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { d.remove(); return; } const c = e.target.closest('.chip[data-v]'); if (c) { c.parentElement.querySelectorAll('.chip').forEach((z) => z.classList.toggle('on', z === c)); if (c.parentElement.dataset.g === 'pace') { x.ed().walkPace = c.dataset.v === 'normal' ? undefined : c.dataset.v; } return; }
+      const b = e.target.closest('[data-pat]'); if (!b || b.disabled) return; const kind = b.dataset.pat; const pace = pick(d, 'pace') || 'normal';
+      const r = addPattern(id, kind, { size: +pick(d, 'size') || 1, reps: +pick(d, 'reps') || 1, pace, follow: kind === 'follow' ? d.querySelector('#mkFollow')?.value : null });
+      d.remove(); if (!x.is3D()) { const w = $('#edWide'); if (w && !w.checked) { w.checked = true; x.frame(); } }
+      msg(r.n ? `${PATTERNS[kind].label} for ${x.chName(id)}: ${r.n} walk part${r.n > 1 ? 's' : ''}, ${PACE_LABEL[pace]}, until ${x.fmt(r.end)}${r.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.` : `No room for this pattern before the scene ends — move the playhead earlier.`); };
+  }
+
+  function setMenu(id) { const x = X(); const E = x.ED; const L = mySets();
+    const card = (s, i, mine) => `<button data-set="${mine ? 'm' : 'r'}${i}" title="${esc(s.steps.map((z) => (typeof z === 'string' ? z : z.name).replace(/^mv:[^/]*\//, '').replace(/_/g, ' ')).join(' → '))}">${esc(s.name)}<span class="small muted"> ${s.steps.length} moves</span></button>`;
+    const d = float(`<div class="fh"><b>🎞 Move set — ${esc(x.chName(id))}</b><span class="small muted">from ${x.fmt(E.t)}</span><button data-f="x" title="close">✕</button></div>
+      <div class="small muted" style="padding:2px 8px">Ready sets</div><div class="fg">${READY_SETS.map((s, i) => card(s, i, false)).join('')}</div>
+      <div class="small muted" style="padding:2px 8px">My sets${L.length ? '' : ' — none yet'}</div><div class="fg">${L.map((s, i) => card(s, i, true) + `<button data-del="${i}" class="ghost" title="Delete this set">🗑</button>`).join('')}</div>
+      <div class="mkrow"><input id="mkSetName" placeholder="Name for a new set"><button id="mkSave" class="ghost" title="Saves the actions ${esc(x.chName(id))} does from the playhead to the end of the scene">💾 Save ${esc(x.chName(id))}'s moves from here</button></div>
+      <div class="small muted" style="padding:4px 8px">The moves come one after another on the Actions track from the playhead. A set works for any person (also in other videos).</div>`);
+    d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { d.remove(); return; }
+      const del = e.target.closest('[data-del]'); if (del) { const M = mySets(); M.splice(+del.dataset.del, 1); saveSets(M); setMenu(id); return; }
+      if (e.target.closest('#mkSave')) { const nm = d.querySelector('#mkSetName').value.trim() || `${x.chName(id)}'s moves`; const n = saveSetFrom(id, nm); if (!n) { msg(`${x.chName(id)} has no actions from ${x.fmt(E.t)} to the end of this scene — add some first, or move the playhead back.`); return; } msg(`💾 Set “${nm}” saved (${n} moves)`); setMenu(id); return; }
+      const b = e.target.closest('[data-set]'); if (!b) return; const k = b.dataset.set; const s = k[0] === 'r' ? READY_SETS[+k.slice(1)] : mySets()[+k.slice(1)]; if (!s) return; d.remove();
+      const r = addSet(id, s); msg(r.n ? `🎞 ${s.name} for ${x.chName(id)}: ${r.n} moves until ${x.fmt(r.end)}${r.skipped.length ? ` (left out: ${r.skipped.join(', ')})` : ''}. ▶ Play to see it.` : `Could not add this set here${r.skipped.length ? ' (' + r.skipped.join(', ') + ' not available for this person)' : ''}.`); };
+  }
+
+  window.AVMotionKit = { PACE, PACE_LABEL, PATTERNS, READY_SETS, points, addPattern, setPace, addSet, saveSetFrom, mySets, patternMenu, setMenu, segDur };
+})();

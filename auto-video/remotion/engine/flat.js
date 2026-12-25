@@ -7,7 +7,7 @@ import { armTarget, faceFx, DOODLE_ADD, POSE_PRESETS } from './pose.js';
 import { setMarks, faceDoodles } from './marks.js';
 import { actingOf, saccade } from './acting.js';
 
-export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar };
+export { hash, mat, INK, shade, rrect, outlined, circle, pill, bar, addPattern };
 const SKINS = ['#f1c79a', '#e5b07e', '#d79d6c', '#f6d2b0', '#c98d5e', '#eab98c'];
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 const mat = (c) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c), side: THREE.DoubleSide }); m.userData.outlineParameters = { visible: false }; return m; };
@@ -21,14 +21,23 @@ function outlined(geoFill, geoLine, color, z = 0) { const g = new THREE.Group();
 const circle = (r, color, ow = 0.018, z = 0) => outlined(new THREE.CircleGeometry(r, 40), new THREE.CircleGeometry(r + ow, 40), color, z);
 const pill = (w, h, color, ow = 0.018, z = 0, r = null) => outlined(new THREE.ShapeGeometry(rrect(w, h, r ?? Math.min(w, h) / 2), 10), new THREE.ShapeGeometry(rrect(w + ow * 2, h + ow * 2, (r ?? Math.min(w, h) / 2) + ow), 10), color, z);
 const PAT = {}; /* v1.54.29 cloth patterns: a small tile multiplied with the cloth colour; UVs of the shapes are in world units */
-function patTex(p) { if (PAT[p] !== undefined) return PAT[p]; if (typeof document === 'undefined') return (PAT[p] = null); const N = 64, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.fillStyle = 'rgba(0,0,0,0.32)';
+function patTex(p) { if (PAT[p] !== undefined) return PAT[p]; if (typeof document === 'undefined') return (PAT[p] = null); const N = 64, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); x.fillStyle = ['bandhani', 'stars'].includes(p) ? '#9a9a9a' : '#fff'; x.fillRect(0, 0, N, N); x.fillStyle = 'rgba(0,0,0,0.32)'; /* v1.58 light motifs sit on a slightly darker cloth so they show */
   if (p === 'stripes') x.fillRect(0, 0, N * 0.35, N); else if (p === 'hstripes') x.fillRect(0, 0, N, N * 0.35);
   else if (p === 'checks') { x.fillRect(0, 0, N * 0.5, N); x.fillRect(0, 0, N, N * 0.5); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, 0, N * 0.5, N * 0.5); }
   else if (p === 'dots') { x.beginPath(); x.arc(N * 0.25, N * 0.25, N * 0.13, 0, 7); x.arc(N * 0.75, N * 0.75, N * 0.13, 0, 7); x.fill(); }
   else if (p === 'jeans') { x.fillStyle = 'rgba(255,255,255,0)'; for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(0,0,0,${0.05 + ((i * 37) % 11) / 90})`; x.fillRect((i * 29) % N, (i * 53) % N, 2, 5); } x.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < N; i += 6) x.fillRect(i, 0, 1, N); }
+  else if (p === 'flowers') { const fl = (cx, cy, r) => { for (let k = 0; k < 5; k++) { const a = k * 1.2566; x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, r * 0.72, 0, 7); x.fill(); } x.fillStyle = 'rgba(255,255,255,0.9)'; x.beginPath(); x.arc(cx, cy, r * 0.55, 0, 7); x.fill(); x.fillStyle = 'rgba(0,0,0,0.32)'; }; fl(N * 0.27, N * 0.27, N * 0.08); fl(N * 0.77, N * 0.72, N * 0.08); } /* v1.58 more cloth patterns */
+  else if (p === 'gingham') { x.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 0; i < 4; i++) { x.fillRect(i * N / 4, 0, N / 8, N); x.fillRect(0, i * N / 4, N, N / 8); } x.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.fillRect(i * N / 4, j * N / 4, N / 8, N / 8); }
+  else if (p === 'plaid') { x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, N * 0.1, N, N * 0.3); x.fillRect(N * 0.1, 0, N * 0.3, N); x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(0, N * 0.68, N, N * 0.05); x.fillRect(N * 0.68, 0, N * 0.05, N); x.fillStyle = 'rgba(255,255,255,0.5)'; x.fillRect(0, N * 0.84, N, N * 0.025); x.fillRect(N * 0.84, 0, N * 0.025, N); }
+  else if (p === 'bandhani') { x.fillStyle = '#fff'; const pts = [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75], [0, 0.5], [0.5, 0], [1, 0.5], [0.5, 1]]; for (const [u, v] of pts) { x.beginPath(); x.arc(u * N, v * N, N * 0.062, 0, 7); x.fill(); } x.fillStyle = 'rgba(0,0,0,0.25)'; for (const [u, v] of pts) { x.beginPath(); x.arc(u * N, v * N, N * 0.022, 0, 7); x.fill(); } }
+  else if (p === 'diamonds') { x.beginPath(); x.moveTo(N / 2, 0); x.lineTo(N, N / 2); x.lineTo(N / 2, N); x.lineTo(0, N / 2); x.closePath(); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, 0); x.lineTo(N, N); x.moveTo(N, 0); x.lineTo(0, N); x.stroke(); }
+  else if (p === 'zigzag') { x.strokeStyle = 'rgba(0,0,0,0.34)'; x.lineWidth = N * 0.1; for (const y0 of [N * 0.25, N * 0.75]) { x.beginPath(); x.moveTo(-N * 0.25, y0 + N * 0.12); for (let k = 0; k <= 4; k++) x.lineTo(k * N / 4, y0 + (k % 2 ? -1 : 1) * N * 0.12); x.stroke(); } }
+  else if (p === 'leaves') { const lf = (cx, cy, a) => { x.save(); x.translate(cx, cy); x.rotate(a); x.beginPath(); x.ellipse(0, 0, N * 0.13, N * 0.05, 0, 0, 7); x.fill(); x.restore(); }; lf(N * 0.28, N * 0.3, 0.7); lf(N * 0.75, N * 0.72, -0.6); lf(N * 0.78, N * 0.22, 2.2); lf(N * 0.22, N * 0.8, -2.4); }
+  else if (p === 'stars') { const st = (cx, cy, r) => { x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); }; x.fillStyle = '#fff'; st(N * 0.27, N * 0.3, N * 0.17); st(N * 0.76, N * 0.75, N * 0.17); }
   else return (PAT[p] = null);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return (PAT[p] = t); }
-function addPattern(root, p, per, skip) { const t = p && p !== 'none' ? patTex(p) : null; if (!t) return; root.traverse((m) => { if (!m.isMesh || !m.material || (skip && skip(m))) return; const tt = t.clone(); tt.needsUpdate = true; tt.repeat.set(1 / per, 1 / per); m.material.map = tt; m.material.needsUpdate = true; }); }
+const PAT_SIZE = { flowers: 2.4, leaves: 2.4, stars: 2.2, bandhani: 1.7, diamonds: 1.4, zigzag: 1.5, plaid: 2.2 }; /* v1.58 motifs need a bigger tile to read */
+function addPattern(root, p, per, skip) { const t = p && p !== 'none' ? patTex(p) : null; if (!t) return; root.traverse((m) => { if (!m.isMesh || !m.material || (skip && skip(m))) return; const tt = t.clone(); tt.needsUpdate = true; const sz = PAT_SIZE[p] || 1; tt.repeat.set(1 / (per * sz), 1 / (per * sz)); m.material.map = tt; m.material.needsUpdate = true; }); }
 const bar = (w, h, color, z = 0) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(rrect(w, h, Math.min(w, h) / 2), 6), mat(color)); m.position.z = z; return m; };
 
 function outfit(ch) { // colours and extras from the role

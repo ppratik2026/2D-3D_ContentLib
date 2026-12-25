@@ -368,3 +368,8 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 /* v1.57.1 a window taller than the screen scrolls inside, so its title and Close button stay reachable (the designer had grown taller than the screen) */
 .modal>.card:not(.edcard){max-height:96vh;overflow:auto}
 .modal .card.dz>.qhead{position:sticky;top:-16px;z-index:5;background:#1a1631;padding-top:6px;padding-bottom:8px;margin-top:-6px}
+/* v1.58 walk patterns + move sets */
+#edFloat.mkit{max-width:min(560px,94vw);max-height:90vh;overflow:auto}
+#edFloat .mkrow{display:flex;align-items:center;gap:8px;padding:4px 8px;flex-wrap:wrap}#edFloat .mkrow>b{min-width:58px;font-size:12px;opacity:.8}
+#edFloat .mkrow input{flex:1;min-width:140px}
+.mkrow .chips .chip{cursor:pointer}

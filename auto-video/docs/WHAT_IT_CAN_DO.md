@@ -616,6 +616,31 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.58.0 — Faster motion editing, walk speed, walk patterns, move sets, more cloth patterns
+
+**Faster editing**
+- Dragging a person on the stage is now one undo step (it was one step per mouse move), and the preview lowers its sharpness for a moment while you drag. In tests the screen went from 12–18 to 22–26 pictures a second.
+- Dragging a block on the timeline redraws the timeline once per screen frame instead of on every mouse move. In tests the screen went from 8–11 to 17–22 pictures a second.
+
+**Walk speed**
+- Click a walk: the right panel has **Speed: 🐢 Slow / 🚶 Normal / ⚡ Fast / 🏃 Run**. The time each part takes follows how far it goes. With "Same for the whole path" ticked, the whole path or group changes, and the parts stay one after another.
+- The speed you choose in the Walk pattern window is also used for new walks (Walk to…, path, group).
+
+**🔁 Walk pattern…** (click a person → Walk pattern; 2D styles and 2D Cartoon Stage)
+- Back and forth, Circle, Zig-zag, Figure of eight, Wander around, Go out and come back, Follow someone.
+- Size (small / medium / big), Repeat 1–4×, and Speed. It starts at the playhead and from where the person stands. It stays inside the picture and stops before the scene ends (the message says if it was shortened).
+- Every part is a normal walk block on the person's row: drag it, stretch it, delete it, or change its speed.
+- 3D rooms do not have walk blocks, so the button is not shown there.
+
+**🎞 Move set…** (click a person → Move set)
+- Ready sets: Greeting, Happy, Angry, Thinking, Shocked, Sad, Phone call, Tea time, Pooja, Funny slip, Goodbye. The moves come one after another on the Actions track from the playhead.
+- **Save your own:** give a name and the set is made from what that person does from the playhead to the end of the scene. Use it on any person, also in other videos. 🗑 deletes a saved set.
+- In 3D the steps use the nearest move from the moves library (for example Namaste → Bow, Dance → Cheer). Steps with no match are left out, and the message names them.
+
+**More cloth patterns** (Characters → Design → Top / shirt pattern, Pants / skirt pattern)
+- New: Flowers, Small checks (gingham), Plaid / flannel, Bandhani dots, Diamonds, Zig-zag, Leaves, Stars.
+- The shirt pattern now also shows on the Stickman (shirt, kurta and dress). Flat 2D has both shirt and pants patterns.
+
 ## v1.57.1 — Close button back in the character designer
 - The designer had grown taller than the screen, so its top (with Close) was cut off. Every window now scrolls inside when it is taller than the screen, and the designer keeps its title and Close button at the top while you scroll.
 
