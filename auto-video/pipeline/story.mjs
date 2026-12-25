@@ -169,7 +169,8 @@ ${mv}
 - Gestures: wave, nod, laugh, point, think, shock, drink, phone, look_around, hands_up, salute, namaste, cry, angry, clap, examine (magnifying glass), test_tube (lab), torch (flashlight at night), read/file (reads a file), write (notes), gavel (judge).
 - Room (in a room made with the chalk room builder: TV, lamp, fan): tv_on / tv_off (remote), lights_off / lights_on (switch — the room goes dark at night), fan_on / fan_off. Using things in a room (the person walks there first if the room has it): fridge_open / fridge_close (kitchen fridge), cook / chop (at the stove), doorbell (rings the bell at the door), write_board (writes on the classroom board).
 - Daily life (optional "seconds"): cook (pan at the stove), chop (vegetables), eat, serve (tray with tea), sweep (broom), aarti (temple thali), pray, dance, knock (door), shiver (cold / fear), type (laptop), sleep (lies down asleep; "stand" wakes up). Kitchen/shop/lab: use {"action":"go_to","place":"counter"} first.
-- With another person ("target" = their id): hug, fight, push, slap, give (optional "item":"gift|money").
+- With another person ("target" = their id): hug, fight, push, slap, give (optional "item":"gift|money"), handshake, high_five (friends / a win), shoulder_hand (a friendly hand on the shoulder), pranam_feet (touches an elder's feet).
+- Comedy: slip = slips, falls flat (stars spin) and gets up again, dusting off.
 - Two-wheelers and horse riding use the vehicle actions with "vehicle":"bike|scooter|cycle|horse" (drive_in / get_in / get_out / drive_away; a thief can run away on a bike in a car_chase).
 - Animals: {"type":"action","action":"animal","animal":"dog|cow|horse","act":"enter|exit|run|bark|moo|neigh|graze|sit|follow","target":"char id for follow"}.
 - Crowd in the background: {"type":"action","action":"crowd","mood":"dance|cheer|clap|watch|walk|queue|none","count":8} (walk = people passing behind, both ways; queue = a line of people waiting at the counter).

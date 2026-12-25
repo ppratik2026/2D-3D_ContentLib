@@ -6,7 +6,7 @@ import { mat, INK, shade, circle, pill, bar } from './flat.js';
 import { lookOf } from './stick.js';
 
 export function createStick2Actor(scene, ch) {
-  const L = lookOf(ch); const kid = ch.age === 'child' || ch.age === 'baby', baby = ch.age === 'baby';
+  const L = { ...lookOf(ch) }; const saree = ch.stick_clothes === 'saree' || (L.clothes === 'dress' && L.fem && !(ch.age === 'child' || ch.age === 'baby') && /saree|sari\b/.test(`${ch.look || ''} ${ch.role || ''} ${ch.outfit || ''}`.toLowerCase())); if (saree) L.clothes = 'dress'; /* v1.56.5 saree = dress + pallu */ const kid = ch.age === 'child' || ch.age === 'baby', baby = ch.age === 'baby';
   const H = (baby ? 0.92 : kid ? 1.25 : L.old ? 1.68 : L.fem ? 1.72 : 1.78) * Math.max(0.6, Math.min(1.4, Number(ch.size) || 1));
   // the drawing is made in units of a ~1000 px tall figure and scaled: u = one unit
   const headR = kid ? 150 : 140, neck = kid ? 30 : 42, shirtH = baby ? 170 : kid ? 220 : 290, hipH = 46, legPx = baby ? 170 : kid ? 270 : 380;
@@ -32,8 +32,13 @@ export function createStick2Actor(scene, ch) {
   if (L.clothes === 'none') { const st = bar(lw, (hipH + shirtH + 10) * u, INK, -0.001); st.position.y = (hipH + shirtH) * u / 2; torso.add(st); }
   else { const long = L.clothes === 'kurta' ? 70 : 0; torso.add(tee(L.shirt, sw * u, (sw + 10 + long * 0.25) * u, (shirtH + long) * u, (hipH - long) * u, 0.008));
     if (L.clothes === 'kurta') { const pk = bar(5 * u, 80 * u, shade(L.shirt, 0.7), 0.011); pk.position.set(0, (hipH + shirtH - 50) * u, 0); torso.add(pk); }
-    if (L.clothes === 'dress') { const t0 = (sw + 10) / 2, t1 = t0 + 70, hh = 150; const S = (o) => new THREE.Shape([new THREE.Vector2((-t0 - o) * u, (6 + o) * u), new THREE.Vector2((t0 + o) * u, (6 + o) * u), new THREE.Vector2((t1 + o) * u, (-hh - o) * u), new THREE.Vector2((-t1 - o) * u, (-hh - o) * u)]);
+    if (L.clothes === 'dress') { const t0 = (sw + 10) / 2, t1 = t0 + (saree ? 46 : 70), hh = saree ? legPx * 0.78 : 150; const S = (o) => new THREE.Shape([new THREE.Vector2((-t0 - o) * u, (6 + o) * u), new THREE.Vector2((t0 + o) * u, (6 + o) * u), new THREE.Vector2((t1 + o) * u, (-hh - o) * u), new THREE.Vector2((-t1 - o) * u, (-hh - o) * u)]);
       const sk = new THREE.Group(); const ln = new THREE.Mesh(new THREE.ShapeGeometry(S(6)), mat(INK)); ln.position.z = -0.002; const fl = new THREE.Mesh(new THREE.ShapeGeometry(S(0)), mat(L.shirt)); sk.add(ln, fl); sk.position.set(0, hipY + (hipH + 6) * u, 0.045); body.add(sk); a._skirt = sk; a._step = 0.85; } }
+  // v1.56.5 saree pallu across the chest, school bag / sling bag
+  if (saree) { const pc = shade(L.shirt, 0.6); const pl = pill(64 * u, shirtH * 1.08 * u, pc, ow, 0.013, 12 * u); pl.rotation.z = -0.55; pl.position.set(-sw * 0.06 * u, (hipH + shirtH * 0.52) * u, 0); torso.add(pl); const bd = bar(9 * u, shirtH * 1.02 * u, '#f2c230', 0.0135); bd.rotation.z = -0.55; bd.position.set(-sw * 0.06 * u + 20 * u, (hipH + shirtH * 0.52) * u + 12 * u, 0); torso.add(bd); }
+  { const bagT = ch.bag || 'none', bagC = /^#[0-9a-f]{6}$/i.test(ch.bag_color || '') ? ch.bag_color : '#6b3e22';
+    if (bagT === 'backpack') { const bp = pill(118 * u, shirtH * 0.72 * u, bagC, ow, -0.012, 30 * u); bp.position.set(-(sw / 2 + 34) * u, (hipH + shirtH * 0.5) * u, 0); torso.add(bp); const sp = bar(14 * u, shirtH * 0.62 * u, shade(bagC, 0.72), 0.0125); sp.position.set(-sw * 0.16 * u, (hipH + shirtH * 0.62) * u, 0); torso.add(sp); }
+    if (bagT === 'sling' || bagT === 'purse') { const st = bar(12 * u, shirtH * 1.1 * u, shade(bagC, 0.72), 0.0125); st.rotation.z = 0.6; st.position.set(0, (hipH + shirtH * 0.5) * u, 0); torso.add(st); const bg = pill(96 * u, 74 * u, bagC, ow, 0.0128, 14 * u); bg.position.set(-(sw / 2 - 6) * u, (hipH + 30) * u, 0); torso.add(bg); } }
   // arms: thin lines with black hands; finger shapes for gestures
   const mkArm = (z) => { const top = new THREE.Group(); top.position.z = z; top.add(seg(armU, 0)); const knee = new THREE.Group(); knee.position.y = -armU; top.add(knee); knee.add(seg(armL, 0.001));
     const end = new THREE.Group(); end.position.y = -armL; knee.add(end); const hand = new THREE.Mesh(new THREE.CircleGeometry(30 * u, 20), mat(INK)); hand.position.set(0, -14 * u, 0.002); end.add(hand);
@@ -86,7 +91,7 @@ export function createStick2Actor(scene, ch) {
       const br = bar(ex * 2 - 52 * u, 4 * u, INK, 0.003); br.position.set(0, eyeY + 4 * u, 0); G_.add(br); face.add(G_); a._glasses = G_; } }
   { const bk = ch.beard || 'auto'; if (bk === 'mustache' || bk === 'beard' || (bk === 'auto' && L.old && !L.fem)) { const mc = L.old ? '#9a9aa0' : L.hairC; if (bk === 'beard') { const R_ = R + 1 * u, y0 = -R * 0.6, a0 = Math.asin(y0 / R_); const sh_ = new THREE.Shape(); sh_.moveTo(R_ * Math.cos(a0), y0); sh_.absarc(0, 0, R_, a0, Math.PI - a0, true); sh_.lineTo(R_ * Math.cos(a0), y0); const bd = new THREE.Mesh(new THREE.ShapeGeometry(sh_, 24), mat(mc)); bd.position.set(0, 0, 0.025); back.add(bd); a._beard = bd; }
       const M_ = new THREE.Group(); for (const sx of [-1, 1]) { const m_ = new THREE.Mesh(new THREE.CircleGeometry(24 * u, 18, 0, Math.PI), mat(mc)); m_.scale.set(1.1, 0.5, 1); m_.rotation.z = sx * 0.25; m_.position.set(sx * 20 * u, 0, 0); M_.add(m_); } M_.position.set(0, -18 * u, 0.008); face.add(M_); a._must = M_; } }
-  if (ch.bindi === 'yes' || (ch.bindi !== 'no' && L.fem && !kid && L.clothes === 'dress' && /saree|sari\b/.test(`${ch.look || ''} ${ch.role || ''}`.toLowerCase()))) { const bi = new THREE.Mesh(new THREE.CircleGeometry(7 * u, 12), mat('#d61f26')); bi.position.set(0, 50 * u, 0.008); face.add(bi); a._bindi = bi; }
+  if (ch.bindi === 'yes' || (ch.bindi !== 'no' && saree) || (ch.bindi !== 'no' && L.fem && !kid && L.clothes === 'dress' && /saree|sari\b/.test(`${ch.look || ''} ${ch.role || ''}`.toLowerCase()))) { const bi = new THREE.Mesh(new THREE.CircleGeometry(7 * u, 12), mat('#d61f26')); bi.position.set(0, 50 * u, 0.008); face.add(bi); a._bindi = bi; }
   const backHair = new THREE.Group(); backHair.visible = false; head.add(backHair); if (L.hat !== 'none' || L.hair !== 'bald') { const bh = cap(L.hat !== 'none' ? L.hatC : L.hairC, 0.6, R * 0.4 + 1 * u); bh.position.z = 0.04; backHair.add(bh); }
   const deco = new THREE.Group(); torso.add(deco);
   a._stick = !kid && ((L.old && ch.stick !== 'none') || ch.stick === 'yes'); a._keepTop = true;

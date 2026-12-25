@@ -5,7 +5,7 @@ import { FPS } from './config.mjs';
 import { movesCatalog, resolveMove } from './moves.mjs';
 
 const DUR = { enter: 3.0, exit: 2.6, run_exit: 1.6, walk_to: 2.2, sit: 1.1, stand: 1.0,
-  go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4 };
+  go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4, handshake: 2.6, shoulder_hand: 3.2, pranam_feet: 3.2, high_five: 2.2, slip: 3.6 }; /* v1.56.5 two-person moves + slip and get up in stories */
 const GESTURE = ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'drink', 'phone', 'look_around',
   'hands_up', 'salute', 'namaste', 'cry', 'examine', 'test_tube', 'torch', 'read', 'file', 'write', 'gavel', 'clap', 'angry',
   'cook', 'chop', 'eat', 'serve', 'sweep', 'aarti', 'pray', 'dance', 'knock', 'shiver', 'type', 'umbrella', 'pichkari', 'sparkler', 'diya', 'gulal', 'salaam', 'hold_cup', 'cower', 'sip', 'put_down', 'scroll_phone', 'tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close', 'doorbell', 'write_board'];
@@ -134,6 +134,9 @@ function actionCues(e, t, sc, cues, shots) {
   if (e.kind === 'dream') { shots.push({ t0: t, t1: T, type: 'wide' }); cues.push({ t, t1: T, kind: 'dreamhum' }); }
   if (e.kind === 'fight') { for (let x = t + e.d * 0.4; x < T - 0.3; x += 0.34) cues.push({ t: x, kind: 'hit' }); shots.push({ t0: t, t1: T, type: 'two', char: e.char }); }
   if (e.kind === 'slap') cues.push({ t: t + e.d * 0.62, kind: 'slap' });
+  if (e.kind === 'high_five') cues.push({ t: t + e.d * 0.55, kind: 'slap' });
+  if (e.kind === 'slip') cues.push({ t: t + 0.25, kind: 'whoosh' }, { t: t + 0.6, kind: 'fall' });
+  if (e.kind === 'handshake' || e.kind === 'high_five' || e.kind === 'shoulder_hand') shots.push({ t0: t + e.d * 0.3, t1: T, type: 'two', char: e.char });
   if (e.kind === 'push') cues.push({ t: t + e.d * 0.55, kind: 'grab' });
   if (e.kind === 'hug' || e.kind === 'give') shots.push({ t0: t + e.d * 0.35, t1: T, type: 'two', char: e.char });
   if (e.kind === 'sleep') cues.push({ t: T, t1: T + 6, kind: 'snore' });

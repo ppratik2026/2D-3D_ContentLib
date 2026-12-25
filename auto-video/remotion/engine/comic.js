@@ -9,7 +9,7 @@ function plane(cv) { const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THR
   m.renderOrder = 55; m.userData.aspect = cv.width / cv.height; m.visible = false; return m; }
 const star = (x, cx, cy, n, r0, r1, rot = 0) => { x.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r0 : r1 * (0.82 + 0.18 * Math.sin(i * 2.3)); const a = rot + (i / (n * 2)) * Math.PI * 2; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.closePath(); };
 
-export const HIT_WORDS = { slap: ['THAPP!', 'CHATAAK!'], punch: ['DHISHOOM!', 'POW!'], kick: ['DHAD!', 'BAM!'], push: ['DHAKKA!', 'WHAM!'], fight: ['DHISHOOM!', 'DHISHKYAON!', 'POW!'], fall: ['DHAPP!', 'BOINK!'] };
+export const HIT_WORDS = { slap: ['THAPP!', 'CHATAAK!'], punch: ['DHISHOOM!', 'POW!'], kick: ['DHAD!', 'BAM!'], push: ['DHAKKA!', 'WHAM!'], fight: ['DHISHOOM!', 'DHISHKYAON!', 'POW!'], fall: ['DHAPP!', 'BOINK!'], high_five: ['TAALI!', 'SMACK!'] };
 // a jagged burst with a word on it (yellow / red, thick black edge)
 export function makeImpact(word, seed = 0) { const cv = document.createElement('canvas'); cv.width = 560; cv.height = 400; const x = cv.getContext('2d');
   x.lineJoin = 'round'; star(x, 280, 200, 13, 105, 190, seed); x.fillStyle = '#ffde21'; x.fill(); x.lineWidth = 12; x.strokeStyle = '#111'; x.stroke();
@@ -35,6 +35,7 @@ export function hitMoments(ev) { const out = []; const nm = (e) => (e.kind === '
     if (k === 'slap') out.push({ t: e.t0 + d * 0.62, who: e.target || null, by: e.char, kind: 'slap' });
     else if (k === 'push') out.push({ t: e.t0 + d * 0.5, who: e.target || null, by: e.char, kind: 'push' });
     else if (k === 'fight' || k === 'beat') for (let x = e.t0 + d * 0.4, i = 0; x < e.t1 - 0.3; x += 0.68, i++) out.push({ t: x, who: i % 2 ? e.char : e.target || null, by: i % 2 ? e.target : e.char, kind: 'fight' });
-    else if (k === 'faint') out.push({ t: e.t0 + 0.6, who: e.char, by: null, kind: 'fall', fall: true });
+    else if (k === 'faint' || k === 'slip') out.push({ t: e.t0 + 0.6, who: e.char, by: null, kind: 'fall', fall: true });
+    else if (k === 'high_five') out.push({ t: e.t0 + d * 0.55, who: e.target || null, by: e.char, kind: 'high_five' });
     else if (k === 'punch' || k === 'kick') for (let x = e.t0 + 0.35; x < e.t1 - 0.1; x += 0.7) out.push({ t: x, who: e.target || null, by: e.char, kind: k }); }
   return out.sort((a, b) => a.t - b.t); }

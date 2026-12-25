@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.5 — High-five, slip and get up, saree and bags, punchline zoom
+
+- **Two-person moves in stories too:** handshake, 🙌 high_five (new: hands meet up high, "TAALI!"), shoulder_hand, pranam_feet, hug — AI stories and scripts can use them, and they are in the editor's "Two people" list.
+- **Slip:** a person slips (arms fly up), lands flat with "DHAPP!" and spinning stars, gets up and dusts off. Story action "slip", editor Body → slip.
+- **Stickman clothes:** 🥻 Saree (long, with a darker pallu and bindi) in the designer's Stickman clothes; 🎒 backpack and 👜 sling bag / purse now show on the Stickman.
+- **Elders walk slower** with shorter steps (with a walking stick they keep the buzurg walk).
+- **🎯 Punchline zoom:** in Stickman videos the camera quickly pushes in a little on laughing, shocked or angry "!" lines (Life & motion → New features to switch it off, or on for the other 2D styles).
+
 ## v1.56.4 — Auto acting, village places, make many Stickmen at once
 
 - **Auto acting:** in a Stickman video a strong line now picks a pose by itself: "hahaha" → laugh and point / laughing bent over, shy → hand behind the head, scared → shivering, a shocked "!" → both hands on the head, an angry "!" → angry point and stamp. Only when you have not put your own pose there.

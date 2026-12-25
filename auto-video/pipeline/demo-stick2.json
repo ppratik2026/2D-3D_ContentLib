@@ -1,0 +1,33 @@
+{
+  "title": "Cricket ka Champion",
+  "title_hindi": "क्रिकेट का चैंपियन",
+  "logline": "Golu aur Chintu match jeet kar Dadi ka aashirwad lene jaate hain, par raste mein Golu phisal jaata hai.",
+  "moral": "Jeet ki khushi mein bhi dhyaan se chalo.",
+  "category": "comedy",
+  "characters": [
+    { "id": "golu", "name": "Golu", "gender": "male", "age": "young", "role": "batsman", "look_style": "stick", "stick_clothes": "shirt", "top_color": "#d9433b", "hat": "cap", "hat_color": "#222226" },
+    { "id": "chintu", "name": "Chintu", "gender": "male", "age": "young", "role": "friend", "look_style": "stick", "stick_clothes": "shirt", "top_color": "#3f78c9", "bag": "sling", "bag_color": "#7a4fb3", "hair_style": "spiky", "hair_color": "#1c1612" },
+    { "id": "dadi", "name": "Dadi", "gender": "female", "age": "old", "role": "grandmother", "look_style": "stick", "stick_clothes": "saree", "top_color": "#2f8f7a", "hair_style": "bun", "hair_color": "#e8e6e0", "glasses": "round" }
+  ],
+  "scenes": [
+    { "background": "bg_flat_village_lane", "time_of_day": "day", "present": ["golu", "chintu"], "summary": "They won the match.", "seconds": 24,
+      "beats": [
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "गोलू! हम मैच जीत गए!", "hinglish": "Golu! Hum match jeet gaye!", "english": "Golu! We won the match!" },
+        { "type": "action", "char": "golu", "action": "high_five", "target": "chintu" },
+        { "type": "line", "char": "golu", "emotion": "happy", "hindi": "तूने कमाल का कैच पकड़ा, यार!", "hinglish": "Tune kamaal ka catch pakda, yaar!", "english": "You took an amazing catch, buddy!" },
+        { "type": "action", "char": "chintu", "action": "shoulder_hand", "target": "golu" },
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "चल, दादी को बताते हैं।", "hinglish": "Chal, Dadi ko batate hain.", "english": "Come, let's tell Dadi." },
+        { "type": "action", "char": "golu", "action": "slip" },
+        { "type": "line", "char": "golu", "emotion": "sad", "hindi": "अरे बाप रे! केले का छिलका किसने फेंका!", "hinglish": "Arre baap re! Kele ka chhilka kisne phenka!", "english": "Oh no! Who threw a banana peel!" },
+        { "type": "line", "char": "chintu", "emotion": "happy", "hindi": "हाहाहा! चैंपियन गिर गया!", "hinglish": "Hahaha! Champion gir gaya!", "english": "Hahaha! The champion fell!" }
+      ] },
+    { "background": "bg_flat_aangan", "time_of_day": "day", "present": ["dadi", "golu", "chintu"], "summary": "Dadi blesses them.", "seconds": 22,
+      "beats": [
+        { "type": "action", "char": "golu", "action": "pranam_feet", "target": "dadi" },
+        { "type": "line", "char": "dadi", "emotion": "happy", "hindi": "जीते रहो बेटा। पर गिरे कैसे?", "hinglish": "Jeete raho beta. Par gire kaise?", "english": "Bless you, son. But how did you fall?" },
+        { "type": "line", "char": "golu", "emotion": "shy", "hindi": "वो दादी… जीत की खुशी में!", "hinglish": "Wo Dadi... jeet ki khushi mein!", "english": "Well Dadi... in the joy of winning!" },
+        { "type": "action", "char": "dadi", "action": "hug", "target": "golu" },
+        { "type": "action", "char": "chintu", "action": "handshake", "target": "dadi" }
+      ] }
+  ]
+}
