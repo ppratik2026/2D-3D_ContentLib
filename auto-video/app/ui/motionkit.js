@@ -36,7 +36,7 @@
       const T = 4 * reps; for (let k = 1; k <= Math.ceil(T / 1.2); k++) { const t = t0 + k * 1.2; if (t > sc.end - 0.2) break; const q = posAt(follow, t); if (!q) break; const back = q.x > p.x ? -0.1 : 0.1; out.push({ x: q.x + back, row: q.row + 0.02, follow: true }); } }
     if ((kind === 'zigzag' || kind === 'wander') && out.length > 1) { const R = []; /* v1.59.1 round the corners: cut each corner with two points */
       for (let i = 0; i < out.length; i++) { const b = out[i], a_ = i ? out[i - 1] : p, c = out[i + 1]; if (!c || b.wait != null || a_.wait != null) { R.push(b); continue; }
-        R.push({ x: b.x + (a_.x - b.x) * 0.22, row: b.row + (a_.row - b.row) * 0.22 }, { x: b.x + (c.x - b.x) * 0.22, row: b.row + (c.row - b.row) * 0.22 }); }
+        R.push({ x: b.x + (a_.x - b.x) * 0.3, row: b.row + (a_.row - b.row) * 0.3 }, { x: b.x + (c.x - b.x) * 0.3, row: b.row + (c.row - b.row) * 0.3 }); }
       out = R; }
     if (kind !== 'follow' && kind !== 'outback' && out.length) { /* v1.59.1 near the edge: move (or shrink) the whole shape so it stays round, instead of flattening it on the edge */
       const fit = (vals, lo, hi, c0) => { const mn = Math.min(...vals), mx = Math.max(...vals); const k = mx - mn > hi - lo ? (hi - lo) / (mx - mn) : 1; const m2 = c0 + (mn - c0) * k, M2 = c0 + (mx - c0) * k; const d = m2 < lo ? lo - m2 : M2 > hi ? hi - M2 : 0; return (v) => c0 + (v - c0) * k + d; };
@@ -60,6 +60,8 @@
       const S_ = new Set([0]), T_ = new Set([n - 1]); /* S_: starts from standing, T_: comes to a stop */
       for (let i = 1; i < n; i++) { if (gaps[i] > 0) { T_.add(i - 1); S_.add(i); continue; } const a0 = i > 1 ? P[i - 2] : p, b0 = P[i - 1], c0 = P[i]; const u = [b0.toX - (a0.toX ?? a0.x), b0.toRow - (a0.toRow ?? a0.row)], v = [c0.toX - b0.toX, c0.toRow - b0.toRow];
         const cos = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1); if (cos < -0.5) { T_.add(i - 1); S_.add(i); } } /* a sharp turn back (more than 120°): slow down, turn, speed up */
+      { const len = (i) => { const a0 = i ? P[i - 1] : p; return Math.hypot(P[i].toX - (a0.toX ?? a0.x), ((P[i].toRow ?? 0) - (a0.toRow ?? a0.row ?? 0)) * 0.6); }; /* v1.59.2 one steady speed between a start and a stop: short corner parts no longer slow the person down and speed them up again */
+        let r0 = 0; for (let i = 0; i < n; i++) { if (i < n - 1 && !T_.has(i)) continue; if (i > r0) { let v = Infinity; for (let j = r0; j <= i; j++) { const L = len(j); if (L > 1e-4 && P[j].dur > 0) v = Math.min(v, L / P[j].dur); } if (isFinite(v)) for (let j = r0; j <= i; j++) { const L = len(j); if (L > 1e-4) P[j].dur = +Math.max(0.42, L / v).toFixed(2); } } r0 = i + 1; } }
       P.forEach((w, i) => { const s0 = S_.has(i), t0 = T_.has(i); if (s0 && t0) { w.ease = 'both'; w.dur = +(w.dur / 0.78).toFixed(2); } else if (s0) { w.ease = 'start'; w.dur = +(w.dur / 0.89).toFixed(2); } else if (t0) { w.ease = 'stop'; w.dur = +(w.dur / 0.89).toFixed(2); } });
       let tt = at0; P.forEach((w, i) => { tt += gaps[i]; w.at = +tt.toFixed(2); tt += w.dur; }); const over = sc.start + tt - (sc.end - 0.1); if (over > 0) { const L = P[n - 1]; L.dur = +Math.max(0.3, L.dur - over).toFixed(2); } return tt; }
   // v1.58.1 several people do the pattern: all together, or one after another (like a queue)

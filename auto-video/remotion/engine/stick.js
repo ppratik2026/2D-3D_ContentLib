@@ -10,7 +10,7 @@ const SHIRTS = ['#d9433b', '#3f78c9', '#3f9b5a', '#f39c32', '#7a4fb3', '#2f8f8f'
 export function lookOf(ch) {
   const r = `${ch.role || ''} ${ch.name || ''} ${ch.look || ''}`.toLowerCase(); const h = hash(ch.id + 'stick'); const fem = ch.gender === 'female';
   const shirt = /^#[0-9a-f]{6}$/i.test(ch.top_color || '') ? ch.top_color : SHIRTS[Math.floor(h * SHIRTS.length)];
-  const pants = ch.stick_pants === 'yes' ? (/^#[0-9a-f]{6}$/i.test(ch.bottom_color || '') ? ch.bottom_color : '#2f3a4f') : null; /* thin stick legs unless trousers are asked for */
+  const pants = ch.stick_pants === 'yes' || (ch.stick_pants !== 'no_force' && ch.bottom_pattern && ch.bottom_pattern !== 'none') ? (/^#[0-9a-f]{6}$/i.test(ch.bottom_color || '') ? ch.bottom_color : '#2f3a4f') : null; /* thin stick legs unless trousers are asked for */
   const clothes = ch.stick_clothes && ch.stick_clothes !== 'auto' ? ch.stick_clothes : /kurta|pajama|pyjama/.test(r) || ch.outfit === 'kurta' ? 'kurta' : /saree|sari\b|dress|frock|lehenga/.test(r) || (fem && ch.outfit !== 'plain') ? 'dress' : 'shirt';
   let hat = ch.hat && ch.hat !== 'auto' ? ch.hat : /\bcap\b|sport|player|coach/.test(r) ? 'cap' : /pagdi|pagri|turban|sardar|\bsingh\b/.test(r) ? 'turban' : /\btopi\b|\bneta\b|sarpanch/.test(r) ? 'topi' : /beanie|woollen|winter/.test(r) ? 'beanie' : 'none';
   if (!['cap', 'beanie', 'turban', 'topi', 'helmet'].includes(hat)) hat = 'none';

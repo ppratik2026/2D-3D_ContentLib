@@ -616,6 +616,16 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.59.2 — Stickman trousers pattern, steadier zig-zag
+
+**Stickman trousers pattern**
+- The “Pants / skirt pattern” in the Designer now works on the Stickman too (jeans, stripes, checks, dots …, with the pattern colour and pattern size).
+- Choosing a pants pattern on a Stickman puts trousers on by itself, because the thin stick legs can’t show a pattern.
+
+**Zig-zag and wander walk at one steady speed**
+- Between a start and a stop the walk now keeps one speed. Before, the short cut at each corner was slowed down by the 0.4 s shortest walk part, so the person slowed down and sped up at every corner. The corner cut is also a bit bigger.
+- Measured (biggest jump in speed between two frames, as a share of top speed): zig-zag 35% → 16% in 2D (Cricket), 37% → 16% in 3D (Saat Dost). Circle 16% → 15%, pace stays 4%.
+
 ## v1.59.1 — Smoother motion: walks, patterns, paths, pair moves, move sets
 
 All numbers below were measured in the app, frame by frame (60 frames a second), on the test videos.
