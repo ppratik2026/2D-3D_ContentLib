@@ -59,7 +59,8 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   const noOutline = (m) => { (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => (x.userData.outlineParameters = { visible: false })); return m; };
 
   // backgrounds (cover-fit into 16:9; mirrored repeat so chases can scroll them)
-  const tl_ = new THREE.TextureLoader(); const bgTex = {}, fit = {};
+  const tl_ = new THREE.TextureLoader(); const bgTex = {}, fit = {}; const TALLS = new Set(Object.values(tl.edits?.bgTall || {})), tallFit = {}; const KT = (9 / 16) / AR; const sqx = (x) => 0.5 + (x - 0.5) * KT;
+  const BGI = (sc) => { if (vMode) { const id = tl.edits?.bgTall?.[sc.index]; if (id && tallFit[id] && bgTex[id]) return id; } return sc.background; }; const tallOn = (sc) => BGI(sc) !== sc.background; /* v1.56.10 9:16 only: this scene's own tall picture */
   // big pictures (4K) are scaled to 2560 px wide: the video is 1280×720 and long films can use many backgrounds (GPU memory)
   const loadBg = async (u) => { const img = await new Promise((ok, fail) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => fail(new Error('background not found: ' + u)); i.src = u; });
     let src = img; if (img.width > 2560) { const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round((img.height * 2560) / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); src = c; }
@@ -67,7 +68,9 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   if (Object.values(tl.backgrounds || {}).some((b) => b.pending || (b.builder && !b.liveFile))) await document.fonts.load('40px AVKalam').catch(() => {});
   const drawn = (b, base) => drawRoom(b.builder, Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }), base ? { base: true } : {}); /* v1.54.58 a room built from words: drawn here until the app saves its picture */
   for (const [id, b] of Object.entries(tl.backgrounds || {})) { const t = b.pending && b.builder ? Object.assign(new THREE.Texture(drawn(b)), { needsUpdate: true }) : await loadBg(url(b.file)); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
-    const ia = t.image.width / t.image.height; if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
+    const ia = t.image.width / t.image.height; if (TALLS.has(id) || b.tall) { /* v1.56.10 a tall picture made for the 9:16 video: shown whole in the middle 9:16 window, nothing stretched */ const w = 9 / 16; let u0 = 0, u1 = 1, v0 = 0, v1 = 1; if (ia >= w) { const q = w / ia; u0 = 0.5 - q / 2; u1 = 0.5 + q / 2; } else { const q = ia / w; v0 = 0.5 - q / 2; v1 = 0.5 + q / 2; }
+      const rx = (u1 - u0) / (w / AR); t.wrapS = THREE.ClampToEdgeWrapping; t.repeat.set(rx, v1 - v0); t.offset.set(u0 - rx * (0.5 - w / (2 * AR)), v0); tallFit[id] = true; }
+    else if (ia > AR) { t.repeat.set(AR / ia, 1); t.offset.set((1 - AR / ia) / 2, 0); } else { t.repeat.set(1, ia / AR); t.offset.set(0, (1 - ia / AR) / 2); }
     bgTex[id] = t; fit[id] = { rx: t.repeat.x, ry: t.repeat.y, ox: t.offset.x, oy: t.offset.y }; }
   // v1.54.57 rooms made in the chalk room builder: the fan turns, the clock ticks, the TV plays, the door opens, the lights go off
   const lives = {}; for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (!b.builder || !bgTex[id]) continue; /* v1.54.61 rooms saved before v1.54.57 have no still-parts picture: draw it from the saved layout, so they move too */ try { const t0 = (b.pending || !b.liveFile) ? { image: drawn(b, true) } : await loadBg(url(b.liveFile)); const R = liveRoom(b.builder, t0.image, 1280, 720); t0.dispose?.();
@@ -75,7 +78,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   const liveTex = (id, t) => { if (lives[id]) lives[id].tex.push(t); return t; };
   // v1.54.59 festival decor + chalk crowd for a scene, put on top of its background (behind the people)
   const layers = {}; let curLayer = null; const decorOf = (sc) => { const d = tl.edits?.decor?.[sc.index]; return d === 'none' ? null : DECOR[d] ? d : DECOR[sc.decor] ? sc.decor : null; };
-  function layerFor(sc, S, t, srcChanged) { const id = sc.background, base = bgTex[id]; if (!base?.image) return null; const dec = decorOf(sc), fe = tl.edits?.folk?.[sc.index], fk = fe ? (fe.kind && fe.kind !== 'none' ? fe : null) : S.FX.folk || null; const bb = tl.backgrounds[id] || {};
+  function layerFor(sc, S, t, srcChanged) { const id = BGI(sc), base = bgTex[id]; if (!base?.image) return null; const dec = decorOf(sc), fe = tl.edits?.folk?.[sc.index], fk = fe ? (fe.kind && fe.kind !== 'none' ? fe : null) : S.FX.folk || null; const bb = tl.backgrounds[id] || {};
     const wx = ['rain', 'storm', 'snow', 'fog'].includes(sc.weather) ? sc.weather : null, eve = sc.time_of_day === 'evening'; const wxOn = (wx || eve) && (bb.builder || isOut(sc)); if (!dec && !fk && !wxOn) return null; /* v1.54.60 weather + evening */
     const key = `${id}|${dec || ''}|${fk ? fk.kind + ':' + fk.n : ''}|${wxOn ? (wx || '') + (eve ? 'eve' : '') : ''}|${sc.index}`; let Lr = layers[key];
     if (!Lr) { const src = base.image, sw = Math.min(1600, src.width), sh = Math.round((src.height * sw) / src.width); const c = Object.assign(document.createElement('canvas'), { width: sw, height: sh }); const tx = new THREE.CanvasTexture(c);
@@ -121,7 +124,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   bgBMat.userData.outlineParameters = { visible: false }; const bgB = new THREE.Mesh(new THREE.PlaneGeometry(AR, 1), bgBMat); bgB.position.set(AR / 2, 0.5, -99.95); bgB.visible = false; scene.add(bgB);
   const CLOSE_SHOTS = new Set(['cu', 'ecu', 'mcu', 'ots', 'react', 'insert', 'focus_pull', 'rack', 'rack_focus', 'split_diopter', 'selfie', 'pov', 'push']);
   // v1.33.3 "in front of people": a box of the background picture (a table, counter, wall…) drawn in front of the people who are farther back than its bottom edge
-  const forePool = []; function drawFore(sc) { const L = tl.edits?.fore?.[sc.index] || []; const base = bgMat.map; forePool.forEach((m) => (m.visible = false)); if (!base || base !== bgTex[sc.background]) return;
+  const forePool = []; function drawFore(sc) { const L = tl.edits?.fore?.[sc.index] || []; const base = bgMat.map; forePool.forEach((m) => (m.visible = false)); if (!base || base !== bgTex[BGI(sc)]) return;
     L.forEach((f, i) => { let m = forePool[i]; if (!m) { const mt = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, alphaTest: 0.5 }); mt.userData.outlineParameters = { visible: false }; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mt); bg.add(m); forePool[i] = m; }
       const W0 = Math.min(f.x0, f.x1) * AR, W1 = Math.max(f.x0, f.x1) * AR, T0 = 1 - Math.min(f.y0, f.y1), T1 = 1 - Math.max(f.y0, f.y1); /* box in stage space → this background's own space (it may be zoomed / moved) */
       const sx = bg.scale.x || 1, sy = bg.scale.y || 1; const u0 = Math.max(0, ((W0 - bg.position.x) / sx + AR / 2) / AR), u1 = Math.min(1, ((W1 - bg.position.x) / sx + AR / 2) / AR), v0 = Math.max(0, 0.5 - (T0 - bg.position.y) / sy), v1 = Math.min(1, 0.5 - (T1 - bg.position.y) / sy); if (u1 - u0 < 0.003 || v1 - v0 < 0.003) return;
@@ -130,8 +133,8 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
       const dfy = Number(f.depth ?? Math.max(f.y0, f.y1)); m.scale.set((u1 - u0) * AR, v1 - v0, 1); m.position.set(((u0 + u1) / 2) * AR - AR / 2, 0.5 - (v0 + v1) / 2, zOf(dfy) + 100 + 0.05); m.visible = true; }); }
   // v1.32 background life: clouds, birds, leaves, cars, butterflies, fireflies, dust, steam, rain, snow — per scene: add / remove / speed / amount
   const AMB_TYPES = ['clouds', 'birds', 'leaves', 'cars', 'butterflies', 'fireflies', 'dust', 'steam', 'rain', 'snow'];
-  function isOut(sc) { const bi = tl.backgrounds?.[sc.background] || {}; if (bi.builder) return !!bi.builder.out; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase(); return /street|road|park|garden|village|market|city|outside|_out|beach|field|forest|roof|ground|bus|station|temple|farm/.test(s) && !/_in\b|inside|room|office|class|kitchen/.test(s); }
-  function ambAuto(sc) { const night = sc.time_of_day === 'night'; const L = []; const bi = tl.backgrounds?.[sc.background] || {}; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.background || ''}`.toLowerCase();
+  function isOut(sc) { const bi = tl.backgrounds?.[BGI(sc)] || {}; if (bi.builder) return !!bi.builder.out; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${BGI(sc) || ''}`.toLowerCase(); return /street|road|park|garden|village|market|city|outside|_out|beach|field|forest|roof|ground|bus|station|temple|farm/.test(s) && !/_in\b|inside|room|office|class|kitchen/.test(s); }
+  function ambAuto(sc) { const night = sc.time_of_day === 'night'; const L = []; const bi = tl.backgrounds?.[BGI(sc)] || {}; const s = `${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${BGI(sc) || ''}`.toLowerCase();
     const out = isOut(sc);
     const wet = ['rain', 'storm', 'snow'].includes(sc.weather); if (out) { if (!night && !wet) L.push({ type: 'clouds' }, { type: 'birds' }); else if (!wet) L.push({ type: 'fireflies' }); if (/park|garden|forest|village|field|farm/.test(s)) { L.push({ type: 'leaves' }); if (!night && !wet) L.push({ type: 'butterflies' }); } if (/street|road|city|market|bus/.test(s)) L.push({ type: 'cars' }); }
     else { L.push({ type: 'dust' }); if (/cafe|kitchen|tea|restaurant|dhaba|canteen/.test(s)) L.push({ type: 'steam' }); } return L; }
@@ -162,10 +165,10 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         else if (ty === 'rain') { m.scale.set(0.045, 0.065, 1); m.rotation.z = 0.15; m.position.set(wrap(r1 * AR + t * 0.05 * sp * AR - pan * 0.4, AR), 1.05 - wrap(t * 1.1 * sp + r2, 1.15), 46); }
         else if (ty === 'snow') { const s_ = 0.006 + r3 * 0.005; m.scale.set(s_, s_, 1); m.position.set(wrap(r2 * AR + Math.sin(t * 0.8 + i) * 0.02 - pan * 0.4, AR), 1.05 - wrap(t * 0.07 * sp + r1, 1.15), 46); } } } }
 
-  const B0 = (sc) => tl.backgrounds?.[sc.background] || { groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
+  const B0 = (sc) => tl.backgrounds?.[BGI(sc)] || { groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
   const bgEdit = (sc) => { const e = (vMode ? tl.edits?.bgV : tl.edits?.bg)?.[sc.index]; return e && (Math.abs((Number(e.zoom) || 1) - 1) > 0.001 || e.dx || e.dy) ? { z: Math.min(2.5, Math.max(0.4, Number(e.zoom) || 1)), /* v1.56.8 smaller than 1 too */ dx: Number(e.dx) || 0, dy: Number(e.dy) || 0 } : null; };
   const bCache = new Map();
-  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = (vMode ? 'v' : 'h') + sc.index + '|' + sc.background + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
+  const B = (sc) => { const b0 = B0(sc); const e = bgEdit(sc); if (!e) return b0; const key = (vMode ? 'v' : 'h') + sc.index + '|' + BGI(sc) + '|' + e.z + '|' + e.dx + '|' + e.dy; if (bCache.has(key)) return bCache.get(key);
     const tx = (x) => (x - 0.5) * e.z + 0.5 + e.dx, ty = (y) => (y == null ? y : (y - 0.5) * e.z + 0.5 + e.dy);
     const b = { ...b0, groundNear: ty(b0.groundNear), groundFar: ty(b0.groundFar), heightNear: b0.heightNear * e.z, seats: (b0.seats || []).map((m) => ({ ...m, x: tx(m.x), y: ty(m.y), ...(m.cover != null ? { cover: ty(m.cover) } : {}), ...(m.tableY != null ? { tableY: ty(m.tableY) } : {}), ...(m.w ? { w: m.w * e.z } : {}), ...(m.cx0 != null ? { cx0: tx(m.cx0), cx1: tx(m.cx1) } : {}) })) };
     bCache.set(key, b); return b; };
@@ -180,8 +183,8 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   for (const [id, b] of Object.entries(tl.backgrounds || {})) {
     const g = new THREE.Group(); g.visible = false; scene.add(g); coverGroups[id] = g; const f = fit[id]; if (!f) continue;
     const tex = liveTex(id, bgTex[id].clone()); tex.repeat.set(1, 1); tex.offset.set(0, 0); tex.needsUpdate = true;
-    for (const m of marks(b)) {
-      const w = m.w || ({ judge: 0.26, desk: 0.22, bed: 0.3, witness: 0.12, counter: 0.22, cell: 0.24 })[m.type] || 0;
+    const wK = tallFit[id] ? KT : 1; for (const m0 of marks(b)) { const m = wK === 1 ? m0 : { ...m0, x: sqx(m0.x), ...(m0.w ? { w: m0.w * wK } : {}), ...(m0.cx0 != null ? { cx0: sqx(m0.cx0), cx1: sqx(m0.cx1) } : {}) }; /* a tall picture: its places sit in the middle window */
+      const w = m.w || (({ judge: 0.26, desk: 0.22, bed: 0.3, witness: 0.12, counter: 0.22, cell: 0.24 })[m.type] || 0) * wK;
       if (m.type === 'cell') { // iron bars in front of the prisoner
         const top = m.cover ?? Math.max(0.02, m.y - heightAt(b, m.y) * 1.3); const x0 = (m.x - w / 2) * AR, x1 = (m.x + w / 2) * AR; const n = Math.max(5, Math.round((x1 - x0) / 0.045));
         const mat = toon('#2b2d33'); const z = zOf(m.y) + 0.6;
@@ -370,7 +373,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     const p = { b, ms, ev, vkeys, akeys, chase, involved, inside, anchor, sp, parked }; plan.set(sc, p); return p;
   }
   const PARK = { x: 0.8, row: 1 }; const VSCALE = 0.85;
-  function stateAt(sc, t) {
+  const AR_ = AR; function stateAt(sc, t) { const TQ = tallOn(sc); const AR = TQ ? AR_ * KT : AR_; /* v1.56.10 a tall 9:16 picture: people are placed as if the picture were the whole world, then put inside the middle window */
     const p = planOf(sc); const b = p.b;
     const C = {}, V = {}; let scroll = 0, chasing = null, shake = 0, crowd = { mood: null, count: 0 }, baraat = null; const A = {}; const FX = { fires: [], booms: [], game: null, splash: [] }; const links = {};
     for (const k of p.akeys) { const f = p.ev.find((e) => e.kind === 'animal' && e.animal === k); const type = animals[k]?.type || k; const home = type === 'dog' || type === 'cat' || type === 'monkey' ? { x: 0.08, row: 0.1 } : type === 'goat' ? { x: 0.12, row: 0.5 } : { x: 0.16, row: 0.92 };
@@ -433,7 +436,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
       if (e.kind === 'explosion') { const tc = e.target && C[e.target]; const x = tc ? tc.x + 0.18 : e.x ?? 0.65; FX.booms.push({ x, row: 0.45, dt: t - e.t0 }); if (t - e.t0 < 1.2) shake = 1.6;
         for (const c2 of Object.values(C)) if (c2.visible && Math.abs(c2.x - x) < 0.35 && t - e.t0 < 2.2) c2._g = { name: 'shock', k: sm(e.t0, e.t0 + 0.2, t) * (1 - sm(e.t0 + 1.8, e.t0 + 2.2, t)) };
         if (!e.small) FX.fires.push({ x, row: 0.5, k: sm(e.t0 + 0.3, e.t0 + 1.5, t) * 0.9, size: 1.3 }); continue; }
-      if (e.kind === 'crowd') { const md = e.mood === 'none' ? null : e.mood || 'watch'; const chalkBg = (tl.backgrounds?.[sc.background]?.tags || []).includes('chalk'); /* v1.54.59 chalk crowd: classroom kids, bazaar people, wedding guests; v1.54.60 garba, traffic */
+      if (e.kind === 'crowd') { const md = e.mood === 'none' ? null : e.mood || 'watch'; const chalkBg = (tl.backgrounds?.[BGI(sc)]?.tags || []).includes('chalk'); /* v1.54.59 chalk crowd: classroom kids, bazaar people, wedding guests; v1.54.60 garba, traffic */
         const fo = folkFromCrowd(e, tl.bean, chalkBg); if (fo) { FX.folk = fo; crowd = { mood: null, count: 0 }; continue; }
         FX.folk = null; crowd = { mood: md, count: Math.min(extras.length, e.count || 8) }; continue; }
       if (e.kind === 'baraat') { const v = V[e.vehicle]; const until = e._until ?? e.t1; const active = t < until; const tt = Math.min(t, until);
@@ -453,7 +456,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
             const own_ = big_ ? (() => { /* v1.56.7 a big group walks in already in the order they will stand, a comfortable step apart (so nobody is pushed aside when they stop) */
               const ord = M.slice().sort((p_, q_) => p_.home.x - q_.home.x); const rk_ = Math.max(0, ord.indexOf(c)); const sp = Math.min(0.84 / (G.n - 1), (tl.bean ? 0.6 : 0.47) * hh / AR * Number(GG.spread ?? 1));
               const hf = ((G.n - 1) / 2) * sp; const lc = Math.min(0.92 - hf, Math.max(0.08 + hf, lx)); return lc - lx + (rk_ - (G.n - 1) / 2) * sp; })() : null; /* v1.56.7 a big group walks in already in the order they will stand, each one walks straight to their own spot */ go(c, xs, lx, false); c.x += big_ ? own_ : lerp(offA, offS, sm(0.72, 1, k)); c.walkDist = (Math.abs(lx - xs) * k * AR) / Math.max(0.05, hh / 1.7) + (G.n >= 3 ? G.i * 0.29 : 0); c.inGroup = !done ? G.lead : null; if (done) c.home = { x: lx + (big_ ? own_ : offS), row }; c.leaving = !done; break; }
-          { const dm = lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 in through the door of a built room: it opens, they step in, it closes behind them */
+          { const dm = lives[BGI(sc)] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 in through the door of a built room: it opens, they step in, it closes behind them */
             const q1 = 0.26, kd = Math.min(1, k / q1); (FX.doors ||= {})[dm.id] = Math.max(FX.doors[dm.id] || 0, sm(0, 0.3, kd) * (1 - sm(q1 + 0.12, q1 + 0.26, k)));
             if (k < q1) { c.x = dm.x; c.feetY = lerp(dm.y - 0.03, dm.y, sm(0.3, 1, kd)); c.fade = 1 - sm(0.25, 0.75, kd); c.walk = 1; c.face = c.home.x >= dm.x ? 1 : -1; c.walkDist = kd * 0.8; }
             else { const kk = (k - q1) / (1 - q1); go(c, dm.x, c.home.x, false, kk); c.walkDist += 0.8; c.feetY = kk < 1 ? lerp(dm.y, rowY(b, c.row ?? 0), sm(0, 0.6, kk)) : null; }
@@ -475,7 +478,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
             if (kB <= 0) { c.x = lerp(me.x, ax, kA); c.row = lerp(me.row, row, kA); if (kA < 1 && dA > 0.004) { c.face = dir; c[run ? 'run' : 'walk'] = 1; } else { c.face = dir; c.walk = c.run = 0; } /* the one in front turns to the door and waits */ c.walkDist = wd(dA * kA); }
             else { c.row = row; c.x = lerp(ax, xe + offA, kB); c.face = dir; c[run ? 'run' : 'walk'] = done ? 0 : 1; c.walkDist = lerp(wd(dA), 0, sm(tA, tA + 0.12, k)) + wd(dB * kB) + (G.n >= 3 ? G.i * 0.29 : 0); /* steps fall into time with the others */ }
             c.inGroup = !done ? G.lead : null; if (done) c.visible = false; break; }
-          { const dm = e.kind === 'exit' && lives[sc.background] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 out through the door of a built room: walk to it, it opens, through, it closes */
+          { const dm = e.kind === 'exit' && lives[BGI(sc)] && p.ms.find((m) => m.type === 'door'); if (dm) { /* v1.54.57 out through the door of a built room: walk to it, it opens, through, it closes */
             c.leaving = true; const x0 = c.x, y0 = feet(c); free(c); const q1 = Math.min(0.7, Math.max(0.3, Math.abs(dm.x - x0) * 1.6)); const wd0 = (Math.abs(dm.x - x0) * AR) / Math.max(0.05, heightAt(b, dm.y) / 1.7);
             if (k < q1) { const kk = k / q1; go(c, x0, dm.x, false, kk); c.feetY = lerp(y0, dm.y, kk); } else { const kd = (k - q1) / (1 - q1); c.x = dm.x; c.walk = done ? 0 : 1; c.back = true; c.feetY = lerp(dm.y, dm.y - 0.03, kd); c.walkDist = wd0 + kd * 0.8; c.fade = sm(0.25, 0.85, kd); }
             (FX.doors ||= {})[dm.id] = Math.max(FX.doors[dm.id] || 0, sm(q1 - 0.1, q1, k) * (1 - sm(0.88, 1, k))); if (done) c.visible = false; break; } }
@@ -602,7 +605,8 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
       for (let it = 0; it < 5; it++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [ia, A1] = L[i], [ib, B1] = L[j]; if (touching.has(ia) && touching.has(ib)) continue; if (A1.inGroup && A1.inGroup === B1.inGroup) continue; /* v1.54.45 walking in together */ if (closeAll || closeOne(ia) || closeOne(ib)) continue;
         const fa = feet(A1), fb = feet(B1); if (Math.abs(fa - fb) > 0.3) continue; const gap = ((tl.bean ? 0.55 : 0.42) * Math.max(heightAt(b, fa), heightAt(b, fb))) / AR * (A1.sit > 0.5 || B1.sit > 0.5 ? 1.45 : 1); /* seated legs stick out */ const dx = B1.x - A1.x; if (Math.abs(dx) >= gap) continue;
         const push = (gap - Math.abs(dx)) / 2; const sgn = dx === 0 ? (ia < ib ? 1 : -1) : Math.sign(dx); const am = A1.anchor ? 0 : 1, bm = B1.anchor ? 0 : 1; const tot = Math.max(1, am + bm);
-        A1.x = Math.max(0.08, Math.min(0.92, A1.x - sgn * push * 2 * (am / tot))); B1.x = Math.max(0.08, Math.min(0.92, B1.x + sgn * push * 2 * (bm / tot))); } }
+        const lo_ = TQ ? 0.14 : 0.08; A1.x = Math.max(lo_, Math.min(1 - lo_, A1.x - sgn * push * 2 * (am / tot))); B1.x = Math.max(lo_, Math.min(1 - lo_, B1.x + sgn * push * 2 * (bm / tot))); /* v1.56.10 a tall picture: keep the whole body inside */ } }
+    if (TQ) { for (const o of [...Object.values(C), ...Object.values(V), ...Object.values(A)]) if (o && typeof o.x === 'number') o.x = sqx(o.x); }
     return { C, V, A, FX, scroll, chasing, shake, crowd, baraat };
   }
   const TINT = { day: [0xffffff, 1.6, 1.3], morning: [0xfff1dc, 1.5, 1.2], evening: [0xffd2a0, 1.3, 1.0], night: [0x9fb2ff, 0.85, 0.55] };
@@ -715,16 +719,16 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     return { zoom, cx, cy }; }
   function renderAt(t) {
     if (tl.flat) flattenScene();
-    const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[sc.background] || null; if (bgMat.map !== tex && !(curLayer && curLayer.id === sc.background && bgMat.map === curLayer.tex[0])) { bgMat.map = tex; bgMat.needsUpdate = true; }
-    const S = stateAt(sc, t);
-    if (tex) { const f = fit[sc.background]; tex.offset.x = f.ox + S.scroll * f.rx; }
+    const sc = sceneAt(t); const p = planOf(sc); const b = p.b; const tex = bgTex[BGI(sc)] || null; if (bgMat.map !== tex && !(curLayer && curLayer.id === BGI(sc) && bgMat.map === curLayer.tex[0])) { bgMat.map = tex; bgMat.needsUpdate = true; }
+    const S = stateAt(sc, t); if (VIEW && tallOn(sc)) VIEW.x = 0.5;
+    if (tex) { const f = fit[BGI(sc)]; tex.offset.x = f.ox + S.scroll * f.rx; }
     drawFore(sc);
-    for (const [id, g] of Object.entries(coverGroups)) g.visible = id === sc.background;
+    for (const [id, g] of Object.entries(coverGroups)) g.visible = id === BGI(sc);
     let vz = 1; if (!tl._forceWide) { let s_ = null; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) s_ = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s_ = x; if (s_?.type === 'dolly_zoom') vz = 1 + 0.45 * sm(s_.t0, s_.t1, t); }
-    { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[sc.background]; bgFill.visible = !!(e && (e.z < 0.999 || e.dx || e.dy)) && !!bgMat.map; if (bgFill.visible && bgFillMat.map !== bgMat.map) { bgFillMat.map = bgMat.map; bgFillMat.needsUpdate = true; } if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
-    const LR = lives[sc.background]; let roomDark = 0, lrCh = false; if (LR) { let sw = LR.sw.get(sc); if (!sw) { sw = roomSwitches(tl.backgrounds[sc.background].builder, p.ev); LR.sw.set(sc, sw); } const st = roomStateAt(null, sw, t, sc.start); st.doors = S.FX.doors || {}; roomDark = 1 - st.lights; if (LR.R.update(st)) { lrCh = true; for (const x of LR.tex) x.needsUpdate = true; } } /* v1.54.57 the room moves */
+    { const e0 = bgEdit(sc); const e = vz !== 1 ? { z: (e0?.z || 1) * vz, dx: e0?.dx || 0, dy: e0?.dy || 0 } : e0; const g = coverGroups[BGI(sc)]; bgFill.visible = !!(e && (e.z < 0.999 || e.dx || e.dy)) && !!bgMat.map; if (bgFill.visible && bgFillMat.map !== bgMat.map) { bgFillMat.map = bgMat.map; bgFillMat.needsUpdate = true; } if (e) { bg.scale.set(e.z, e.z, 1); bg.position.set(AR / 2 + e.dx * AR, 0.5 - e.dy, -100); if (g) { g.scale.set(e.z, e.z, 1); g.position.set((AR / 2) * (1 - e.z) + e.dx * AR, 0.5 * (1 - e.z) - e.dy, 0); } } else { bg.scale.set(1, 1, 1); bg.position.set(AR / 2, 0.5, -100); if (g) { g.scale.set(1, 1, 1); g.position.set(0, 0, 0); } } } /* editor: background zoom / move */
+    const LR = lives[BGI(sc)]; let roomDark = 0, lrCh = false; if (LR) { let sw = LR.sw.get(sc); if (!sw) { sw = roomSwitches(tl.backgrounds[BGI(sc)].builder, p.ev); LR.sw.set(sc, sw); } const st = roomStateAt(null, sw, t, sc.start); st.doors = S.FX.doors || {}; roomDark = 1 - st.lights; if (LR.R.update(st)) { lrCh = true; for (const x of LR.tex) x.needsUpdate = true; } } /* v1.54.57 the room moves */
     curLayer = layerFor(sc, S, t, lrCh); { const want = curLayer ? curLayer.tex[0] : tex; if (bgMat.map !== want) { bgMat.map = want; bgMat.needsUpdate = true; } } /* v1.54.59 decor + crowd */
-    for (const Q of quilts) { if (Q.id !== sc.background) { Q.q.visible = false; continue; } const c = Object.values(S.C).find((o) => o.visible && o.anchor?.type === 'bed' && o.anchor.i === Q.i && o.lie > 0.3); Q.q.visible = !!c; if (c) { Q.q.material.opacity = sm(0.3, 0.85, c.lie); Q.q.material.color.setScalar(1 - 0.55 * roomDark); } }
+    for (const Q of quilts) { if (Q.id !== BGI(sc)) { Q.q.visible = false; continue; } const c = Object.values(S.C).find((o) => o.visible && o.anchor?.type === 'bed' && o.anchor.i === Q.i && o.lie > 0.3); Q.q.visible = !!c; if (c) { Q.q.material.opacity = sm(0.3, 0.85, c.lie); Q.q.material.color.setScalar(1 - 0.55 * roomDark); } }
     let tint = TINT[sc.time_of_day] || TINT.day; if (roomDark > 0.01) { const c0 = new THREE.Color(tint[0]).lerp(new THREE.Color(sc.time_of_day === 'night' ? 0x39405c : 0x8a90a8), roomDark); tint = [c0.getHex(), tint[1] * (1 - 0.45 * roomDark), tint[2] * (1 - 0.5 * roomDark)]; } /* lights off: the people get darker too */ hemi.color.set(tint[0]); hemi.intensity = tint[1]; key.color.set(tint[0]); key.intensity = tint[2]; for (const a_ of Object.values(actors)) if (a_?.flat && a_._tint !== tint[0]) { a_._tint = tint[0]; const tc = new THREE.Color(0xffffff).lerp(new THREE.Color(tint[0]), 0.4); a_.o.traverse((o) => { const m = o.material; if (!o.isMesh || !m?.color || m.isSpriteMaterial) return; m.userData.c0 ??= m.color.clone(); m.color.copy(m.userData.c0).multiply(tc); }); } /* v1.54.16 flat people take the scene's light colour (evening warm, night blue) */
     const line = lineAt(t);
     // vehicles
@@ -957,11 +961,11 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         const back = sm(1.7, 2.3, u); zoom = lerp([1.45, 2.0, 2.75][st_] * pop, zoom, back); cx = lerp(hp.x, cx, back); cy = lerp(hp.y - 0.035, cy, back); roll = lerp(0, roll, back); } }
     if (S.shake) { cx += Math.sin(t * 23) * 0.003; cy += Math.sin(t * 31) * 0.003; }
     { const pz_ = tl.edits?.life?.punchZoom ?? (tl.stick ? 1 : 0); if (pz_ > 0 && !tl._forceWide && !S.chasing) { const ln_ = lineAt(t); const ap_ = ln_ && autoPoseOf(ln_); if (ap_ && ap_ !== 'shy_head') { const u_ = t - ln_.start; const b_ = sm(0, 0.14, u_) * (1 - sm(0.9, 1.4, u_)); if (b_ > 0) zoom *= 1 + 0.16 * b_ * Math.min(2, pz_); } } } /* v1.56.5 punchline zoom: a quick small push-in on laughing / shocked / angry lines */
-    const hw = AR / 2 / zoom, hh = 0.5 / zoom; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy));
+    const hw = AR / 2 / zoom, hh = 0.5 / zoom; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy)); if (tallOn(sc)) { const e_ = bgEdit(sc); const half = (9 / 32) * (e_?.z || 1), c0 = AR / 2 + (e_?.dx || 0) * AR, ww = 9 / 32 / zoom; cx = half >= ww ? Math.min(c0 + half - ww, Math.max(c0 - half + ww, cx)) : c0; cx = Math.min(AR - hw, Math.max(hw, cx)); } /* v1.56.10 a tall picture: the 9:16 window never leaves it */
     { const LF_ = tl.edits?.life || {}; const cb = LF_.camBreath ?? 1; if (cb && zoom > 1.05 && !tl._forceWide) { cx += Math.sin(t * 0.37) * 0.004 * cb; cy += Math.sin(t * 0.51 + 1) * 0.003 * cb; cx = Math.min(AR - hw, Math.max(hw, cx)); cy = Math.min(1 - hh, Math.max(hh, cy)); } /* v1.32 a camera that breathes a little */
       drawAmbient(sc, b, t, cx); const dof = LF_.dof ?? 1; /* v1.54.13 a camera clip can set its own background blur (shot.blur in %, 0 = none, 100 = normal, 200 = strong); else the Life & motion amount on close shots */
       const ownB = shot.blur != null && shot.blur !== '' && isFinite(+shot.blur) ? Math.max(0, Math.min(3, +shot.blur / 100)) : null; const amtB = ownB ?? Math.max(0, Math.min(3, +dof || 0));
-      const dk = tl._forceWide || amtB <= 0 || (ownB == null && (!CLOSE_SHOTS.has(shot.type) || zoom < 1.2)) ? 0 : sm(shot.t0 ?? 0, (shot.t0 ?? 0) + 0.5, t) * Math.min(1, amtB); bgBMat.uniforms.px.value.set(0.004 * Math.max(1, amtB), 0.007 * Math.max(1, amtB)); const bm = bgMat.map; bgB.visible = dk > 0.02 && !!bm && bm === bgTex[sc.background];
+      const dk = tl._forceWide || amtB <= 0 || (ownB == null && (!CLOSE_SHOTS.has(shot.type) || zoom < 1.2)) ? 0 : sm(shot.t0 ?? 0, (shot.t0 ?? 0) + 0.5, t) * Math.min(1, amtB); bgBMat.uniforms.px.value.set(0.004 * Math.max(1, amtB), 0.007 * Math.max(1, amtB)); const bm = bgMat.map; bgB.visible = dk > 0.02 && !!bm && bm === bgTex[BGI(sc)];
       if (bgB.visible) { bgBMat.uniforms.map.value = bm; bm.updateMatrix(); bgBMat.uniforms.uvT.value.copy(bm.matrix); bgBMat.uniforms.op.value = dk; bgB.position.set(bg.position.x, bg.position.y, -99.95); bgB.scale.copy(bg.scale); } }
     void roll; cam.left = cx - hw; cam.right = cx + hw; cam.top = cy + hh; cam.bottom = cy - hh; cam.updateProjectionMatrix(); /* dutch / handheld tilt is added by the compositor */
     // cinematic shots (fall back to the stage camera when the people are in vehicles, lying, swimming…)
@@ -976,13 +980,13 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
       repose(sid, lid && ots ? headPos(actors[lid]) : V3(RIG.x + side * 0.6, headPos(actors[sid]).y, 2.5)); if (ots) repose(lid, headPos(actors[sid]));
       if (tl.flat) { for (const q of flatState.cups) if (q.id === sid || q.id === lid) q.mir = mirrorOf(ppOf[q.id]?.yaw || 0); else q.show = false; placeFlatProps(t, { FX: {} }, [sid, lid].filter(Boolean)); }
       const sat = st[sid].anchor && (st[sid].anchor.type === 'judge' || st[sid].anchor.type === 'desk'); bench.visible = benchTop.visible = !!sat;
-      board.material.map = blurTex[sc.background] || null; board.material.needsUpdate = true; board.material.color.set(tint[0]).lerp(new THREE.Color(0xffffff), 0.55);
+      board.material.map = blurTex[BGI(sc)] || null; board.material.needsUpdate = true; board.material.color.set(tint[0]).lerp(new THREE.Color(0xffffff), 0.55);
       const hp = headPos(actors[sid]); const look = hp.clone().add(V3(0, -0.04, 0));
       look.y = hp.y + 0.02; if (ots) { rigCam.fov = 30; rigCam.position.set(RIG.x + side * (tl.flat ? 0.5 : 0.95), Math.max(hp.y, headPos(actors[lid]).y) + 0.08, 2.9); }
       else { rigCam.fov = shot.type === 'react' ? 24 : 26; rigCam.position.set(RIG.x + side * 0.45, hp.y + 0.06, 2.15); look.y = hp.y - 0.06; }
       rigCam.aspect = AR; rigCam.updateProjectionMatrix(); rigCam.lookAt(look);
-      if (bgTex[sc.background]) { // close shots: the real background, sharp, cropped around the people talking (no blur)
-        const id = sc.background, sk = curLayer ? curLayer.key : id; sharpTex[sk] ||= (() => { const c = curLayer ? curLayer.tex[0].clone() : liveTex(id, bgTex[id].clone()); if (curLayer) curLayer.tex.push(c); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[sk]; const f = fit[id];
+      if (bgTex[BGI(sc)]) { // close shots: the real background, sharp, cropped around the people talking (no blur)
+        const id = BGI(sc), sk = curLayer ? curLayer.key : id; sharpTex[sk] ||= (() => { const c = curLayer ? curLayer.tex[0].clone() : liveTex(id, bgTex[id].clone()); if (curLayer) curLayer.tex.push(c); c.wrapS = c.wrapT = THREE.ClampToEdgeWrapping; c.needsUpdate = true; return c; })(); const tx = sharpTex[sk]; const f = fit[id];
         const fyS = st[sid].feetY ?? rowY(b, st[sid].row); const hS = heightAt(b, fyS); const cw = ots ? 0.62 : 0.44, ch = cw;
         let cx = ots && lid ? (st[sid].x * 0.65 + st[lid].x * 0.35) : st[sid].x, cy = fyS - hS * 0.62; cx = Math.min(1 - cw / 2, Math.max(cw / 2, cx)); cy = Math.min(1 - ch / 2, Math.max(ch / 2, cy));
         tx.repeat.set(f.rx * cw, f.ry * ch); tx.offset.set(f.ox + f.rx * (cx - cw / 2), f.oy + f.ry * (1 - (cy + ch / 2)));
@@ -1033,7 +1037,7 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
         put(m, x, y, 128 * px, pop(at) * out, OVZ - 1 + i * 0.01); m.rotation.z = (((i * 0.37) % 1) - 0.5) * 0.5; } }
     // dream / imagination: a red-glowing cloud above the dreamer with the place and the people in it
     const DR = S.FX.dream; if (DR && vis.includes(DR.char)) { const want = String(DR.bg || '').toLowerCase(); const bgs = tl.backgrounds || {};
-      const bid = bgs[DR.bg] ? DR.bg : Object.keys(bgs).find((k) => want && (k.toLowerCase().includes(want) || String(bgs[k].name || '').toLowerCase().includes(want) || String(bgs[k].place || '').toLowerCase().includes(want))) || sc.background;
+      const bid = bgs[DR.bg] ? DR.bg : Object.keys(bgs).find((k) => want && (k.toLowerCase().includes(want) || String(bgs[k].name || '').toLowerCase().includes(want) || String(bgs[k].place || '').toLowerCase().includes(want))) || BGI(sc);
       const nf = Math.min(4, (DR.with || []).length); const m = keep(DD.dream, bid + ':' + nf, () => makeDreamCloud(bgTex[bid]?.image, nf), 6); const tp = topOf(DR.char);
       const grow = sm(DR.t0 + 0.5, DR.t0 + 1.2, t) * (1 - sm(DR.until, DR.until + 0.6, t)); const vw = cam.right - cam.left; const side = tp.x < (cam.left + cam.right) / 2 ? 1 : -1; const H_ = vh * 0.52;
       const cx_ = Math.min(cam.right - H_ * 0.8, Math.max(cam.left + H_ * 0.8, tp.x + side * vw * 0.2)); const cy_ = Math.min(cam.top - H_ / 2 - vh * 0.03, tp.y + vh * 0.2 + H_ * 0.3) + Math.sin(t * 1.2) * 3 * px;
@@ -1073,12 +1077,12 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
   function doorWorld(m, seat) { if (m.doors) { const sx = m.seats[Math.min(seat, m.seats.length - 1)][0]; return m.doors.reduce((b_, d) => (Math.abs(d - sx) < Math.abs(b_ - sx) ? d : b_), m.doors[0]); } return seat > 0 && m.seats[1] ? m.seats[1][0] : m.doorX; }
   // timeline editor helpers: forget cached plans after an edit, find the person under the mouse, mouse → stage position
   let lastVis = []; const _render = renderAt;
-  function editorInfo(t) { const sc = sceneAt(t); const b = B(sc); return { scene: sc.index, b, marks: marks(b).map((m) => ({ type: m.type, x: m.x, y: m.y })), cam: { l: cam.left, r: cam.right, t: cam.top, b: cam.bottom }, AR }; }
+  function editorInfo(t) { const sc = sceneAt(t); const b = B(sc); const TQ = tallOn(sc); return { scene: sc.index, b, tallK: TQ ? KT : 0, marks: marks(b).map((m) => ({ type: m.type, x: TQ ? sqx(m.x) : m.x, y: m.y })), cam: { l: cam.left, r: cam.right, t: cam.top, b: cam.bottom }, AR }; }
   function pick(nx, ny) { const wx = cam.left + nx * (cam.right - cam.left), wy = cam.top - ny * (cam.top - cam.bottom); let best = null, bd = 1e9;
     for (const [id, H] of Object.entries(holders)) { if (!H.h.visible) continue; const s = H.h.scale.y; const ht = (actors[id].height || 1.7) * s; const cx = H.h.position.x, y0 = H.h.position.y; if (wy < y0 - 0.02 || wy > y0 + ht + 0.02) continue; const d = Math.abs(wx - cx); if (d < 0.35 * ht && d < bd) { bd = d; best = id; } }
     return best; }
   function toStage(nx, ny, t) { const sc = sceneAt(t); const b = B(sc); const wx = cam.left + nx * (cam.right - cam.left), wy = cam.top - ny * (cam.top - cam.bottom); const fy = 1 - wy;
-    return { x: Math.min(1.05, Math.max(-0.05, wx / AR)), row: Math.min(1, Math.max(0, (fy - b.groundNear) / Math.min(-0.001, b.groundFar - b.groundNear))), feetY: fy }; }
+    const xf = tallOn(sc) ? 0.5 + (wx / AR - 0.5) / KT : wx / AR; /* v1.56.10 */ return { x: Math.min(1.05, Math.max(-0.05, xf)), row: Math.min(1, Math.max(0, (fy - b.groundNear) / Math.min(-0.001, b.groundFar - b.groundNear))), feetY: fy }; }
   function invalidate() { plan.clear(); bCache.clear(); for (const k of Object.keys(odo)) delete odo[k]; }
   // Video Doctor: who is where at time t, which shot, who speaks
   function inspect(t) { const sc = sceneAt(t); const S = stateAt(sc, t); const b = B(sc); let shot = { type: 'wide' }; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) shot = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) shot = x;
@@ -1091,5 +1095,5 @@ export async function createStageEngine({ canvas, width, height, tl, url, view =
     else { shF = wp(bone('RightArm', 'rightUpperArm')); elF = wp(bone('RightForeArm', 'rightLowerArm')); hF = wp(bone('RightHand', 'rightHand')); shB = wp(bone('LeftArm', 'leftUpperArm')); elB = wp(bone('LeftForeArm', 'leftLowerArm')); hB = wp(bone('LeftHand', 'leftHand')); }
     const len = (s, e, h) => (s && e && h ? (s.distanceTo(e) + e.distanceTo(h)) / (cam.right - cam.left) : 0.05);
     return { flat: !!a.flat, fwd: a.flat ? Math.sign(a.o.scale.x) || 1 : 1, shF: toN(shF), hF: toN(hF), shB: toN(shB), hB: toN(hB), head: toN(headPos(a)), armLen: len(shF, elF, hF), aspect: AR }; }
-  return { setVert: (on) => { if (VIEW || !!on === vMode) return false; vMode = !!on; invalidate(); return true; }, setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
+  return { tallAt: (t) => tallOn(sceneAt(t)), setVert: (on) => { if (VIEW || !!on === vMode) return false; vMode = !!on; invalidate(); return true; }, setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, ambientAuto: (i) => (tl.scenes[i] ? ambAuto(tl.scenes[i]) : []), loadProp: (f) => loadProp(f).then(() => true).catch(() => false), poseHandles, renderAt: _render, pick, toStage, invalidate: () => { invalidate(); evCache.clear(); return MV.refresh(); }, editorInfo, inspect, characters: () => Object.keys(actors) };
 }

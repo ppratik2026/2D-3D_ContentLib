@@ -616,6 +616,15 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.10 — A tall picture only for the 9:16 video
+
+- Editor → 🏞 Background → **▯ 9:16 picture (only for the tall video)**: 📤 Upload a 9:16 picture (best 1080 × 1920), or pick one you uploaded before. ✕ Use the normal background takes it off.
+- The 9:16 video shows the tall picture whole: nothing stretched or cut. The 16:9 video keeps its normal background.
+- In that scene the 9:16 window stays still on the picture. The people stand and walk inside it, and close-ups stay inside it too.
+- "Add a seat" with 9:16 view on puts the seat on the tall picture. Pick who sits there, as before.
+- Tall pictures are never picked by the AI for 16:9 stories, and they don't show in the normal background list.
+- Best for 2–3 people; more people get crowded in the narrow picture.
+
 ## v1.56.9 — 16:9 and 9:16 kept apart; the 9:16 video is the main file
 
 - Background size & position is now saved **separately** for ▭ 16:9 and ▯ 9:16. With "9:16 view" ticked under the preview you set the tall video; untick it to set the wide one. The box title says which one you are changing.

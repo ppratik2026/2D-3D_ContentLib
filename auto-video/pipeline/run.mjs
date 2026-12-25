@@ -39,7 +39,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   loadEnv();
   const category = CATEGORIES[opts.category] ? opts.category : 'drama';
   const style = STYLES[opts.style] ? opts.style : 'toon'; const isStage = style === 'cartoon2d' || style === 'flat2d' || style === 'bean2d' || style === 'stick2d' || style === 'stick2d2'; const bgTag = style === 'bean2d' ? 'bean' : (style === 'flat2d' || style === 'stick2d' || style === 'stick2d2') ? 'flat' : null;
-  const tagOf = (x) => ((x.tags || []).includes('bean') ? 'bean' : (x.tags || []).includes('flat') ? 'flat' : null); const styleBgs = () => { const all = listBackgrounds(); const mine = all.filter((x) => tagOf(x) === bgTag); return mine.length ? mine : all; };
+  const tagOf = (x) => ((x.tags || []).includes('bean') ? 'bean' : (x.tags || []).includes('flat') ? 'flat' : null); const styleBgs = () => { const all = listBackgrounds().filter((x) => !x.tall); /* v1.56.10 tall 9:16 pictures are only picked by hand */ const mine = all.filter((x) => tagOf(x) === bgTag); return mine.length ? mine : all; };
   const look = opts.look && opts.look !== 'auto' && LOOKS[opts.look] ? opts.look : isStage ? (category === 'horror' ? 'horror' : 'vivid') : CATEGORIES[category].look; // cartoon channels are colourful
   const subs = opts.subs && opts.subs !== 'auto' && SUBTITLE_STYLES[opts.subs] ? opts.subs : CATEGORIES[category].subs;
   const renderer = opts.renderer === 'remotion' || !opts.renderFn ? 'remotion' : 'chrome';

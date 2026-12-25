@@ -613,6 +613,8 @@ const H = {
   'bg:list': () => ({ places: bgs.PLACES, list: bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') })) }),
   'bg:import': async (_o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }); return r.canceled ? [] : r.filePaths.map((f) => bgs.importBackground(f)); },
   'bg:importPaths': (paths) => paths.map((f) => bgs.importBackground(f)),
+  'bg:importTall': async (_o, e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'A tall picture for the 9:16 video', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] }); if (r.canceled) return []; /* v1.56.10 */
+    return r.filePaths.map((f) => { const b = bgs.importBackground(f, { tall: true }); return { ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') }; }); },
   'bg:saveDrawn': (o) => { const b = bgs.saveDrawn(o); return { ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') }; },
   'bg:update': ({ id, patch }) => bgs.updateBackground(id, patch),
   'bg:delete': (id) => bgs.deleteBackground(id),

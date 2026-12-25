@@ -45,7 +45,7 @@ export function importBackground(src, m = {}) {
   const b = { id, name: m.name || path.basename(src, ext), file: `backgrounds/${id}/${file}`,
     place: m.place || (guess(/police|thana/) ? 'police' : guess(/village|gaon|gav/) ? 'village_street' : guess(/field|khet/) ? 'field' : guess(/forest|jungle/) ? 'forest' : guess(/market|bazar/) ? 'market' : guess(/school|class/) ? 'school' : guess(/temple|mandir/) ? 'temple' : guess(/house|ghar|room|kitchen/) ? 'house_inside' : 'other'),
     time: m.time || (guess(/night|raat/) ? 'night' : guess(/evening|shaam/) ? 'evening' : 'day'), indoor: !!m.indoor, tags: m.tags || [],
-    groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [] };
+    groundNear: 0.93, groundFar: 0.74, heightNear: 0.62, seats: [], ...(m.tall ? { tall: true, groundNear: 0.9, groundFar: 0.8, heightNear: 0.38, tags: ['flat', 'tall'] } : {}) }; /* v1.56.10 a tall 9:16 picture */
   fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return b;
 }
 // v1.54.56 a room drawn in the chalk room builder: the picture comes as a data URL; seats and the layout (to edit it again) go in background.json
