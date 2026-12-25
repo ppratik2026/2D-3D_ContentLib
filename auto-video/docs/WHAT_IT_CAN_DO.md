@@ -616,6 +616,11 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.56.14 — Subtitles off stay off, Auto camera choice
+- **Fix:** with subtitles turned off, the 9:16 video and Make a Short still wrote big subtitles on the picture. They now follow the off setting (checked: 0 subtitle lines when off, all lines when on).
+- **Create page → Auto camera On / Off (wide only).** Off: the video is one steady wide view and you add only the camera moves you want in the editor. Subtitles On/Off and Auto camera are remembered for the next video (they used to go back to On).
+- With Auto camera off, the 9:16 window stays in the middle unless you pick *Follow who is talking* or *Keep everyone in* for a scene.
+
 ## v1.56.13 — Smoother studio
 - **Play:** the preview draws at lower sharpness while playing when the PC can't keep up (checked twice a second, from 100% down to 35%) and is fully sharp again the moment you pause. It starts at the sharpness that was smooth last time.
 - **Less work each frame:** the clock is drawn on a small canvas, the playhead and the 9:16 window move by transform, the time slider is updated 8 times a second, and marks and pose handles are skipped while playing. The 9:16 window follows the speaker at the same speed on slow and fast PCs.

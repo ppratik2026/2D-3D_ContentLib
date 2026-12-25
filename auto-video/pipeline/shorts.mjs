@@ -50,7 +50,7 @@ export function followExpr(segs) { if (!(segs || []).some((g) => g.x != null && 
 export async function verticalFromRaw({ ffmpegPath, folder, raw, onProgress = () => {} }) {
   const src = sourceOf(folder, true); const dir = path.join(folder, 'shorts'); fs.mkdirSync(dir, { recursive: true }); const out = path.join(dir, 'vertical_full_follow.mp4');
   const S = loadSubs(folder); const ass = path.join(dir, 'short.ass'); const dur = 36000; let sv = {}; try { sv = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')).edits?.render?.subV || {}; } catch {}
-  fs.writeFileSync(ass, assFor({ lines: S.lines, lang: S.style?.lang || 'hinglish', start: 0, dur, title: '', font: S.style?.font, sv }));
+  fs.writeFileSync(ass, assFor({ lines: S.style?.off ? [] : S.lines /* v1.56.14 subtitles turned off stay off in the 9:16 video */, lang: S.style?.lang || 'hinglish', start: 0, dur, title: '', font: S.style?.font, sv }));
   const total = Number(S.duration) || 0;
   await new Promise((ok, fail) => { const p = spawn(ffmpegPath, ['-y', '-i', raw, '-i', src, '-filter_complex', `[0:v]ass='${escF(ass)}':fontsdir='${escF(FONTS_DIR)}'[v]`, '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out], { cwd: dir });
     let err = ''; p.stderr.on('data', (d) => { const s = String(d); err = (err + s).slice(-2000); const m = s.match(/time=(\d+):(\d+):(\d+\.\d+)/); if (m && total) onProgress(Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / total)); });
@@ -63,7 +63,7 @@ export async function makeShort({ ffmpegPath, folder, start = 0, dur = 45, mode 
   const dir = path.join(folder, 'shorts'); fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, whole ? `vertical_full${mode === 'follow' ? '_follow' : ''}.mp4` : `short_${String(Math.round(start)).padStart(5, '0')}s_${Math.round(dur)}s${mode === 'follow' ? '_follow' : ''}.mp4`);
   const S = loadSubs(folder); const ass = path.join(dir, 'short.ass');
-  fs.writeFileSync(ass, assFor({ lines: subs ? S.lines : [], lang: S.style?.lang || 'hinglish', start, dur, title, font: S.style?.font }));
+  fs.writeFileSync(ass, assFor({ lines: subs && !S.style?.off ? S.lines : [], lang: S.style?.lang || 'hinglish', start, dur, title, font: S.style?.font }));
   const f = Math.max(0, Math.min(1, focus));
   const vf = mode === 'fit'
     ? `[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:2,eq=brightness=-0.08[bg];[b]scale=1080:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2-120,ass='${escF(ass)}':fontsdir='${escF(FONTS_DIR)}'[v]`
