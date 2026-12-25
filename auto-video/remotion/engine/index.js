@@ -130,9 +130,11 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     if (x1 - x0 < 2) { x0 = -2; x1 = 2; } if (zf - zb < 1.5) { zf = 1.5; zb = -1.5; } return (FLOOR[k] = { x0, x1, zf, zb }); }
   const toWorld = (sc, x, row) => { const f = floorBox(sc); return V3(f.x0 + (f.x1 - f.x0) * x, 0, f.zf + (f.zb - f.zf) * row); };
   const fromWorld = (sc, p) => { const f = floorBox(sc); return { x: (p.x - f.x0) / (f.x1 - f.x0), row: (p.z - f.zf) / (f.zb - f.zf) }; };
-  const EASE = { smooth: (k) => k * k * (3 - 2 * k), in: (k) => k * k, out: (k) => 1 - (1 - k) * (1 - k) };
+    const A_ = 0.22, natS = (k) => { const v = 1 / (1 - A_ / 2); return k < A_ ? (v * k * k) / (2 * A_) : v * (k - A_ / 2); }, natB = (k) => { const v = 1 / (1 - A_); return k < A_ ? (v * k * k) / (2 * A_) : k > 1 - A_ ? 1 - (v * (1 - k) * (1 - k)) / (2 * A_) : v * (k - A_ / 2); }; /* v1.59.1 natural start / stop: speed grows (or fades) over the first (last) 22%, then stays even */
+  const EASE = { smooth: (k) => k * k * (3 - 2 * k), in: (k) => k * k, out: (k) => 1 - (1 - k) * (1 - k), start: natS, stop: (k) => 1 - natS(1 - k), both: natB };
   function editWalks(sc, id, t, st) { const W = (tl.edits?.walks || []).filter((w) => w.scene === sc.index && w.char === id && w.toX != null).sort((a, b) => a.at - b.at); if (!W.length || !st.visible) return;
-    let p = st.pos.clone(), dist = 0, yaw = null, row0 = fromWorld(sc, p).row, pEnd = -9;
+    const tF = sc.start + (Number(W[0].at) || 0); let p = st.pos.clone(); if (t > tF && !editWalks._in) { editWalks._in = true; try { const s0 = bodyState(sc, id, tF - 1e-3); if (s0.visible) p = s0.pos.clone(); } finally { editWalks._in = false; } } /* v1.59.1 start from where they were when the first part began (not from where the story would move them later) */
+    let dist = 0, yaw = null, row0 = fromWorld(sc, p).row, pEnd = -9;
     for (const w of W) { const t0 = sc.start + (Number(w.at) || 0), d = Math.max(0.2, Number(w.dur) || 1);
       if (t < t0) { if (yaw != null && t0 - pEnd < 0.15) { const to = toWorld(sc, Math.max(-0.08, Math.min(1.08, Number(w.toX))), w.toRow != null ? Math.max(0, Math.min(1, Number(w.toRow))) : row0); if (Math.hypot(to.x - p.x, to.z - p.z) > 0.02) { const y1 = Math.atan2(to.x - p.x, to.z - p.z); yaw += Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)) * 0.5; } } break; } /* v1.58.1 a tiny gap between two parts keeps the half turn */
       const to = toWorld(sc, Math.max(-0.08, Math.min(1.08, Number(w.toX))), w.toRow != null ? Math.max(0, Math.min(1, Number(w.toRow))) : row0); const L = Math.hypot(to.x - p.x, to.z - p.z); const k = Math.min(1, (t - t0) / d);

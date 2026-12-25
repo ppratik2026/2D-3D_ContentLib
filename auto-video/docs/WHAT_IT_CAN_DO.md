@@ -616,6 +616,31 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.59.1 — Smoother motion: walks, patterns, paths, pair moves, move sets
+
+All numbers below were measured in the app, frame by frame (60 frames a second), on the test videos.
+
+**Walks and patterns start and stop gently**
+- New walk easing options: “Natural (gentle start and stop)”, “Natural start” and “Natural stop”. A person speeds up over the first steps and slows down before stopping, then walks at a steady speed in between.
+- A new single “Walk to” click and every part of a walk pattern now use the natural easing. The walk is made a little longer so the top speed stays the same.
+- In a pattern, only the first part starts gently and only the last part stops gently. Parts in the middle join without stopping. A sharp turn back (pace / back-and-forth) stops and starts again, like a real person.
+- Biggest jump in speed between two frames, as a share of top speed (2D, Cricket video): pace 41% → 4%, circle 99% → 16%, zig-zag 95% → 35%. Before, circle and zig-zag had moments where the person jumped across the screen in one frame. In 3D (Saat Dost): pace 4%, circle 15%, zig-zag 37%, and the body turns at most 4° in one frame.
+- Zig-zag and wander corners are cut a little (rounded), and a pattern that does not fit the picture is moved or shrunk as a whole instead of being squashed flat against the edge.
+- The zig-zag still has corners (that is the shape), so its number stays higher than the others.
+
+**Path tool**
+- When you press Esc to finish a path, its parts get the same natural easing: a gentle start at the first point and a gentle stop at the last one. In a 3-point test the person starts at 0.02 speed and builds up, instead of jumping.
+
+**People passing each other**
+- Before, when one person walked past in front of or behind another, the “don’t stand inside each other” rule could swap their places in one frame. Now it does not push people who are at different depths while walking, and the push grows slowly as they come to the same depth. In the path test the biggest jump went from 98% to 17%.
+
+**Story pair moves (high five, handshake, hug …)**
+- The person now glides to the partner on both sides (left/right and front/back). Before, the front/back position snapped in one frame.
+- If you gave that person your own walk at the same time, your walk wins. After your walk ends, they glide to the partner at walking speed instead of rushing.
+
+**Move sets and actions**
+- Talking hands now fade out over 0.35 s before an action starts and fade back in after it ends. Before, the hands jumped 89% of an arm length in one frame just before “namaste”. Now there is no jump there.
+
 ## v1.59.0 — Walking in 3D rooms, action speed, group patterns, pattern colours, move set preview
 
 **Walking in 3D rooms**
