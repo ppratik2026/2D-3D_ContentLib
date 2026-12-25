@@ -360,3 +360,8 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 #edTime{display:inline-block;flex:0 0 auto;width:92px;height:32px}
 .edbar #edScrub{contain:layout paint style}
 #edHead{left:0;will-change:transform}
+
+/* v1.57 export check screen */
+.modal .card.exchk{width:min(620px,94vw);max-height:90vh;overflow:auto}
+.exchk .ck{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid #ffffff14}.exchk .ck b{min-width:150px}.exchk .ck .why{opacity:.7;font-size:12px}
+.exchk .pbar{display:flex;height:14px;border-radius:6px;overflow:hidden;margin:8px 0;background:#ffffff10}.exchk .pbar i{display:block;height:100%;border-right:1px solid #0008}.exchk .pbar i.same{background:#3aa76d}.exchk .pbar i.new{background:#d9a13a}

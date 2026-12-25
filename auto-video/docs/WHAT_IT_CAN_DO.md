@@ -616,6 +616,14 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.57.0 — Faster re-export, check before export, camera styles
+- **Only changed parts are drawn again.** A video is drawn in parts that follow its scenes (about 20 s or more each). Each finished part is kept in `Videos/.render-cache` (up to 4 GB, oldest removed first; setting `renderCacheGB`). On the next export, a part whose pictures did not change is copied from there. This works for the 16:9 video and for the 9:16 video. Tested on a 42 s two-scene video: first export 455 s; after changing the colour of the last scene, 181 s (58% taken from the cache); the same video again with no picture change: 27 s. Subtitles, music and volume are added after the pictures, so changing only those draws nothing again.
+- **Check before export.** Export video now first shows what the export will use: subtitles on/off, Auto camera and its style, shape (16:9 / 9:16), length (and whether it fits YouTube Shorts), quality, and a bar of the parts: green = unchanged since an earlier export (from the cache), yellow = drawn again.
+- **Camera style** (editor toolbar, next to 🎥 Auto camera): *As made*, *Calm* (wide + two-person, no close-ups), *Close-up on who talks*, *Drama* (shoulder shots instead of two-person). The Camera row, the preview and the export all use it. A single automatic shot can still be removed (select it, Delete).
+- **Same pictures every time.** Moving background life (cars, butterflies, leaves) now has a fixed colour instead of a random one, so the studio, every export and every part match.
+- **3D play a bit lighter:** while playing or dragging, 3D shadows are worked out every 4th frame (3D play on a computer without a graphics card: about 3 → 4.5 frames a second). Paused and in the export, shadows are worked out every frame.
+- `npm run check-export` checks that the export follows the studio settings (camera off/style, removed shots, subtitles off in 9:16 and Shorts, which parts are drawn again).
+
 ## v1.56.14 — Subtitles off stay off, Auto camera choice
 - **Fix:** with subtitles turned off, the 9:16 video and Make a Short still wrote big subtitles on the picture. They now follow the off setting (checked: 0 subtitle lines when off, all lines when on).
 - **Create page → Auto camera On / Off (wide only).** Off: the video is one steady wide view and you add only the camera moves you want in the editor. Subtitles On/Off and Auto camera are remembered for the next video (they used to go back to On).

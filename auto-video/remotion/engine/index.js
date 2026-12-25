@@ -306,8 +306,10 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     /* v1.54.51 a person standing right where a close-up camera is would show as a big blurry arm or hair strand at the edge: hide them for that shot */
     for (const id of Object.keys(st)) { const a = actors[id]; if (!a?.o.visible || !st[id].visible) continue; const p = st[id].pos; const dx = camera.position.x - p.x, dz = camera.position.z - p.z; if (Math.hypot(dx, dz) < 0.5 && camera.position.y < 2.2) a.o.visible = false; }
     drawHolds(sc, t, st);
+    if (LITE && ++liteN % 4 === 0) renderer.shadowMap.needsUpdate = true;
     toView(camera); if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
+  let LITE = false, liteN = 0;
   function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };
     const toN = (v) => { if (!v) return null; const p = v.clone().project(camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; };
     const shF = wp(bone('RightArm', 'rightUpperArm')), elF = wp(bone('RightForeArm', 'rightLowerArm')), hF = wp(bone('RightHand', 'rightHand')), shB = wp(bone('LeftArm', 'leftUpperArm')), hB = wp(bone('LeftHand', 'leftHand'));
@@ -321,5 +323,5 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
   function floorScreen(x, z) { const v = new THREE.Vector3(x, 0, z).project(_grabCam || camera); return { nx: (v.x + 1) / 2, ny: (1 - v.y) / 2 }; }
   let _grabCam = null; /* the camera when the piece was grabbed: the auto camera follows the people (and so the chair) while dragging, so the mouse maths uses the camera from the start */
   function floorAt(nx, ny, h, grab) { _nv.set(nx * 2 - 1, 1 - ny * 2); _ray.setFromCamera(_nv, grab && _grabCam ? _grabCam : camera); const p = new THREE.Vector3(); _fl.constant = -(h == null ? 0 : h); const ok = _ray.ray.intersectPlane(_fl, p); _fl.constant = 0; return ok && p.distanceTo((grab && _grabCam ? _grabCam : camera).position) < 40 ? { x: p.x, z: p.z } : null; }
-  return { setScale: (k) => { const r = (perf.scale || 1) * Math.max(0.25, Math.min(1, k)); if (Math.abs(renderer.getPixelRatio() - r) > 0.01) renderer.setPixelRatio(r); }, /* v1.56.13 the editor draws smaller while playing / dragging */ setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
+  return { setScale: (k) => { const r = (perf.scale || 1) * Math.max(0.25, Math.min(1, k)); if (Math.abs(renderer.getPixelRatio() - r) > 0.01) renderer.setPixelRatio(r); LITE = k < 1; renderer.shadowMap.autoUpdate = !LITE; renderer.shadowMap.needsUpdate = true; }, /* v1.57 while playing / dragging in the editor shadows are worked out every 4th frame */ /* v1.56.13 the editor draws smaller while playing / dragging */ setView: (x) => { if (VIEW) VIEW.x = Math.max(0, Math.min(1, x)); }, pickFurn, floorAt, floorScreen, furnY: () => _hitY, poseHandles, renderAt, inspect, invalidate: () => { evCache.clear(); return MV.refresh(); }, editorInfo: (t) => ({ scene: sceneAt(t).index, threeD: true, marks: [] }) };
 }

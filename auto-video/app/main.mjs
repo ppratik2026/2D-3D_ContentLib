@@ -215,18 +215,35 @@ function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal,
 }
 // long videos are rendered in 2-minute parts: a finished part is kept, so after a crash / restart the render continues from the last part
 const SEG = Number(process.env.AV_SEG) || 3600;
-async function segmentedRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal }) {
-  const N = tl.durationInFrames; const dir = out + '.parts'; fs.mkdirSync(dir, { recursive: true }); const files = []; let secs = 0, frames = 0; const t0 = Date.now();
-  for (let a = 0, k = 0; a < N; a += SEG, k++) {
-    const f = path.join(dir, `part_${String(k).padStart(3, '0')}.mp4`); files.push(f); const b = Math.min(N, a + SEG);
-    if (fs.existsSync(f + '.ok')) { onProgress(b / N, b, (Date.now() - t0) / 1000); continue; } /* done before the restart */
-    const go = (soft) => chromeRender({ tl, mixFile: null, out: f, range: [a, b], signal, soft, onProgress: (p, fr, s) => onProgress((a + fr) / N, a + fr, (Date.now() - t0) / 1000) });
-    let r; try { r = await go(false); } catch (e) { if (!e.stuck || signal?.aborted) throw e; console.warn('render part stuck, trying again with the software encoder:', e.message); onProgress(a / N, a, (Date.now() - t0) / 1000); try { r = await go(true); } catch (e2) { throw new Error(e2.stuck ? e2.message + ' — it also got stuck on the second try. Restart the app and press Start: finished parts are kept. If it stops at the same frame again, send this message with a screenshot.' : e2.message); } } /* v1.54.63 a stuck part is tried once more without the graphics card's encoder */
-    fs.writeFileSync(f + '.ok', String(r.frames)); secs += r.seconds; frames += r.frames;
+/* v1.57 parts follow the scenes, and a part drawn before with exactly the same pictures is taken from the cache (Videos/.render-cache): change one scene and only that part is drawn again. Used for the 16:9 video and the 9:16 one */
+let PK = null, PKcode = null; const RCACHE = path.join(OUTPUT, '.render-cache');
+async function cachedParts({ tl, dir, tag = '', extra = () => null, draw, onProgress = () => {} }) {
+  PK ||= await import('../pipeline/partkey.mjs'); PKcode ||= PK.codeHashOf([path.join(APP_DIR, 'app', 'build', 'render.js'), path.join(APP_DIR, 'app', 'render', 'render.html')]);
+  const N = tl.durationInFrames; const fps = Math.round(N / (tl.duration || N / 30)) || 30; fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(RCACHE, { recursive: true });
+  const R = PK.partRanges(tl, N, fps, { maxF: SEG }); const files = []; let secs = 0, frames = 0, reused = 0, done = 0; const t0 = Date.now();
+  for (const [a, b] of R) {
+    const key = PK.partKey({ ...tl, __part: { tag, extra: extra(a / fps, b / fps) } }, a, b, fps, { dataDir: PUBLIC, codeHash: PKcode }); const f = path.join(dir, `part_${String(a).padStart(6, '0')}_${b}.mp4`); files.push(f); const c = path.join(RCACHE, key + '.mp4');
+    if (fs.existsSync(f + '.ok')) { done += b - a; onProgress(done / N, done, (Date.now() - t0) / 1000); continue; } /* done before the restart */
+    if (fs.existsSync(c) && fs.statSync(c).size > 0) { fs.copyFileSync(c, f); try { const now = new Date(); fs.utimesSync(c, now, now); } catch {} fs.writeFileSync(f + '.ok', 'cache'); reused += b - a; done += b - a; onProgress(done / N, done, (Date.now() - t0) / 1000); continue; } /* same pictures as last time */
+    const base = done; const go = (soft) => draw(a, b, f, soft, (p, fr) => onProgress((base + fr) / N, base + fr, (Date.now() - t0) / 1000));
+    let r; try { r = await go(false); } catch (e) { if (!e.stuck) throw e; console.warn('render part stuck, trying again with the software encoder:', e.message); onProgress(base / N, base, (Date.now() - t0) / 1000); try { r = await go(true); } catch (e2) { throw new Error(e2.stuck ? e2.message + ' — it also got stuck on the second try. Restart the app and press Start: finished parts are kept. If it stops at the same frame again, send this message with a screenshot.' : e2.message); } } /* v1.54.63 a stuck part is tried once more without the graphics card's encoder */
+    fs.writeFileSync(f + '.ok', String(r?.frames || b - a)); secs += r?.seconds || 0; frames += r?.frames || 0; done += b - a; try { fs.copyFileSync(f, c + '.tmp'); fs.renameSync(c + '.tmp', c); } catch (e) { console.warn('render cache:', e.message); }
   }
-  onSave(); const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
-  await ffmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', mixFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
-  fs.rmSync(dir, { recursive: true, force: true }); return { frames: frames || N, seconds: secs || 1 };
+  console.log(`render${tag ? ' ' + tag : ''}: ${R.length} parts, ${Math.round((reused / N) * 100)}% taken from the cache`);
+  const list = path.join(dir, 'list.txt'); fs.writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+  return { list, frames: frames || N, seconds: secs || 1, reused, total: N };
+}
+/* v1.57 the export check screen: the editor's parts are remembered at each export, so the next check can say which parts are unchanged (those come from the cache) */
+const EDIDX = path.join(RCACHE, 'editor-index.json');
+async function edKeys(tl) { PK ||= await import('../pipeline/partkey.mjs'); PKcode ||= PK.codeHashOf([path.join(APP_DIR, 'app', 'build', 'render.js'), path.join(APP_DIR, 'app', 'render', 'render.html')]); const N = tl.durationInFrames; const fps = Math.round(N / (tl.duration || N / 30)) || 30; return PK.partRanges(tl, N, fps, { maxF: SEG }).map(([a, b]) => ({ a, b, sec: (b - a) / fps, key: PK.partKey(tl, a, b, fps, { dataDir: PUBLIC, codeHash: PKcode }) })); }
+const edIdx = () => { try { return JSON.parse(fs.readFileSync(EDIDX, 'utf8')); } catch { return {}; } };
+async function edRemember(tl) { const I = edIdx(); const now = Date.now(); for (const p of await edKeys(tl)) I[p.key] = now; const L = Object.entries(I).sort((x, y) => y[1] - x[1]).slice(0, 2000); fs.mkdirSync(RCACHE, { recursive: true }); fs.writeFileSync(EDIDX, JSON.stringify(Object.fromEntries(L))); }
+async function edCheck(tl) { const I = edIdx(); const P = await edKeys(tl); const has = fs.existsSync(RCACHE) && fs.readdirSync(RCACHE).some((f) => f.endsWith('.mp4')); const parts = P.map((p) => ({ from: p.a, to: p.b, sec: p.sec, same: has && !!I[p.key] })); return { parts, total: parts.reduce((s, p) => s + p.sec, 0), same: parts.filter((p) => p.same).reduce((s, p) => s + p.sec, 0) }; }
+const pruneRenderCache = () => { try { PK?.pruneCache(RCACHE, (Number(readSettings().renderCacheGB) || 4) * 1e9); } catch {} };
+async function segmentedRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal }) {
+  const dir = out + '.parts'; const P = await cachedParts({ tl, dir, onProgress, draw: (a, b, f, soft, onP) => chromeRender({ tl, mixFile: null, out: f, range: [a, b], signal, soft, onProgress: (p, fr) => onP(p, fr) }) });
+  onSave(); await ffmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', P.list, '-i', mixFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
+  fs.rmSync(dir, { recursive: true, force: true }); pruneRenderCache(); return { frames: P.frames, seconds: P.seconds, reused: P.reused };
 }
 function ffmpeg(args) { return new Promise((ok, fail) => { const p = spawn(ffmpegPath, args); let err = ''; p.stderr.on('data', (d) => (err = (err + d).slice(-2000))); p.on('error', fail); p.on('close', (c) => (c === 0 ? ok() : fail(new Error('ffmpeg failed: ' + err)))); }); }
 
@@ -283,8 +300,10 @@ async function trackFor(folder, o, onP = () => {}) { let track = null;
 async function makeVerticalFor(folder, onP = () => {}, signal) {
   const track = await trackFor(folder, { start: 0, dur: 0, subs: true }, () => {}); const pts = shortsLib.followPts(track);
   const T = JSON.parse(fs.readFileSync(path.join(folder, 'timeline.json'), 'utf8')); T.subs = 'none'; const raw = path.join(folder, 'shorts', '.vertical_raw.mp4');
-  const go = (soft) => chromeRender({ tl: T, out: raw, vert: { w: 1080, h: 1920, pts }, soft, signal, onProgress: (p) => onP(p * 0.92, 'Drawing the 9:16 video') });
-  try { await go(false); } catch (e) { if (!e.stuck || signal?.aborted) throw e; await go(true); }
+  /* v1.57 drawn in parts like the 16:9 video; a part keeps its cached copy while the window's path through it (pts) is the same */
+  const dir = raw + '.parts'; const near = (A, B) => pts.filter(([t], k) => (t >= A - 2 && t <= B + 2) || (pts[k + 1] && pts[k + 1][0] >= A && t <= B));
+  const P = await cachedParts({ tl: T, dir, tag: '9:16', extra: near, onProgress: (p) => onP(p * 0.92, 'Drawing the 9:16 video'), draw: (a, b, f, soft, onPart) => chromeRender({ tl: T, out: f, range: [a, b], vert: { w: 1080, h: 1920, pts }, soft, signal, onProgress: (p, fr) => onPart(p, fr) }) });
+  await ffmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', P.list, '-c', 'copy', '-movflags', '+faststart', raw]); fs.rmSync(dir, { recursive: true, force: true });
   const out = await shortsLib.verticalFromRaw({ ffmpegPath, folder, raw, onProgress: (p) => onP(0.92 + p * 0.08, 'Adding sound and subtitles') }); fs.rmSync(raw, { force: true }); return out; }
 async function verticalOrCopy(folder, onP) { try { return await makeVerticalFor(folder, onP); } catch (e) { console.warn('9:16 render failed, making a cut-out copy instead:', e.message); onP(0.5, 'Making a cut-out 9:16 copy'); return makeShortFor(folder, { start: 0, dur: 0, mode: 'follow', subs: true }); } }
 const edWork = (id) => path.join(OUTPUT, '.work', id);
@@ -338,7 +357,8 @@ const H = {
       await ffmpeg(['-y', '-i', part, '-ss', String(a / 30), '-t', String((b - a) / 30), '-i', path.join(dir, 'mix.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', out]); fs.rmSync(part, { force: true }); }
     finally { e.sender.send('busy', null); }
     return `av://data/jobs/${encodeURIComponent(id)}/preview.mp4?${Date.now()}`; },
-  'editor:render': (o) => { edSave(o.id, o.tl); const j = queue.find((x) => x.id === o.id); if (!j) throw new Error('job not found'); j.opts = { ...j.opts, resumeEdit: true, reopenEdit: false }; Object.assign(j, { status: 'queued', msg: 'Edited — rendering', session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
+  'editor:check': async (o) => edCheck(o.tl), /* v1.57 export check screen: which parts are unchanged since an earlier export */
+  'editor:render': async (o) => { edSave(o.id, o.tl); try { await edRemember(o.tl); } catch (e) { console.warn('export check memory:', e.message); } const j = queue.find((x) => x.id === o.id); if (!j) throw new Error('job not found'); j.opts = { ...j.opts, resumeEdit: true, reopenEdit: false }; Object.assign(j, { status: 'queued', msg: 'Edited — rendering', session: SESSION }); autoRun = true; broadcast(true); pump(); return queueView(); },
   // ---- Shorts ----
   'shorts:suggest': (o) => shortsLib.suggest(vDir(o.dir), Number(o.len) || 45),
   'shorts:list': (dir) => shortsLib.listShorts(vDir(dir)).map((f) => ({ name: f, url: `av://videos/${encodeURIComponent(path.basename(dir))}/shorts/${encodeURIComponent(f)}?${Date.now()}` })),

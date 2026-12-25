@@ -4,6 +4,7 @@ import { makeComposer, SUBPREV } from '../render/compose.js';
 SUBPREV.on = true;
 import { loadTextFonts, TEXT_STYLES, TEXT_ANIMS, FONTS } from '../render/textfx.js';
 import { GRADES } from '../render/compose.js';
+import { styleShot, CAM_STYLES } from '../../remotion/engine/camfx.js';
 import { POSE_PRESETS, FACE_LIST, LOOK_DIRS } from '../../remotion/engine/pose.js';
 import { WALK_STYLES } from '../../remotion/engine/flat.js';
 import { storyTimes } from '../../remotion/engine/storyev.js';
@@ -16,7 +17,7 @@ let E = null; let QK = 1; /* v1.56.13 preview sharpness: 1 = full; less while pl
 window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamAt: (t) => E?.eng.vcamAt?.(t) ?? null, setVert: (on) => !!E?.eng.setVert?.(on),
   grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, faceList: FACE_LIST, lookDirs: LOOK_DIRS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   storyTimes: (tl, sc) => storyTimes(tl, sc),
-  quality(k) { QK = k; E?.eng.setScale?.(k); }, getQuality: () => QK,
+  quality(k) { QK = k; E?.eng.setScale?.(k); }, getQuality: () => QK, styleShot: (tl, x) => styleShot(tl, x), CAM_STYLES,
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
   async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url, live: true }); eng.setScale?.(QK); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
