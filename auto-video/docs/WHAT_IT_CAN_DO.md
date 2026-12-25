@@ -616,6 +616,9 @@ The story is written out like a screenplay: every scene with its place and time,
 - Script words pick them up automatically (e.g. "dono haath upar", "namaste", "udaas", "gusse se", "dar gaya", "hairaan", "zor se hasa").
 - Flat 2D side view: with both arms raised the far arm now opens backwards, so both hands are visible (before, it hid behind the front arm). 3D is unchanged.
 
+## v1.57.1 — Close button back in the character designer
+- The designer had grown taller than the screen, so its top (with Close) was cut off. Every window now scrolls inside when it is taller than the screen, and the designer keeps its title and Close button at the top while you scroll.
+
 ## v1.57.0 — Faster re-export, check before export, camera styles
 - **Only changed parts are drawn again.** A video is drawn in parts that follow its scenes (about 20 s or more each). Each finished part is kept in `Videos/.render-cache` (up to 4 GB, oldest removed first; setting `renderCacheGB`). On the next export, a part whose pictures did not change is copied from there. This works for the 16:9 video and for the 9:16 video. Tested on a 42 s two-scene video: first export 455 s; after changing the colour of the last scene, 181 s (58% taken from the cache); the same video again with no picture change: 27 s. Subtitles, music and volume are added after the pictures, so changing only those draws nothing again.
 - **Check before export.** Export video now first shows what the export will use: subtitles on/off, Auto camera and its style, shape (16:9 / 9:16), length (and whether it fits YouTube Shorts), quality, and a bar of the parts: green = unchanged since an earlier export (from the cache), yellow = drawn again.

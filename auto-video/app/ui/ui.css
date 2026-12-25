@@ -365,3 +365,6 @@ body.sidemini #avJob{font-size:0;padding:8px 4px}body.sidemini #avJob::before{co
 .modal .card.exchk{width:min(620px,94vw);max-height:90vh;overflow:auto}
 .exchk .ck{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid #ffffff14}.exchk .ck b{min-width:150px}.exchk .ck .why{opacity:.7;font-size:12px}
 .exchk .pbar{display:flex;height:14px;border-radius:6px;overflow:hidden;margin:8px 0;background:#ffffff10}.exchk .pbar i{display:block;height:100%;border-right:1px solid #0008}.exchk .pbar i.same{background:#3aa76d}.exchk .pbar i.new{background:#d9a13a}
+/* v1.57.1 a window taller than the screen scrolls inside, so its title and Close button stay reachable (the designer had grown taller than the screen) */
+.modal>.card:not(.edcard){max-height:96vh;overflow:auto}
+.modal .card.dz>.qhead{position:sticky;top:-16px;z-index:5;background:#1a1631;padding-top:6px;padding-bottom:8px;margin-top:-6px}
