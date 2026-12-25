@@ -2,6 +2,13 @@
 
 The story AI uses these automatically. You can also write them yourself in a pasted story.
 
+
+## v1.60.0 — Car: driver looks right
+- 2D styles (Stickman, Flat, Bean): taller car cabin, so the driver's head, shoulders and arms show in the window.
+- New steering wheel and dashboard; the driver's hands hold the wheel and it turns a little while driving.
+- Getting in: the person steps behind the door, ducks under the roof and sits down smoothly (no legs over the car).
+- Moving cars leave dust puffs behind the rear wheel and speed lines.
+
 ## v1.33
 
 - **Scenes on the timeline:** add a scene after, duplicate, move earlier / later, delete — everything made in a scene moves with it.

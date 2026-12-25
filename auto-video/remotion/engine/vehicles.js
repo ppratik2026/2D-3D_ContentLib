@@ -145,11 +145,12 @@ function makeAir(type, color, grad) {
     set(t, { moving = 0 } = {}) { if (rotor) { rotor.rotation.y = moving ? t * 40 : 0.4; tailRotor.rotation.x = moving ? t * 60 : 0; } } };
 }
 
-export function makeVehicle(type, color, grad) {
+export function makeVehicle(type, color, grad, opt = {}) {
   if (type === 'helicopter' || type === 'plane') return makeAir(type, color, grad);
   if (type === 'train') return makeTrain(color, grad);
   if (OPEN.has(type)) return makeOpen(type, color, grad);
   const sp = (SPEC[type] || SPEC.car)(); const look = LOOK[type] || LOOK.car;
+  if (opt.tall && type !== 'auto') { const y0 = Math.min(...sp.cab.map((q) => q[1])), f = 1.9; const up = (q) => [q[0], q[1] > y0 + 0.03 ? y0 + (q[1] - y0) * f : q[1]]; sp.cab = sp.cab.map(up); sp.holes = sp.holes.map((h) => h.map(up)); sp.top = y0 + (sp.top - y0) * f; sp.seats = sp.seats.map(([x, y]) => [x, y + 0.26]); sp.tall = true; } /* v1.60 cartoon (2D) people have big heads: a taller cabin and bigger windows, and they sit higher, so shoulders, arms and hands show */
   const g = new THREE.Group(); const toon = (c, extra = {}) => new THREE.MeshToonMaterial({ color: new THREE.Color(c), gradientMap: grad, ...extra });
   const bodyCol = look.body || color || '#c0392b', cabCol = look.cab || bodyCol;
   const D = sp.depth;
@@ -159,6 +160,14 @@ export function makeVehicle(type, color, grad) {
   // dark interior floor + seat backs, so the inside does not look hollow
   const inner = new THREE.Mesh(new THREE.BoxGeometry(sp.len * 0.8, 0.08, D * 0.8), toon('#2a2a30')); inner.position.set(0, 0.72, 0); g.add(inner);
   for (const [sx] of sp.seats) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, D * 0.7), toon('#3a3a44')); b.position.set(sx - 0.42, 0.95, -0.15); b.userData.outlineParameters = { visible: false }; g.add(b); }
+  // v1.60 steering wheel + dashboard in front of the driver (seen through the front window), with two grip points for the driver's hands
+  let steer = null, gripF = null, gripB = null;
+  if (type !== 'auto' && sp.holes && sp.holes.length) { const fw = sp.holes[sp.holes.length - 1]; const yb = Math.min(...fw.map((q) => q[1])); const sx0 = sp.seats[0][0];
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, D * 0.75), toon('#26262c')); dash.position.set(sx0 + 0.78, yb - 0.02, 0); dash.userData.outlineParameters = { visible: false }; g.add(dash);
+    steer = new THREE.Group(); steer.position.set(sx0 + (sp.tall ? 0.4 : 0.5), yb + (sp.tall ? 0.14 : 0.07), D * 0.18); steer.rotation.z = -0.45; g.add(steer); /* leaning back towards the driver, like a real wheel seen from the side */
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.032, 8, 28), toon('#17171b')); rim.rotation.y = Math.PI / 2 * 0.72; rim.userData.outlineParameters = { visible: false }; steer.add(rim);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.34, 8), toon('#2b2b31')); col.rotation.z = Math.PI / 2; col.position.set(0.18, -0.02, 0); col.userData.outlineParameters = { visible: false }; steer.add(col);
+    gripF = new THREE.Object3D(); gripF.position.set(0.03, 0.15, 0.06); steer.add(gripF); gripB = new THREE.Object3D(); gripB.position.set(-0.03, -0.02, -0.08); steer.add(gripB); }
   // stripe / text / signs
   const side = D / 2 + 0.06;
   if (look.stripe) { const s = new THREE.Mesh(new THREE.BoxGeometry(sp.len * 0.92, 0.1, 0.02), toon(look.stripe)); s.position.set(0, type === 'auto' ? 0.5 : 0.62, side); s.userData.outlineParameters = { visible: false }; g.add(s); }
@@ -187,10 +196,11 @@ export function makeVehicle(type, color, grad) {
   if (sp.door) { const [x0, x1, y0, y1] = sp.door; const hinge = new THREE.Group(); hinge.position.set(x1, 0, side - 0.03); const p = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, 0.05), toon(bodyCol)); p.position.set(-(x1 - x0) / 2, (y0 + y1) / 2, 0); hinge.add(p);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.04), toon('#2a2a2e')); handle.position.set(-(x1 - x0) + 0.2, y1 - 0.16, 0.04); handle.userData.outlineParameters = { visible: false }; hinge.add(handle); g.add(hinge); door = hinge; }
   return {
-    type, group: g, wheels, lights, door, len: sp.len, top: sp.top, seats: sp.seats, wheelR: sp.r,
+    type, group: g, wheels, lights, door, len: sp.len, top: sp.top, seats: sp.seats, wheelR: sp.r, steer, gripF, gripB,
     doorX: sp.door ? (sp.door[0] + sp.door[1]) / 2 : sp.seats[1] ? sp.seats[1][0] : 0, // where people get in
-    set(t, { spin = 0, door: d = 0, siren = false } = {}) {
+    set(t, { spin = 0, door: d = 0, siren = false, moving = 0 } = {}) {
       for (const w of wheels) w.rotation.z = -spin / sp.r;
+      if (steer) steer.rotation.x = moving ? Math.sin(t * 1.7) * 0.06 + Math.sin(t * 4.3) * 0.025 : 0; /* small steering corrections while driving */
       if (door) door.rotation.y = -1.15 * d;
       lights.forEach((m, i) => { const on = siren && Math.floor(t * 6 + i) % 2 === 0; m.material.color.copy(m.userData.base).multiplyScalar(on ? 1.6 : 0.35); });
     },
