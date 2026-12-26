@@ -8,6 +8,11 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.64.1 — Riders' feet
+- On a bike the feet rest on the footpegs, on a scooter on the floorboard, on a cycle on the pedals (the legs pedal while it moves). Knees bend; the legs no longer hang to the ground.
+- The rider sits astride in front of the bike's side, so the legs show (Stickman, Flat and Bean).
+
 ## v1.64.0 — Modern bikes, scooters and cycles
 - Bike: sharp tank, rising tail, gold forks, alloy wheels with disc brakes, LED head and tail lights, belly pan and short exhaust.
 - Electric scooter: smooth two-tone body, LED front strip and tail light, small digital screen on the handlebar, alloy wheels.
