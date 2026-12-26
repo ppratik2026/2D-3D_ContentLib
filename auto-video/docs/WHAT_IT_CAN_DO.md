@@ -6,6 +6,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.63.0 — Modern cars
+- New body shapes for car, taxi, police SUV, ambulance, van and auto: low bonnet, sloping roof, rounded corners.
+- Slim LED headlights and tail lights, 5-spoke alloy wheels, black window frames and pillars, tinted glass with a shine, flush door handles, side mirror, dark lower trim, roof rails on the SUV, slim LED light bar.
+- Inside-car shot: digital speed display, touchscreen with a map, flat-bottom steering wheel, ambient light line, sporty seats, glass roof, side windows with the road rushing past.
+
 ## v1.62.1 — Inside-car shot: all styles and 9:16
 - Driver and passenger sit closer, so both stay inside the 9:16 picture; the 9:16 window stays in the middle during the shot (it does not follow the speaker).
 - Stickman, Flat and Bean each get their own size and seat height, so the face is above the wheel and under the roof.
