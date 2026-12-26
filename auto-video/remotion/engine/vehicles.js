@@ -69,28 +69,50 @@ function makeOpen(type, color, grad) {
   const tube = (mat, r, x0, y0, x1, y1, z = 0) => { const len = Math.hypot(x1 - x0, y1 - y0); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); m.rotation.z = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2; g.add(m); return m; };
   const wheels = []; const wheel = (x, r, spokes) => { const w = new THREE.Group(); w.position.set(x, r, 0.0);
     const tyre = new THREE.Mesh(new THREE.TorusGeometry(r * 0.9, r * 0.12, 8, 28), toon('#18181b')); w.add(tyre);
-    if (spokes) for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(r * 1.75, 0.012, 0.012), toon('#b9bcc4')); s.rotation.z = (i * Math.PI) / 6; s.userData.outlineParameters = { visible: false }; w.add(s); }
+    if (spokes === 'alloy') { const NO_ = (m) => { m.material.userData.outlineParameters = { visible: false }; return m; }; // v1.63 alloy wheel with a disc brake
+      tyre.geometry.dispose(); tyre.geometry = new THREE.TorusGeometry(r * 0.86, r * 0.16, 10, 32);
+      const rim = NO_(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.7, 0.1, 24), toon('#2a2c32'))); rim.rotation.x = Math.PI / 2; w.add(rim);
+      const disc = NO_(new THREE.Mesh(new THREE.TorusGeometry(r * 0.38, r * 0.06, 6, 24), toon('#a9adb5'))); disc.position.z = 0.06; w.add(disc);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; const sk = NO_(new THREE.Mesh(new THREE.BoxGeometry(r * 0.62, r * 0.12, 0.12), toon(spokeCol))); sk.position.set(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34, 0.01); sk.rotation.z = a; w.add(sk); }
+      const cap = NO_(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, 0.13, 12), toon('#c9ccd3'))); cap.rotation.x = Math.PI / 2; w.add(cap); }
+    else if (spokes) for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(r * 1.75, 0.012, 0.012), toon('#b9bcc4')); s.rotation.z = (i * Math.PI) / 6; s.userData.outlineParameters = { visible: false }; w.add(s); }
     else { const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.1, 16), toon('#9aa0aa')); hub.rotation.x = Math.PI / 2; w.add(hub); const sp = new THREE.Mesh(new THREE.BoxGeometry(r * 1.1, 0.05, 0.12), toon('#5a5d66')); sp.userData.outlineParameters = { visible: false }; w.add(sp); }
     g.add(w); wheels.push(w); return w; };
-  const c = color || ({ bike: '#1d1d1f', scooter: '#c0392b', cycle: '#2f6fb5' })[type] || '#c0392b'; const body = toon(c), dark = toon('#2a2a2e'), steel = toon('#b9bcc4'), seatM = toon('#1c1c1f');
+  const c = color || ({ bike: '#d0312d', scooter: '#1e88e5', cycle: '#2f6fb5' })[type] || '#c0392b'; let spokeCol = '#c9ccd3';
+  const NO = (m) => { (m.material.userData ||= {}).outlineParameters = { visible: false }; return m; }; const glow = (col) => new THREE.MeshBasicMaterial({ color: new THREE.Color(col), toneMapped: false });
+  const slab = (pts, depth, mat, z = 0) => { const geo = new THREE.ExtrudeGeometry(shapeOf(pts), { depth, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 6 }); geo.translate(0, 0, z - depth / 2); const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+  const plate = (pts, mat, z) => { const m = NO(new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(pts), 6), mat)); m.position.z = z; g.add(m); return m; };
+  const box = (w, h, d, mat, x, y, z = 0, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; }; const body = toon(c), dark = toon('#2a2a2e'), steel = toon('#b9bcc4'), seatM = toon('#1c1c1f');
   let seats, len, top, r = 0.3, horse = null;
-  if (type === 'cycle') { r = 0.34; wheel(-0.52, r, true); wheel(0.52, r, true);
-    tube(body, 0.022, -0.52, r, -0.08, r); tube(body, 0.022, -0.08, r, -0.18, 0.88); tube(body, 0.022, -0.52, r, -0.18, 0.84); tube(body, 0.022, -0.18, 0.84, 0.42, 0.9); tube(body, 0.022, -0.08, r, 0.42, 0.9); tube(body, 0.022, 0.42, 0.95, 0.52, r);
+  if (type === 'cycle') { r = 0.34; for (const w of [wheel(-0.52, r, true), wheel(0.52, r, true)]) { w.children[0].geometry.dispose(); w.children[0].geometry = new THREE.TorusGeometry(r * 0.9, r * 0.1, 8, 28); const rim = NO(new THREE.Mesh(new THREE.TorusGeometry(r * 0.78, 0.012, 6, 28), toon(c))); w.add(rim); } // v1.63 modern bicycle: chunky tyres, coloured rims, LED lamp
+    const lamp = NO(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.05), glow('#eaf7ff'))); lamp.position.set(0.47, 1.0, 0.05); g.add(lamp); const rl = NO(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.04), glow('#ff2b3a'))); rl.position.set(-0.66, 0.82, 0); g.add(rl);
+    tube(body, 0.03, -0.52, r, -0.08, r); tube(body, 0.03, -0.08, r, -0.18, 0.88); tube(body, 0.026, -0.52, r, -0.18, 0.84); tube(body, 0.03, -0.18, 0.84, 0.42, 0.9); tube(body, 0.034, -0.08, r, 0.42, 0.9); tube(dark, 0.026, 0.42, 0.95, 0.52, r);
     tube(steel, 0.015, 0.42, 0.9, 0.38, 1.08); tube(dark, 0.02, 0.3, 1.08, 0.5, 1.1, 0); const sd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.12), seatM); sd.position.set(-0.2, 0.92, 0); g.add(sd);
     const crank = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 6, 16), steel); crank.position.set(-0.08, r, 0.05); g.add(crank); const rack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.14), steel); rack.position.set(-0.5, 0.8, 0); g.add(rack);
     seats = [[-0.2, 0.92], [-0.52, 0.84]]; len = 1.75; top = 1.1; }
-  else if (type === 'scooter') { r = 0.27; wheel(-0.62, r, false); wheel(0.62, r, false);
-    const shp = new THREE.Shape([[-0.95, 0.42], [-0.95, 0.72], [-0.55, 0.82], [-0.15, 0.82], [-0.05, 0.45], [0.38, 0.45], [0.5, 1.05], [0.66, 1.08], [0.72, 0.55], [0.82, 0.42], [0.62, 0.36], [-0.3, 0.36]].map(([x, y]) => new THREE.Vector2(x, y)));
-    const geo = new THREE.ExtrudeGeometry(shp, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 }); geo.translate(0, 0, -0.21); g.add(new THREE.Mesh(geo, body));
-    const sd = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.55, 4, 10), seatM); sd.rotation.z = Math.PI / 2; sd.position.set(-0.52, 0.88, 0); sd.scale.set(0.7, 1, 1.2); g.add(sd);
-    tube(dark, 0.03, 0.58, 1.06, 0.55, 1.22); tube(dark, 0.022, 0.45, 1.22, 0.68, 1.24); const hl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false })); hl.position.set(0.72, 1.12, 0); g.add(hl);
-    seats = [[-0.35, 0.9], [-0.72, 0.92]]; len = 1.8; top = 1.25; }
-  else if (type === 'bike') { r = 0.32; wheel(-0.68, r, false); wheel(0.68, r, false);
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), body); tank.rotation.z = Math.PI / 2 - 0.15; tank.position.set(0.18, 0.88, 0); tank.scale.set(1, 1, 0.8); g.add(tank);
-    const eng = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.3), toon('#55585f')); eng.position.set(0, 0.5, 0); g.add(eng); tube(steel, 0.035, -0.6, 0.4, 0.05, 0.42, 0.18);
-    const sd = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.26), seatM); sd.position.set(-0.32, 0.86, 0); g.add(sd); const guard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.24), body); guard.position.set(-0.72, 0.72, 0); guard.rotation.z = -0.25; g.add(guard);
-    tube(dark, 0.03, -0.68, r, -0.1, 0.62); tube(steel, 0.03, 0.68, r, 0.45, 1.0); tube(dark, 0.022, 0.36, 1.05, 0.56, 1.08); const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 14), new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false })); hl.rotation.z = Math.PI / 2; hl.position.set(0.55, 0.95, 0); g.add(hl);
-    seats = [[-0.2, 0.9], [-0.58, 0.92]]; len = 2.05; top = 1.1; }
+  else if (type === 'scooter') { r = 0.27; spokeCol = '#d7d9de'; wheel(-0.62, r, 'alloy'); wheel(0.62, r, 'alloy'); // v1.63 modern electric scooter: smooth two-tone body, LED lamps, digital dash
+    slab([[-1.0, 0.44, 0.08], [-1.02, 0.66, 0.12], [-0.86, 0.8, 0.1], [-0.2, 0.8, 0.08], [-0.08, 0.5, 0.06], [0.36, 0.5, 0.05], [0.5, 1.02, 0.08], [0.7, 1.1, 0.06], [0.8, 0.62, 0.12], [0.86, 0.44, 0.08], [0.62, 0.36, 0.05], [-0.3, 0.36, 0.05]], 0.42, body);
+    const two = toon('#2b2e35'); plate([[-0.9, 0.5, 0.05], [-0.92, 0.66, 0.06], [-0.32, 0.7, 0.05], [-0.26, 0.5, 0.04]], two, 0.235); plate([[0.42, 0.52, 0.03], [0.53, 0.98, 0.05], [0.6, 0.98, 0.03], [0.5, 0.52, 0.02]], two, 0.235);
+    box(0.44, 0.04, 0.4, two, 0.14, 0.52); const sd = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.6, 4, 10), seatM); sd.rotation.z = Math.PI / 2 - 0.04; sd.position.set(-0.52, 0.86, 0); sd.scale.set(0.8, 1, 1.25); g.add(sd);
+    NO(box(0.05, 0.24, 0.01, glow('#eaf7ff'), 0.74, 0.84, 0.245, -0.35)); NO(box(0.025, 0.2, 0.01, glow('#7fd8ff'), 0.69, 0.83, 0.245, -0.35)); NO(box(0.1, 0.04, 0.01, glow('#ff2b3a'), -0.95, 0.7, 0.245, 0.3)); // LED front strip, DRL, tail
+    tube(dark, 0.03, 0.62, 1.06, 0.58, 1.22); tube(dark, 0.024, 0.45, 1.24, 0.7, 1.24); box(0.1, 0.06, 0.16, toon('#16181d'), 0.62, 1.27); NO(box(0.005, 0.04, 0.11, glow('#4fc3ff'), 0.57, 1.27)); // handlebar + screen
+    const hl = NO(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.2), glow('#eaf7ff'))); hl.position.set(0.72, 1.15, 0); g.add(hl); for (const z of [0.2, -0.2]) tube(dark, 0.01, 0.55, 1.24, 0.5, 1.36, z);
+    seats = [[-0.35, 0.9], [-0.72, 0.92]]; len = 1.9; top = 1.3; }
+  else if (type === 'bike') { r = 0.32; spokeCol = '#1f2126'; wheel(-0.68, r, 'alloy'); wheel(0.68, r, 'alloy'); // v1.63 modern street bike: sharp tank, rising tail, gold forks, LED lights
+    for (const w of wheels) w.children.filter((m) => m.geometry?.type === 'BoxGeometry').forEach((m) => m.material.color.set(c));
+    slab([[-0.1, 0.78, 0.05], [0.0, 0.98, 0.08], [0.38, 1.02, 0.1], [0.52, 0.9, 0.06], [0.36, 0.72, 0.04]], 0.32, body); // tank
+    plate([[0.08, 0.74], [0.36, 0.74, 0.02], [0.5, 0.88, 0.02], [0.32, 0.6, 0.02]], toon('#22252b'), 0.18); // tank shroud
+    slab([[-0.98, 1.0, 0.04], [-0.55, 0.9, 0.04], [-0.12, 0.84, 0.03], [-0.12, 0.76], [-0.6, 0.78], [-0.98, 0.93, 0.03]], 0.2, body); // rising tail
+    slab([[-0.62, 0.9], [-0.1, 0.85], [-0.08, 0.92, 0.03], [-0.6, 0.98, 0.04]], 0.24, seatM); // seat
+    const eng = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.3), toon('#3a3d44')); eng.position.set(0.02, 0.52, 0); g.add(eng); for (let k = 0; k < 4; k++) NO(box(0.36, 0.012, 0.31, toon('#9aa0aa'), 0.02, 0.44 + k * 0.05));
+    slab([[-0.22, 0.38], [0.3, 0.38, 0.03], [0.36, 0.5], [-0.15, 0.5]], 0.26, toon('#1f2126')); // belly pan
+    tube(toon('#a9adb5'), 0.04, -0.15, 0.38, -0.38, 0.33, 0.12); // short exhaust
+    tube(toon('#a9adb5'), 0.03, -0.68, r, -0.05, 0.5, 0.14); tube(toon('#d4a63a'), 0.02, -0.3, 0.55, -0.12, 0.8); // swing arm + mono shock
+    for (const z of [0.1, -0.1]) tube(toon('#d4a63a'), 0.03, 0.68, r, 0.48, 0.98, z); // gold forks
+    box(0.3, 0.04, 0.16, body, 0.66, r + 0.33, 0, -0.35); // front mudguard
+    tube(dark, 0.022, 0.38, 1.08, 0.58, 1.1); box(0.14, 0.12, 0.2, toon('#16181d'), 0.56, 0.98); NO(box(0.01, 0.07, 0.17, glow('#eaf7ff'), 0.635, 0.98)); NO(box(0.01, 0.02, 0.17, glow('#7fd8ff'), 0.635, 0.915)); // LED headlight
+    NO(box(0.08, 0.03, 0.01, glow('#ff2b3a'), -0.93, 0.96, 0.125, -0.2));
+    seats = [[-0.2, 0.92], [-0.58, 0.95]]; len = 2.1; top = 1.12; }
   else if (type === 'boat') { const hull = new THREE.Shape([[-1.6, 0.55], [-1.3, 0.05], [1.2, 0.05], [1.75, 0.6], [1.5, 0.62], [-1.4, 0.6]].map(([x, y]) => new THREE.Vector2(x, y)));
     const geo = new THREE.ExtrudeGeometry(hull, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2 }); geo.translate(0, 0, -0.45); g.add(new THREE.Mesh(geo, toon(color || '#8b5a32')));
     const band = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.08, 0.95), toon('#f2c418')); band.position.set(0.05, 0.5, 0); band.userData.outlineParameters = { visible: false }; g.add(band);

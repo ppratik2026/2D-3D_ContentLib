@@ -7,6 +7,14 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.64.0 — Modern bikes, scooters and cycles
+- Bike: sharp tank, rising tail, gold forks, alloy wheels with disc brakes, LED head and tail lights, belly pan and short exhaust.
+- Electric scooter: smooth two-tone body, LED front strip and tail light, small digital screen on the handlebar, alloy wheels.
+- Cycle: chunky tyres, coloured rims, front and rear lamps.
+- Bike, Electric scooter and Cycle are in Edit → 🚗 Vehicle in this scene (the rider sits on top; colour works on them).
+- Drive along: other parked vehicles now slide away with the background instead of standing still on top of the moving one. The inside-car shot is skipped on two-wheelers.
+
 ## v1.63.0 — Modern cars
 - New body shapes for car, taxi, police SUV, ambulance, van and auto: low bonnet, sloping roof, rounded corners.
 - Slim LED headlights and tail lights, 5-spoke alloy wheels, black window frames and pillars, tinted glass with a shine, flush door handles, side mirror, dark lower trim, roof rails on the SUV, slim LED light bar.
