@@ -11,6 +11,18 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.66.0 — Six new walk patterns
+
+Click a person → **🔁 Walk pattern…** (2D styles and 2D Cartoon Stage). New buttons:
+- **⬜ Square**: walks round a square with soft corners and ends where it started.
+- **🐚 Spiral**: winds outwards round and round, then walks back.
+- **😰 Nervous pacing**: small quick steps, stops and turns again and again (good for waiting or tension). Normal speed becomes Fast for this one.
+- **📱 Walk and talk on phone**: walks slowly up and down, stops at each end, and holds the phone to the ear the whole time (a Phone action is added on the Actions track).
+- **🏃 Chase round (pakdam-pakdai)**: the person runs round in a circle and the person picked under **Follow** runs right behind them. Only shown when someone else is in the scene.
+- **🥁 March in a line**: marches across and back. Tick other people under **Who** and choose **One after another** for a line.
+
+Size, Repeat, Speed and Who work for the new patterns too. Every part is still a normal walk block you can drag, stretch or delete.
+
 ## v1.65.1 — Inside shot for every vehicle
 - The inside-car shot now changes with the vehicle: bus (rows of seats, an aisle, grab rail with handles, big flat wheel, no bonnet), truck / tempo (the cargo box fills the rear window, no bonnet), auto and e-rickshaw (canopy roof, handlebar with a round meter instead of a steering wheel; the e-rickshaw shows battery bars), electric car (big centre screen), sports car (low black roof).
 

@@ -18,10 +18,16 @@
     wander: { label: '🌀 Wander around', hint: 'slowly walks to a few spots nearby' },
     outback: { label: '🚪 Go out and come back', hint: 'walks off the side, waits, comes back' },
     follow: { label: '👣 Follow someone', hint: 'walks behind another person, wherever they go' },
+    square: { label: '⬜ Square', hint: 'walks round a square with soft corners and ends where it started' }, /* v1.66 new patterns */
+    spiral: { label: '🐚 Spiral', hint: 'walks round and round, getting wider, then comes back' },
+    nervous: { label: '😰 Nervous pacing', hint: 'small quick steps, stops and turns again and again (tension, waiting)' },
+    phone: { label: '📱 Walk and talk on phone', hint: 'slowly walks up and down holding the phone, stopping at each end' },
+    chase: { label: '🏃 Chase round (pakdam-pakdai)', hint: 'runs round in a circle; the person picked in Follow runs after them' },
+    march: { label: '🥁 March in a line', hint: 'marches across and back; tick other people + One after another for a line' },
   };
 
   // the points a pattern walks through, starting at p (positions: x 0..1 left→right, row 0 front … 1 back)
-  function points(kind, p, size, reps, { follow, sc, t0, id } = {}) {
+  function points(kind, p, size, reps, { follow, sc, t0, id, tight = 0 } = {}) {
     const dir = p.x < 0.5 ? 1 : -1; const rs = p.row < 0.5 ? 1 : -1; const s = size; /* towards the middle and into the place */ let out = [];
     for (let r = 0; r < reps; r++) {
       if (kind === 'pace') { out.push({ x: p.x + dir * 0.28 * s, row: p.row }, { x: p.x, row: p.row }); }
@@ -30,11 +36,17 @@
       else if (kind === 'eight') { const A = 0.12 * s, B = 0.4 * s; for (let k = 1; k <= 16; k++) { const u = (k / 16) * Math.PI * 2; out.push({ x: p.x + dir * A * Math.sin(2 * u), row: p.row + rs * B * (1 - Math.cos(u)) / 2 }); } }
       else if (kind === 'zigzag') { for (let k = 1; k <= 4; k++) out.push({ x: p.x + dir * (0.09 * k + r * 0.36) * s, row: p.row + rs * (k % 2 ? 0.22 : 0) * s }); }
       else if (kind === 'wander') { const off = [[0.12, 0.15], [-0.05, 0.3], [-0.15, 0.08], [0, 0]]; for (const [dx, dr] of off) out.push({ x: p.x + dir * dx * s * (r % 2 ? -1 : 1), row: p.row + rs * dr * s }); }
+      else if (kind === 'square') { const A = 0.24 * s, B = 0.3 * s; for (const [dx, dr] of [[A, 0], [A, B], [0, B], [0, 0]]) out.push({ x: p.x + dir * dx, row: p.row + rs * dr }); }
+      else if (kind === 'spiral') { const Rx = 0.15 * s, Rr = 0.2 * s, r0 = 0.3; const cx = p.x + dir * Rx * r0, cr = p.row + rs * Rr * r0; const a0 = Math.atan2(-rs, -dir); /* starts at p, near the middle, and winds outwards 1.5 times */ for (let k = 1; k <= 15; k++) { const f = k / 15, a = a0 + f * Math.PI * 3, g = r0 + (1 - r0) * f; out.push({ x: cx + Math.cos(a) * Rx * g, row: cr + Math.sin(a) * Rr * g }); } out.push({ x: p.x, row: p.row }); }
+      else if (kind === 'nervous') { for (const [dx, dr, w] of [[0.12, 0.03, 0.25], [-0.04, 0.09, 0.35], [0.09, 0.05, 0.2], [-0.02, 0.01, 0.3], [0, 0, 0.4]]) out.push({ x: p.x + dir * dx * s, row: p.row + rs * dr * s, wait: w, keepX: true }); }
+      else if (kind === 'phone') { out.push({ x: p.x + dir * 0.2 * s, row: p.row + rs * 0.04 * s, wait: 1.0, keepX: true }, { x: p.x, row: p.row, wait: 1.0, keepX: true }); }
+      else if (kind === 'chase') { const R = 0.18 * s, RR = 0.26 * s; const cr = p.row + rs * RR; const a0 = Math.atan2(p.row - cr, 0); for (let k = 1; k <= 14; k++) { const a = a0 + dir * (k / 14) * Math.PI * 2; out.push({ x: p.x + Math.sin(a - a0) * R * dir, row: cr + Math.sin(a) * RR }); } }
+      else if (kind === 'march') { out.push({ x: p.x + dir * 0.45 * s, row: p.row }, { x: p.x, row: p.row }); }
       else if (kind === 'outback') { out.push({ x: dir > 0 ? -0.16 : 1.16, row: p.row, wait: 1.2 }, { x: p.x, row: p.row }); }
     }
     if (kind === 'follow' && follow) { // sample where the other person is, a little behind them
-      const T = 4 * reps; for (let k = 1; k <= Math.ceil(T / 1.2); k++) { const t = t0 + k * 1.2; if (t > sc.end - 0.2) break; const q = posAt(follow, t); if (!q) break; const back = q.x > p.x ? -0.1 : 0.1; out.push({ x: q.x + back, row: q.row + 0.02, follow: true }); } }
-    if ((kind === 'zigzag' || kind === 'wander') && out.length > 1) { const R = []; /* v1.59.1 round the corners: cut each corner with two points */
+      const dt = tight ? 0.5 : 1.2, T = tight || 4 * reps; let prev = p; for (let k = 1; k <= Math.ceil(T / dt); k++) { const t = t0 + k * dt; if (t > sc.end - 0.2) break; const q = typeof follow === 'function' ? follow(t - 0.7) : posAt(follow, t); if (!q) break; const back = tight ? 0 : q.x > prev.x ? -0.1 : 0.1; out.push({ x: q.x + back, row: q.row + 0.02, follow: dt }); prev = q; } } /* v1.66 tight: runs right behind (a chase) */
+    if ((kind === 'zigzag' || kind === 'wander' || kind === 'square') && out.length > 1) { const R = []; /* v1.59.1 round the corners: cut each corner with two points */
       for (let i = 0; i < out.length; i++) { const b = out[i], a_ = i ? out[i - 1] : p, c = out[i + 1]; if (!c || b.wait != null || a_.wait != null) { R.push(b); continue; }
         R.push({ x: b.x + (a_.x - b.x) * 0.3, row: b.row + (a_.row - b.row) * 0.3 }, { x: b.x + (c.x - b.x) * 0.3, row: b.row + (c.row - b.row) * 0.3 }); }
       out = R; }
@@ -44,17 +56,20 @@
     return out.map((q) => ({ ...q, x: q.wait != null ? q.x : cl(q.x, 0.05, 0.95), row: cl(q.row, 0.01, 0.95) }));
   }
 
-  function addPattern(id, kind, { size = 1, reps = 1, pace = 'normal', follow = null, delay = 0, silent = false } = {}) {
+  function addPattern(id, kind, { size = 1, reps = 1, pace = 'normal', follow = null, delay = 0, silent = false, tight = 0 } = {}) {
     const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const p = posAt(id, E.t); if (!p) return { n: 0, absent: true }; /* v1.58.1 not in the picture yet (still coming in) */
-    const pts = points(kind, p, size, reps, { follow, sc, t0: E.t, id }); if (!pts.length) return { n: 0 };
+    const pts = points(kind, p, size, reps, { follow, sc, t0: E.t + delay, id, tight }); if (!pts.length) return { n: 0 };
     const pid = 'pt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); let t = E.t - sc.start + delay, cur = p, n = 0, cut = false; const W = (x.ed().walks ||= []);
-    for (const q of pts) { const d = q.follow ? 1.2 : segDur(cur, q, pace); if (sc.start + t + d > sc.end - 0.1) { cut = true; break; }
+    for (const q of pts) { const d = q.follow ? (typeof q.follow === 'number' ? Math.max(q.follow, Math.hypot(q.x - cur.x, (q.row - cur.row) * 0.6) * PACE.run) : 1.2) : kind === 'chase' ? Math.max(0.25, Math.hypot(q.x - cur.x, (q.row - cur.row) * 0.6) * PACE.run) : segDur(cur, q, pace); if (sc.start + t + d > sc.end - 0.1) { cut = true; break; }
       W.push({ scene: sc.index, char: id, toX: +q.x.toFixed(3), toRow: +q.row.toFixed(3), at: +t.toFixed(2), dur: +d.toFixed(2), path: true, pid, pattern: kind, ...(pace === 'run' ? { run: true } : {}), ...(pace !== 'normal' ? { pace } : {}) });
       t += d + (q.wait || 0); cur = q; n++; }
-    if (n) t = natural(W.slice(W.length - n), p, sc, E.t - sc.start) ?? t;
+    if (n && !tight) t = natural(W.slice(W.length - n), p, sc, E.t - sc.start) ?? t; /* a chaser keeps the runner's own timing */
+    if (n && tight) W[W.length - n].ease = 'start';
     if (n && !silent) { E.sel = 'walk:' + (W.length - n); x.changed(); x.drawAll(); }
-    return { n, cut, end: sc.start + t };
+    return { n, cut, end: sc.start + t, p, segs: n ? W.slice(W.length - n) : [], sc };
   }
+  // where a person is at time t on walks just made (before the preview has them): straight lines between the parts
+  const along = (p, segs, sc) => (t) => { const r = t - sc.start; let c = p; for (const w of segs) { const to = { x: w.toX, row: w.toRow }; if (r < w.at) return c; if (r <= w.at + w.dur) { const k = (r - w.at) / (w.dur || 1); return { x: c.x + (to.x - c.x) * k, row: c.row + (to.row - c.row) * k }; } c = to; } return c; };
 
   function natural(P, p, sc, tStart) { const n = P.length; if (!n) return null; const x = X(), E = x.ED; const gaps = P.map((w, i) => { const g = i ? +(w.at - P[i - 1].at - P[i - 1].dur).toFixed(2) : 0; return Math.abs(g) < 0.03 ? 0 : g; }); /* parts join exactly, no 0.01 s holes */ const at0 = P[0].at; /* v1.59.1 natural start and stop: no jump from standing to full speed */
       const S_ = new Set([0]), T_ = new Set([n - 1]); /* S_: starts from standing, T_: comes to a stop */
@@ -123,7 +138,7 @@
   function patternMenu(id) { const x = X(); const E = x.ED; const sc = x.sceneAt(E.t); const others = x.visChars(sc).filter((c) => c !== id && c !== 'narrator');
     const pace0 = x.ed().walkPace || 'normal';
     const d = float(`<div class="fh"><b>🔁 Walk pattern — ${esc(x.chName(id))}</b><span class="small muted">from ${x.fmt(E.t)}</span><button data-f="x" title="close">✕</button></div>
-      <div class="fg mkpat">${Object.entries(PATTERNS).map(([k, v]) => `<button data-pat="${k}" title="${esc(v.hint)}"${k === 'follow' && !others.length ? ' disabled' : ''}>${v.label}</button>`).join('')}</div>
+      <div class="fg mkpat">${Object.entries(PATTERNS).map(([k, v]) => `<button data-pat="${k}" title="${esc(v.hint)}"${(k === 'follow' || k === 'chase') && !others.length ? ' disabled' : ''}>${v.label}</button>`).join('')}</div>
       <div class="mkrow"><b>Speed</b>${chips('pace', Object.entries(PACE_LABEL), pace0)}</div>
       <div class="mkrow"><b>Size</b>${chips('size', [['0.6', 'Small'], ['1', 'Medium'], ['1.5', 'Big']], '1')}</div>
       <div class="mkrow"><b>Repeat</b>${chips('reps', [['1', '1×'], ['2', '2×'], ['3', '3×'], ['4', '4×']], '1')}</div>
@@ -134,7 +149,12 @@
     d.onclick = (e) => { if (e.target.closest('[data-f="x"]')) { d.remove(); return; } const c = e.target.closest('.chip[data-v]'); if (c) { c.parentElement.querySelectorAll('.chip').forEach((z) => z.classList.toggle('on', z === c)); if (c.parentElement.dataset.g === 'pace') { x.ed().walkPace = c.dataset.v === 'normal' ? undefined : c.dataset.v; } return; }
       const b = e.target.closest('[data-pat]'); if (!b || b.disabled) return; const kind = b.dataset.pat; const pace = pick(d, 'pace') || 'normal';
       const who = [id, ...[...d.querySelectorAll('[data-who]:checked')].map((c) => c.dataset.who)]; const gm = pick(d, 'gmode') || 'together';
-      const r = addPatternGroup(who, kind, { size: +pick(d, 'size') || 1, reps: +pick(d, 'reps') || 1, pace, follow: kind === 'follow' ? d.querySelector('#mkFollow')?.value : null }, gm);
+      if (kind === 'chase') { const ch = d.querySelector('#mkFollow')?.value; const size = +pick(d, 'size') || 1, reps = +pick(d, 'reps') || 1; const r1 = addPattern(id, 'chase', { size, reps, pace: 'run', silent: true }); if (!r1.n) { d.remove(); msg(r1.absent ? `${x.chName(id)} is not in the picture at ${x.fmt(E.t)} yet — move the playhead to when they stand there.` : 'No room for a chase before the scene ends — move the playhead earlier.'); return; }
+        let r2 = { n: 0 }; if (ch) r2 = addPattern(ch, 'follow', { pace: 'run', follow: along(r1.p, r1.segs, r1.sc), tight: r1.end - E.t, delay: 0.4, silent: true }); x.changed(); x.drawAll(); d.remove(); if (!x.is3D()) { const w = $('#edWide'); if (w && !w.checked) { w.checked = true; x.frame(); } }
+        msg(`🏃 Chase: ${x.chName(id)} runs round${ch && r2.n ? `, ${x.chName(ch)} runs after them` : ch ? ` (${x.chName(ch)} is not in the picture now, so only one runs)` : ''}, until ${x.fmt(r1.end)}${r1.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.`); return; } /* v1.66 pakdam-pakdai */
+      const pace2 = kind === 'phone' ? 'slow' : kind === 'nervous' && pace === 'normal' ? 'fast' : pace;
+      const r = addPatternGroup(who, kind, { size: +pick(d, 'size') || 1, reps: +pick(d, 'reps') || 1, pace: pace2, follow: kind === 'follow' ? d.querySelector('#mkFollow')?.value : null }, gm);
+      if (kind === 'phone' && r.n) { const sc_ = x.sceneAt(E.t); for (const w_ of who) { const before = (x.ed().acts || []).length; E.dropChar = w_; try { x.addItem({ type: 'act', name: 'phone', dur: +(r.end - E.t).toFixed(2) }, E.t); } finally { E.dropChar = null; } const A = x.ed().acts || []; if (A.length > before) { const a = A[A.length - 1]; a.at = +Math.max(0, E.t - sc_.start).toFixed(2); a.dur = +(r.end - E.t).toFixed(2); } } x.changed(); x.drawAll(); } /* holds the phone to the ear the whole time */
       if (who.length > 1 && r.n) { d.remove(); msg(`${PATTERNS[kind].label}: ${r.people} people ${gm === 'chain' ? 'one after another' : 'together'}, ${r.n} walk parts, until ${x.fmt(r.end)}${r.absent.length ? ` — not in the picture now: ${r.absent.map(x.chName).join(', ')}` : ''}${r.cut ? ' — shortened, the scene ends' : ''}. ▶ Play to see it.`); return; }
       if (r.absent.includes(id)) r.absent_ = true;
       d.remove(); if (!x.is3D()) { const w = $('#edWide'); if (w && !w.checked) { w.checked = true; x.frame(); } }
