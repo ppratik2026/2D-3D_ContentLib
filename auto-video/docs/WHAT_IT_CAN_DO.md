@@ -9,6 +9,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.65.0 — Smart vehicles
+- More detail on every car, jeep, van and auto: paint shine and shading, chrome window line, smoked headlight housing with a projector, bumper lip, grille, rear diffuser with reflector, brake calipers, tyre walls, wiper, shark-fin antenna, fuel lid and a soft shadow on the ground.
+- New vehicles: SUV, sports car (rear wing), electric car (no grille, light bars, aero wheel covers), bus (destination board, door), truck / tempo (cargo box) and e-rickshaw. Pick them in the editor's Vehicle list; the AI story writer knows them too.
+- Smart while driving: indicator blinks when pulling in or out, brake light glows when stopping, the body squats when pulling away and dips when braking, a little road shake while moving, and headlight beams at night.
+
 ## v1.64.1 — Riders' feet
 - On a bike the feet rest on the footpegs, on a scooter on the floorboard, on a cycle on the pedals (the legs pedal while it moves). Knees bend; the legs no longer hang to the ground.
 - The rider sits astride in front of the bike's side, so the legs show (Stickman, Flat and Bean).
