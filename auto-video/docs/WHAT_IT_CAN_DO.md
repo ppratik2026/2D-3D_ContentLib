@@ -11,6 +11,15 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.68.0 — Indian clothes in every 2D style + one-click smart looks
+
+- **Flat 2D and Bean get the Indian clothes too.** The designer's "Clothes" choice (kurta, long kurta, Nehru jacket, sherwani, bandhgala, dhoti, lungi, salwar kameez + dupatta, anarkali, lehenga choli, saree, saree with the pallu in front, school uniforms) now draws in Flat 2D, with the jewellery (earrings, jhumka, nath, tilak, gajra, necklace / mangalsutra / mala, bangles), the footwear (mojari, kolhapuri, chappal, barefoot), safa and ribbon. Bean characters get the nearest Bean clothes (kurta / saree / school).
+- **Indian clothes in one click (editor → a scene → "👕 Indian clothes").** Pick Shaadi, Diwali, Holi, Pooja, Garba, Office, School, Ghar or Gaon and press *Everyone in this scene* (or *every scene*). Each person gets clothes that suit them — men, women, kids and elders differ, colours differ per person. *Normal clothes again* undoes it for the scene.
+- **📖 Clothes from the story.** Reads each scene's place, summary and dialogue (shaadi, mandir, office, school, Holi, village…) and dresses everyone for it.
+- **📋 Copy a look.** In a person's 👕 clothes panel: copy the look to one person or everyone in the scene, or *💾 Save as their usual clothes* in the library. The panel now has all the Indian clothes and jewellery choices.
+- **👪 Ready Indian family** (Characters tab): Dada ji, Dadi maa, Papa, Mummy, Bhaiya, Didi and Chhotu, in the look chosen next to *Make them* (Flat 2D / Stickman / Bean).
+- Fix: characters saved from the designer kept losing the new choices (jewellery, footwear, dupatta, pattern colour and size). They are saved now.
+
 ## v1.67.0 — Indian clothes and jewellery for the Stickman
 
 Characters → design a character → **Stickman look**. New in **🧍 Stickman clothes**:
