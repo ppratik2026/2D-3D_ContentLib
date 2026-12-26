@@ -10,6 +10,10 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.65.1 — Inside shot for every vehicle
+- The inside-car shot now changes with the vehicle: bus (rows of seats, an aisle, grab rail with handles, big flat wheel, no bonnet), truck / tempo (the cargo box fills the rear window, no bonnet), auto and e-rickshaw (canopy roof, handlebar with a round meter instead of a steering wheel; the e-rickshaw shows battery bars), electric car (big centre screen), sports car (low black roof).
+
 ## v1.65.0 — Smart vehicles
 - More detail on every car, jeep, van and auto: paint shine and shading, chrome window line, smoked headlight housing with a projector, bumper lip, grille, rear diffuser with reflector, brake calipers, tyre walls, wiper, shark-fin antenna, fuel lid and a soft shadow on the ground.
 - New vehicles: SUV, sports car (rear wing), electric car (no grille, light bars, aero wheel covers), bus (destination board, door), truck / tempo (cargo box) and e-rickshaw. Pick them in the editor's Vehicle list; the AI story writer knows them too.
