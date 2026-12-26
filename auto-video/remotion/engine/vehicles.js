@@ -196,7 +196,7 @@ export function makeVehicle(type, color, grad, opt = {}) {
   if (sp.door) { const [x0, x1, y0, y1] = sp.door; const hinge = new THREE.Group(); hinge.position.set(x1, 0, side - 0.03); const p = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, 0.05), toon(bodyCol)); p.position.set(-(x1 - x0) / 2, (y0 + y1) / 2, 0); hinge.add(p);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.04), toon('#2a2a2e')); handle.position.set(-(x1 - x0) + 0.2, y1 - 0.16, 0.04); handle.userData.outlineParameters = { visible: false }; hinge.add(handle); g.add(hinge); door = hinge; }
   return {
-    type, group: g, wheels, lights, door, len: sp.len, top: sp.top, seats: sp.seats, wheelR: sp.r, steer, gripF, gripB,
+    type, bodyCol, group: g, wheels, lights, door, len: sp.len, top: sp.top, seats: sp.seats, wheelR: sp.r, steer, gripF, gripB,
     doorX: sp.door ? (sp.door[0] + sp.door[1]) / 2 : sp.seats[1] ? sp.seats[1][0] : 0, // where people get in
     set(t, { spin = 0, door: d = 0, siren = false, moving = 0 } = {}) {
       for (const w of wheels) w.rotation.z = -spin / sp.r;

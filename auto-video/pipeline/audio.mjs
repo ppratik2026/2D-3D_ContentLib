@@ -263,7 +263,7 @@ export function mixAll(tl, mood, outFile) {
     for (const a of tl.edits?.acts || []) { const sc = tl.scenes[a.scene]; if (!sc) continue; const t0 = sc.start + (Number(a.at) || 0), t1 = t0 + Math.max(0.4, Number(a.dur) || 1);
       if (a.name === 'slap') add(mix, slapSnd(), t0 + (t1 - t0) * 0.62, 0.6 * g_); else if (a.name === 'punch' || a.name === 'kick') for (let x = t0 + 0.35; x < t1 - 0.1; x += 0.7) add(mix, hitSnd(), x, 0.45 * g_); else if (a.name === 'push') add(mix, whoosh(), t0 + (t1 - t0) * 0.35, 0.3 * g_);
       else if (a.name === 'get_in' || a.name === 'get_out') { const gi = a.name === 'get_in'; add(mix, carDoor(false), t0 + (t1 - t0) * (gi ? 0.5 : 0.02), 0.6 * g_); add(mix, carDoor(true), t0 + (t1 - t0) * (gi ? 0.9 : 0.65), 0.7 * g_); }
-      else if (a.name === 'drive_away' || a.name === 'drive_in') add(mix, engine(t1 - t0), t0, 0.3 * g_); else if (a.name === 'horn') add(mix, horn(1), t0, 0.5 * g_); } /* v1.60 vehicle moves from the editor */
+      else if (a.name === 'drive_away' || a.name === 'drive_in' || a.name === 'drive_along') add(mix, engine(t1 - t0), t0, 0.3 * g_); else if (a.name === 'horn') add(mix, horn(1), t0, 0.5 * g_); } /* v1.60 vehicle moves from the editor */
     let crEnd = -9; for (const p of [...(tl.edits?.posesTaken ? [] : tl.poses || []), ...(tl.edits?.poses || [])].sort((a_, b_) => (a_.scene - b_.scene) || ((a_.at || 0) - (b_.at || 0)))) { const sc = tl.scenes[p.scene]; if (!sc || !p.anim) continue; const [t0, t1] = spanOf(tl, sc, p); /* v1.54.54 comedy timing poses bring their sound */
       if (p.anim === 'doubletake') { add(mix, slideWhistle(true), t0 + DT_SNAP - 0.12, 0.28 * g_); add(mix, popSnd(), t0 + DT_SNAP, 0.5 * g_); }
       else if (p.anim === 'idea') add(mix, ding(), t0 + 0.12, 0.45 * g_);

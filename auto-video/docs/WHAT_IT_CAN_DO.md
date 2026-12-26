@@ -4,6 +4,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.62.0 — Driving shots
+- 🛣️ Drive along: the car comes to the middle of the picture and stays there while the background, trees and houses slide past (side tracking shot). Wheels turn, speed lines, engine sound; it speeds up and slows down smoothly.
+- 🎥 Inside-car shot: seen from in front of the windscreen — the frame in the car's own colour, dashboard, mirror, steering wheel; the driver (and the person next to them) face us, the driver's hands on the wheel, lip-sync works; through the rear window the road and trees go away behind the car. Put it on top of Drive along for a moving road.
+- Both are in Edit → 🚗 Vehicle in this scene (2D styles). They use the vehicle the person got into.
+- Front cut-outs of a picture slide with the background when the world scrolls.
+
 ## v1.61.0 — Vehicles in the editor
 - Edit tab → "🚗 Vehicle in this scene" (2D styles): pick car, taxi, police jeep, ambulance, van or auto, a colour, and where it is parked.
 - Buttons for the chosen person at the playhead: Get in, Drive away, Drive in, Get out, Horn. Drive away / Get out use the vehicle that person got into.
