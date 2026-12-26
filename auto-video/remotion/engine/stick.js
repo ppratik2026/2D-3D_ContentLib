@@ -13,8 +13,8 @@ export function lookOf(ch) {
   const pants = ch.stick_pants === 'yes' || (ch.stick_pants !== 'no_force' && ch.bottom_pattern && ch.bottom_pattern !== 'none') ? (/^#[0-9a-f]{6}$/i.test(ch.bottom_color || '') ? ch.bottom_color : '#2f3a4f') : null; /* thin stick legs unless trousers are asked for */
   const clothes = ch.stick_clothes && ch.stick_clothes !== 'auto' ? ch.stick_clothes : /kurta|pajama|pyjama/.test(r) || ch.outfit === 'kurta' ? 'kurta' : /saree|sari\b|dress|frock|lehenga/.test(r) || (fem && ch.outfit !== 'plain') ? 'dress' : 'shirt';
   let hat = ch.hat && ch.hat !== 'auto' ? ch.hat : /\bcap\b|sport|player|coach/.test(r) ? 'cap' : /pagdi|pagri|turban|sardar|\bsingh\b/.test(r) ? 'turban' : /\btopi\b|\bneta\b|sarpanch/.test(r) ? 'topi' : /beanie|woollen|winter/.test(r) ? 'beanie' : 'none';
-  if (!['cap', 'beanie', 'turban', 'topi', 'helmet'].includes(hat)) hat = 'none';
-  const hatC = /^#[0-9a-f]{6}$/i.test(ch.hat_color || '') ? ch.hat_color : { cap: '#222226', beanie: '#e2452f', turban: '#f08c1a', topi: '#f7f5ee', helmet: '#f2c230' }[hat];
+  if (!['cap', 'beanie', 'turban', 'topi', 'helmet', 'safa', 'ribbon'].includes(hat)) hat = 'none'; /* v1.67 safa (wedding turban), hair ribbon */
+  const hatC = /^#[0-9a-f]{6}$/i.test(ch.hat_color || '') ? ch.hat_color : { cap: '#222226', beanie: '#e2452f', turban: '#f08c1a', topi: '#f7f5ee', helmet: '#f2c230', safa: '#e8a317', ribbon: '#e53950' }[hat];
   const old = ch.age === 'old'; const hs = ch.hair_style && ch.hair_style !== 'auto' ? ch.hair_style : fem ? (h > 0.5 ? 'long' : 'bun') : /bald|ganja/.test(r) ? 'bald' : h > 0.55 ? 'short' : 'bald';
   const hairC = /^#[0-9a-f]{6}$/i.test(ch.hair_color || '') ? ch.hair_color : old ? '#d9d9de' : '#1c1612';
   const skin = /^#[0-9a-f]{6}$/i.test(ch.stick_skin || '') ? ch.stick_skin : '#ffffff';

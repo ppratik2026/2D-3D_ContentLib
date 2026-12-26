@@ -11,6 +11,21 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.67.0 — Indian clothes and jewellery for the Stickman
+
+Characters → design a character → **Stickman look**. New in **🧍 Stickman clothes**:
+- Men: **Long kurta + pajama**, **Kurta + Nehru jacket**, **Sherwani (wedding)**, **Bandhgala**, **Kurta + dhoti**, **Lungi**.
+- Women: **Salwar kameez + dupatta**, **Anarkali + dupatta**, **Lehenga choli + dupatta**, **Saree — Gujarati drape** (pallu in front). The old Saree is still there.
+- Kids: **School uniform (boy)** with tie, **School uniform (girl)** with pinafore and tie.
+- Colours: Top / shirt = kurta, kameez, choli. Pants = pajama, salwar, dhoti, lungi, lehenga. **Jacket / coat / vest / sherwani** = Nehru jacket, sherwani, bandhgala. New **Dupatta** colour.
+
+New choices (Stickman):
+- **🧣 Dupatta** yes / no, **🩴 Footwear**: shoes, mojari (jutti), Kolhapuri, chappal, barefoot.
+- **Earrings** (studs, jhumka), **Bangles** (gold, glass), **Necklace** (mangalsutra, gold haar, mala), **Nose ring**, **Gajra**, **Tilak** (tilak, tripundra).
+- Hat: **Wedding safa** (with kalgi and tail), **Hair ribbon**. Hair: **Two plaits with ribbons (choti)**.
+
+Long clothes (long kurta, sherwani, lehenga, lungi, anarkali) hang in front of the legs, so the legs walk underneath. These are drawn on the Stickman only for now; Flat 2D and Bean characters ignore the new choices.
+
 ## v1.66.0 — Six new walk patterns
 
 Click a person → **🔁 Walk pattern…** (2D styles and 2D Cartoon Stage). New buttons:
