@@ -5,6 +5,11 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+
+## v1.62.1 — Inside-car shot: all styles and 9:16
+- Driver and passenger sit closer, so both stay inside the 9:16 picture; the 9:16 window stays in the middle during the shot (it does not follow the speaker).
+- Stickman, Flat and Bean each get their own size and seat height, so the face is above the wheel and under the roof.
+
 ## v1.62.0 — Driving shots
 - 🛣️ Drive along: the car comes to the middle of the picture and stays there while the background, trees and houses slide past (side tracking shot). Wheels turn, speed lines, engine sound; it speeds up and slows down smoothly.
 - 🎥 Inside-car shot: seen from in front of the windscreen — the frame in the car's own colour, dashboard, mirror, steering wheel; the driver (and the person next to them) face us, the driver's hands on the wheel, lip-sync works; through the rear window the road and trees go away behind the car. Put it on top of Drive along for a moving road.
