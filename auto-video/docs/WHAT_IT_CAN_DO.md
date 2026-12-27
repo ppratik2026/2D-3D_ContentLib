@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.68.1 — Smoother Indian clothes
+
+- **Long clothes move with the walk** (Flat 2D and Stickman): lehenga, saree, anarkali, sherwani, long kurta, lungi, dhoti and salwar now hang from the waist and swing a little with each step, open slightly as the legs move, then settle when the person stops. Dupatta ends behind the shoulders swing too.
+- **Legs stay inside long clothes**: in a lungi, lehenga or saree the steps are shorter and the feet lift less (the Stickman's walk now follows this too), so a leg no longer pokes out through the side. The lungi is a little wider at the bottom.
+- **Sitting down in a skirt is smooth**: the skirt folds gradually while sitting instead of jumping to the short shape halfway.
+
 ## v1.68.0 — Indian clothes in every 2D style + one-click smart looks
 
 - **Flat 2D and Bean get the Indian clothes too.** The designer's "Clothes" choice (kurta, long kurta, Nehru jacket, sherwani, bandhgala, dhoti, lungi, salwar kameez + dupatta, anarkali, lehenga choli, saree, saree with the pallu in front, school uniforms) now draws in Flat 2D, with the jewellery (earrings, jhumka, nath, tilak, gajra, necklace / mangalsutra / mala, bangles), the footwear (mojari, kolhapuri, chappal, barefoot), safa and ribbon. Bean characters get the nearest Bean clothes (kurta / saree / school).
