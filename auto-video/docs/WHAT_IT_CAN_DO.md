@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.69.2 — Livelier faces
+
+- **Talking faces** (Flat 2D, Stickman): the head moves unevenly instead of a steady rock, the eyes glance away for a moment now and then (thinking), the brows lift a little on and off.
+- **Bean hat off**: short hair shows under the hat once it comes off (unless the character is bald).
+- **Pallu tuck** (Stickman): the knot at the waist is bigger and the sash pulls tighter, so it reads at normal size.
+
 ## v1.69.1 — Smoother motion and cloth
 
 - **Move to move**: two moves put back to back (wave → namaste → point …) now flow into each other; the hand travels about 30% less and never jumps.
