@@ -443,6 +443,9 @@ const H = {
   'poselib:delete': (name) => { const l = H['poselib:list']().filter((x) => x.name !== name); fs.writeFileSync(path.join(STATE, 'my_poses.json'), JSON.stringify(l, null, 2)); return l; },
   'tpl:list': () => { try { return JSON.parse(fs.readFileSync(path.join(STATE, 'scene_templates.json'), 'utf8')); } catch { return []; } },
   'tpl:save': (t) => { const l = H['tpl:list']().filter((x) => x.name !== t.name); l.push({ ...t, saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'scene_templates.json'), JSON.stringify(l, null, 2)); return l; },
+  'look:list': () => { try { return JSON.parse(fs.readFileSync(path.join(STATE, 'look_library.json'), 'utf8')); } catch { return []; } }, /* v1.68.2 saved looks (clothes sets) to use on anyone */
+  'look:save': (o) => { const l = H['look:list']().filter((x) => x.name !== o.name); l.unshift({ name: String(o.name || 'Look').slice(0, 60), look: o.look || {}, saved: new Date().toISOString() }); fs.writeFileSync(path.join(STATE, 'look_library.json'), JSON.stringify(l.slice(0, 300), null, 2)); return l.slice(0, 300); },
+  'look:delete': (name) => { const l = H['look:list']().filter((x) => x.name !== name); fs.writeFileSync(path.join(STATE, 'look_library.json'), JSON.stringify(l, null, 2)); return l; },
   'tpl:delete': (name) => { const l = H['tpl:list']().filter((x) => x.name !== name); fs.writeFileSync(path.join(STATE, 'scene_templates.json'), JSON.stringify(l, null, 2)); return l; },
   // ---- ElevenLabs (paid voices, optional) ----
   'eleven:get': () => { syncEleven(); const e = readSettings().eleven || {}; return { hasKey: !!dec(e.key || {}), voices: e.voices || [] }; },

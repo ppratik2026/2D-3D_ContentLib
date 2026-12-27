@@ -11,6 +11,17 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.69.0 — Indian clothes pack 2: clothes moves, festival sets, families, look library
+
+- **Clothes moves** (Actions palette → *Clothes (Indian)*, Flat 2D, Stickman and Bean): *pallu head* (the hand lifts the pallu / dupatta over the head and it stays there for the scene), *pallu down*, *pallu tuck* (into the waist; the Flat 2D saree pallu gets shorter), *dupatta adjust*, *lungi fold* (bends, folds the lungi up to the knees and it stays folded), *lungi down*, *hat off* (the hat goes, the hair shows) and *hat on*. The change happens when the hand gets there.
+- **Festival look dresses the scene too** (Scene → Indian clothes, tick *Also dress the scene*): Shaadi = wedding decoration + guests clapping + dhol; Diwali = toran, diyas, crackers far away, a diya and a sparkler in hands; Holi = colours + crowd + dhol + a pichkari; Pooja = flowers + a diya; Garba = Navratri lights, garba dancers and music. *Normal clothes again* takes these away too.
+- **Clothes by work** (one button, all scenes): reads each person's role and name — pandit (dhoti, tilak, mala), sadhu, police (khaki + cap), doctor (white coat), kisan (dhoti + safa), teacher, dukandar (Nehru jacket), chaiwala (lungi), driver, student (uniform).
+- **Weather & night clothes** (one button, all scenes): cold / fog / snow / *sardi* → a shawl (new: a shawl over the shoulders in every 2D style, also in the 👕 look panel); night / *raat* → nightsuit, night salwar or lungi; rain / *baarish* → everyone holds an umbrella.
+- **More ready families** (Characters → family list → *Ready Indian family*, or Scene → *Add the whole family to this scene*): city, village, Punjabi, South Indian, Gujarati, Bengali, and a shaadi set (dulha, dulhan, pandit ji, baraati chacha, mausi and dost), each in their own clothes.
+- **Look library** (👕 look panel): save any look with a name ("Mummy ki Diwali saree"), wear it on anyone in any video, delete it. **Keep these clothes for next episodes / videos** saves everyone's scene clothes as their usual clothes, so the next episode of a series starts in them.
+- **Bean**: jhumka, studs, nath, tilak / tripundra, gajra, necklaces, bangles and footwear are drawn now; safa works.
+- **Fixes**: the Stickman lungi and lehenga stay on when lying down; a long skirt stays long (to the shins) when sitting; the look you chose stays selected after applying it.
+
 ## v1.68.1 — Smoother Indian clothes
 
 - **Long clothes move with the walk** (Flat 2D and Stickman): lehenga, saree, anarkali, sherwani, long kurta, lungi, dhoti and salwar now hang from the waist and swing a little with each step, open slightly as the legs move, then settle when the person stops. Dupatta ends behind the shoulders swing too.
