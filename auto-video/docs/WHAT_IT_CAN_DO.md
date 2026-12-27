@@ -11,6 +11,18 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.69.1 — Smoother motion and cloth
+
+- **Move to move**: two moves put back to back (wave → namaste → point …) now flow into each other; the hand travels about 30% less and never jumps.
+- **Walks start and stop gently** by default (walk → Speed curve: new *Auto*; pick *Steady* for the old same-speed walk). A walk joined to the next one keeps going without stopping.
+- **Turn after talking**: someone facing the camera while talking now turns smoothly into the walk instead of snapping to a side view first.
+- **Sitting down / getting up** (Flat 2D and Stickman): the body leans forward over the knees with the hands on the thighs, then straightens.
+- **Calmer mouth** in 2D: no one-frame flapping, opens a little less wide.
+- **Cloth follow-through**: lehenga, saree and kurta hems swing on after a stop or a turn, flutter when running, lift and settle on a jump. The pallu now rises from behind the shoulder when it goes over the head.
+- **Clothes moves**: Stickman *pallu tuck* narrows the pallu with a small knot at the waist; *dupatta adjust* lifts and settles the dupatta ends. Bean has a lungi now (it folds with *lungi fold*).
+- **Clothes by work**: police, doctor and driver get proper trousers on the Stickman.
+- **Crowd / decor scenes**: the editor redraws only the part of the picture under the crowd layer.
+
 ## v1.69.0 — Indian clothes pack 2: clothes moves, festival sets, families, look library
 
 - **Clothes moves** (Actions palette → *Clothes (Indian)*, Flat 2D, Stickman and Bean): *pallu head* (the hand lifts the pallu / dupatta over the head and it stays there for the scene), *pallu down*, *pallu tuck* (into the waist; the Flat 2D saree pallu gets shorter), *dupatta adjust*, *lungi fold* (bends, folds the lungi up to the knees and it stays folded), *lungi down*, *hat off* (the hat goes, the hair shows) and *hat on*. The change happens when the hand gets there.
