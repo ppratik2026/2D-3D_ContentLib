@@ -325,7 +325,7 @@ export function poseActor(a, t, st) {
     const tk = st.tk; if (tk && tk.k > 0 && !st.gesture) { const q = tk.k * k; if (tk.kind === 'point') arm('Right', 0.9 * q, -0.6 * q, 0); else if (tk.kind === 'chest') arm('Right', 0.1 * q, 1.0 * q, 0.55 * q); else { arm('Right', 0.35 * q, 0.2 * q, -0.2 * q); arm('Left', 0.6 * q, 0.9 * q, -0.2 * q); } } }
   if (mk < 0.5) { if (AC.hunch && !(st.sit > 0.5)) rotW(a, 'Spine1', R, AC.hunch * 1.1); if (AC.lean) rotW(a, 'Spine1', R, AC.lean * 1.2); if (st.startle) { rotW(a, 'Spine1', R, -0.22 * st.startle); arm('Right', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); arm('Left', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); } }
   const g = st.gesture; let face = st.emotion || 'neutral';
-  if (g) { const k = g.k, n = g.name;
+  for (const g of [st.gesture, st.gesture2]) { if (!g || !(g.k > 0.001)) continue; const k = g.k, n = g.name; /* v1.69.4 two back-to-back moves blend: each one by its own weight */
     if (n === 'wave') { rotW(a, 'RightArm', F, -2.2 * k); rotW(a, 'RightForeArm', F, (-0.3 + 0.4 * Math.sin(t * 12)) * k); face = 'happy'; }
     if (n === 'point') arm('Right', 1.35 * k, 0.05 * k, 0.15 * k);
     if (n === 'think') { arm('Right', 0.9 * k, 2.0 * k, 0.5 * k); rotW(a, 'Head', R, 0.08 * k); }

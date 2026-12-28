@@ -11,6 +11,16 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.69.4 — Listeners, cloth trail, 3D move blend
+
+- **Listeners look at the speaker**: in 2D scenes, people who are listening turn their eyes towards whoever is talking. An eye/face edit you made still wins.
+- **Expression change**: when a face changes from one expression to another, there is a short blink at the change, so the face does not snap.
+- **Dupatta / pallu ends trail** a little more while walking or running.
+- **Long skirts (lehenga, saree, anarkali)**: the body sways softly with the short steps.
+- **3D walks start and stop gently** (same *Auto* rule as 2D: a walk joined to the next one keeps its speed).
+- **3D move to move**: two back-to-back moves (e.g. wave then namaste) flow into each other; the arm does not drop down in between.
+- Not in this version: 3D sit-down lean (could not be checked on a 3D set with chairs), a separate crowd layer (measured slower than the current way, so it was not added), stairs/slope lean (the app has no stairs or slopes yet).
+
 ## v1.69.3 — Faster crowd scenes in the editor
 
 - **Crowd / decor scenes play faster in the editor**: the background crowd picture is redrawn 8 times a second while previewing (it was 12). The exported video still uses 12. Measured on a test scene with a 12-person bazaar crowd: about 54 → 47 ms per frame.
