@@ -376,10 +376,12 @@ function limbRibbon(A, lw, on) {
   let nx = 1, ny = 0; for (let i = 0; i < RB_N; i++) { const a_ = P[Math.max(0, i - 1)], b_ = P[Math.min(RB_N - 1, i + 1)]; const tx = b_[0] - a_[0], ty = b_[1] - a_[1], tl_ = Math.hypot(tx, ty); if (tl_ > 1e-6) { nx = -ty / tl_; ny = tx / tl_; }
     const w = lw * (0.8 + 0.34 * Math.sin(Math.PI * len[i] / tot)) / 2; const o = i * 6; R.pos[o] = P[i][0] + nx * w; R.pos[o + 1] = P[i][1] + ny * w; R.pos[o + 2] = 0; R.pos[o + 3] = P[i][0] - nx * w; R.pos[o + 4] = P[i][1] - ny * w; R.pos[o + 5] = 0; }
   R.g.attributes.position.needsUpdate = true; }
-function stickPolish(a, t, st, face, gait) { const P = a.parts, LF = st.life || {}; if (!P?.armF) return;
+function stickPolish(a, t, st, face, gait, emo) { const P = a.parts, LF = st.life || {}; if (!P?.armF) return;
   const lw = a._lw; if (lw) { const on = (LF.stCurve ?? 1) > 0; for (const A of [P.armF, P.armB, P.legF, P.legB]) limbRibbon(A, lw, on); }
   const S = (a._pol ||= { t: null, p: {}, m: {}, f: null, ft: -9 }); const dt = S.t == null ? -1 : t - S.t; if (dt !== 0) S.t = t; const okDt = dt > 0 && dt < 0.1;
   if (S.f != null && S.f !== face && okDt) S.ft = t; S.f = face; { const q = (t - S.ft) / 0.16; if (q >= 0 && q < 1) a.o.scale.x *= 1 - 0.1 * Math.sin(Math.PI * Math.min(1, q * 1.4 + 0.3)) * (1 - q); } /* turn squeeze */
+  { const shk = /^(surprised|shocked|scared|panic)$/.test(emo || ''); if (shk && !S.shk && okDt) S.pt = t; S.shk = shk; const q = S.pt != null ? (t - S.pt) / 0.6 : 9; const pop = (LF.stPop ?? 1) > 0 && q >= 0 && q < 1 ? (q < 0.18 ? 1 + 0.85 * Math.sin(Math.PI / 2 * q / 0.18) : 1 + 0.85 * Math.exp(-(q - 0.18) * 5) * Math.cos((q - 0.18) * 14)) : 1;
+    for (const e of P.eyes || []) { e.userData.s0 ??= e.scale.clone(); e.scale.set(e.userData.s0.x * pop, e.userData.s0.y * pop, e.userData.s0.z); } } /* v1.72 eyes pop out for a moment when shocked */
   const smOn = (LF.stSmear ?? 1) > 0; if (!smOn) { for (const k_ in S.m) S.m[k_].visible = false; S.p = {}; return; }
   a.o.updateMatrixWorld(true); const H = a.H || a.height || 1.7;
   for (const [nm, A, z] of [['F', P.armF, 0.059], ['B', P.armB, -0.051], ['lF', P.legF, 0.039], ['lB', P.legB, -0.041]]) {
@@ -478,7 +480,7 @@ export function poseFlat(a, t, st) {
     const lx = still ? (f ? 0.15 : 0.12) * G.k : G.legX; P.legF.top.position.x = lx; P.legB.top.position.x = -lx; const fx = still && f ? 0 : G.footX; for (const L of [P.legF, P.legB]) { const ft = L.end.children[0]; if (ft) { ft.position.x = fx; ft.scale.y = still && f ? 0.8 : 1; } } }
   // gait with planted feet: each foot stays on the ground while the body passes over it (no sliding), then swings forward with a lift
   let skSw = 0, drop = 0, gaitP = 0, gait = false, rollF = 0, rollB = 0; a._hgOn = null;
-  const settle_ = !moving ? Math.min(1, st.settle || 0) : 0; if ((moving || settle_ > 0.02) && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1) * (a._step || 1) * (AC.speed < 0.8 ? 0.85 : 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1) * (a._step < 1 ? 0.4 + 0.6 * a._step : 1); // short cartoon steps: the standing leg stays almost straight
+  const settle_ = !moving ? Math.min(1, st.settle || 0) : 0; if ((moving || settle_ > 0.02) && seat < 0.5 && !st.lie) { gait = true; const run = r > 0; const legL = P.thigh + P.shin; const S = (run ? 0.95 : 0.6) * legL * (WS?.step || 1) * (a._step || 1) * (AC.speed < 0.8 ? 0.85 : 1), sF = run ? 0.38 : 0.62, L = S / sF, lift = (run ? 0.18 : 0.065) * k * (WS?.lift ?? 1) * (a.stickman && (st.slopeLean || 0) > 0.02 ? 2.4 : 1) * (a._step < 1 ? 0.4 + 0.6 * a._step : 1); // short cartoon steps: the standing leg stays almost straight
     gaitP = (((dist / L) + (a.id.length % 7) * 0.13) % 1 + 1) % 1; if (WS?.jerk) gaitP = Math.floor(gaitP * 8) / 8;
     const foot = (u) => { u = ((u % 1) + 1) % 1; if (u < sF) return { x: S / 2 - (u / sF) * S, y: 0, st: true }; const v = (u - sF) / (1 - sF); const e = v * v * (3 - 2 * v); return { x: -S / 2 + e * S, y: lift * Math.sin(Math.PI * v), st: false }; };
     const fF = foot(gaitP), fB = foot(gaitP + 0.5); const roll = (u) => { u = ((u % 1) + 1) % 1; if (u < 0.14) return 0.32 * (1 - u / 0.14); if (u < sF && u > sF - 0.16) return -0.55 * ((u - (sF - 0.16)) / 0.16); if (u >= sF) { const v = (u - sF) / (1 - sF); return -0.55 * (1 - Math.min(1, v * 3)) + 0.18 * Math.sin(Math.PI * v); } return 0; }; rollF = roll(gaitP); rollB = roll(gaitP + 0.5); const reach = legL * 0.995; let hh = Infinity;
@@ -648,8 +650,20 @@ export function poseFlat(a, t, st) {
   if (st.jelly != null && LSq) { const d_ = st.jelly, s_ = Math.sin(d_ * 26) * Math.exp(-d_ * 5) * 0.16 * LSq; a.o.scale.y *= 1 - s_; a.o.scale.x *= 1 + s_ * 0.75; } /* v1.54.53 jelly wobble when hit */
   if (P.beanG && DFk > 0 && (emoKey === 'excited' || emoKey === 'star_eyes') && !moving && seat < 0.5 && !st.lie && !st.talk) { const b_ = Math.sin(t * 8 + seed); a.o.position.y += Math.max(0, b_) * 0.04 * k; const q_ = Math.max(0, -b_); a.o.scale.y *= 1 - q_ * 0.08 * LSq; a.o.scale.x *= 1 + q_ * 0.06 * LSq; } /* v1.54.53 excited bean: happy bounce with squash */
   { const BO = Number(LF.boil) || 0; if (BO > 0) { const fr = Math.floor(t * 8), rn = (n) => hash(a.id + '|' + fr + '|' + n) - 0.5; P.body.rotation.z += rn(1) * 0.025 * BO; P.head.rotation.z += rn(2) * 0.035 * BO; P.head.position.x += rn(3) * 0.008 * k * BO; a.o.scale.x *= 1 + rn(4) * 0.014 * BO; a.o.scale.y *= 1 + rn(5) * 0.014 * BO; } } /* v1.54.53 hand-drawn boil: a tiny redraw jitter 8 times a second */
+  if (a.stickman && st.getUp > 0 && st.getUp < 1 && !st.lie) { /* v1.72 getting up from the ground: sit up, pull the knees in with a hand on the ground, stand */
+    const g = st.getUp, ez = (q) => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); }, T = P.thigh, Sh = P.shin, hipY = a.hipY, ank = 0.03 * k;
+    const eA = ez(g / 0.4), eB = ez((g - 0.4) / 0.3), eC = ez((g - 0.7) / 0.3);
+    const crF = [1.95, -2.5], crB = [1.7, -2.2]; const legA = (cr) => g < 0.4 ? [Math.PI / 2, 0] : g < 0.7 ? [lerp(Math.PI / 2, cr[0], eB), lerp(0, cr[1], eB)] : [lerp(cr[0], 0, eC), lerp(cr[1], 0, eC)];
+    const rel = (w, kn) => ({ x: T * Math.sin(w) + Sh * Math.sin(w + kn), y: -(T * Math.cos(w) + Sh * Math.cos(w + kn)) });
+    const [wF, kF] = legA(crF), [wB, kB] = legA(crB); const th = g < 0.4 ? lerp(Math.PI / 2, 0.3, eA) : g < 0.7 ? lerp(0.3, -0.45, eB) : lerp(-0.45, 0, eC);
+    const rF = rel(wF, kF), rB = rel(wB, kB), cF = rel(crF[0], crF[1]); const hy = Math.max(-rF.y, -rB.y) + ank; const x0 = 0.85 - hipY, xC = -cF.x;
+    const hx = g < 0.4 ? x0 : g < 0.7 ? lerp(x0, xC, eB) : (xC + cF.x) - rF.x;
+    P.body.rotation.z = th; P.body.position.set(hx + hipY * Math.sin(th), hy - hipY * Math.cos(th), P.body.position.z);
+    for (const [L, w, kn] of [[P.legF, wF, kF], [P.legB, wB, kB]]) { L.top.rotation.z = w - th; L.knee.rotation.z = kn; L.end.rotation.z = g < 0.4 ? 0 : g < 0.7 ? lerp(0, -(w + kn), eB) : -(w + kn); }
+    const aF = g < 0.4 ? lerp(0, -0.35, eA) : g < 0.7 ? lerp(-0.35, 0.55, eB) : lerp(0.55, 0.05, eC), aB = g < 0.4 ? lerp(0, -0.75, eA) : g < 0.7 ? lerp(-0.75, -0.25, eB) : lerp(-0.25, -0.05, eC);
+    P.armF.top.rotation.z = aF - th; P.armF.knee.rotation.z = 0.15; P.armB.top.rotation.z = aB - th; P.armB.knee.rotation.z = 0.1; P.head.rotation.z = g < 0.7 ? -0.25 * Math.sin(Math.PI * g / 0.7) : 0; }
   if (a.stickman) stickSmooth(a, t, gait || moving > 0);
-  if (a.stickman) stickPolish(a, t, st, face, gait || moving > 0);
+  if (a.stickman) stickPolish(a, t, st, face, gait || moving > 0, emoKey);
   if (a.stickman) { const fr_ = face === 0; if (a._ear) a._ear.visible = !fr_ && !back; if (a._brim) { a._brim.m.position.x = fr_ ? 0 : a._brim.x; a._brim.m.position.y = fr_ ? a._brim.fy : a._brim.y; a._brim.m.scale.set(fr_ ? 1.45 : 1, fr_ ? 0.75 : 1, 1); } } /* v1.55 stickman seen from the front: no ear, the cap's brim faces the camera */
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);

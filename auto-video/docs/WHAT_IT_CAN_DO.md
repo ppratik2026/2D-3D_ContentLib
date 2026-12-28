@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.72.0 — Stickman: getting up, shocked eyes, climbing stairs
+
+- **Getting up from the ground** (after Slip, Faint / Lie + Stand): the Stickman sits up, pulls the knees in with a hand on the ground, then stands. Before, it swung up stiff like a plank or jumped up in one frame.
+- **Eyes pop out** for a moment when a Stickman becomes shocked / surprised / scared, then wobble back (on/off: "😲 Stickman: eyes pop out when shocked").
+- **Climbing stairs**: the knees lift higher on each step going up.
+
 ## v1.71.0 — Smoother Stickman
 
 - **Soft rounded arms and legs**: each arm / leg is one smooth line, rounded at the elbow and knee, a little thicker in the middle (on/off: "〰 Stickman: soft rounded arms and legs").
