@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.70.0 — Stairs and slopes (2D and 3D)
+
+- **New: stairs and slopes in a scene.** Scene panel (click an empty spot on the timeline / no selection) → **🪜 Stairs and slopes** → *➕ Stairs* or *➕ Slope (ramp)*.
+- **2D**: set *Where*, *Length*, *Floor row* (use the same row as the person who walks on it), *Height* (in person heights), *Steps*, which side it *goes up to*, and an optional *Railing*.
+- **3D**: set *Left ↔ right*, *Back ↔ front*, *Length*, *Width*, *Height* (metres), *Steps*, direction (right / left / back / front) and *Railing*.
+- People whose walk crosses it **go up and down the steps** (or the ramp), **lean forward going up** and a little back going down. Standing on it keeps them up there. Stepping off the top end is a short hop down.
+
 ## v1.69.5 — 3D sit-down lean
 
 - **3D sitting down / getting up**: the body leans forward over the knees with the hands on the thighs, then straightens on the chair (checked on the cafe set).

@@ -287,8 +287,21 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     return { pos, look, fov };
   }
 
+  /* v1.70 stairs and slopes (3D): a block on the floor; people whose walk crosses it go up / down and lean into the climb */
+  const st3Pool = new Map(); const st3Of = (sc) => (tl.edits?.stairs?.[sc.index] || []).filter((o) => o && o.kind && o.d3);
+  const st3Up = (o) => (o.rot ? new THREE.Vector2(0, o.dir < 0 ? 1 : -1) : new THREE.Vector2(o.dir < 0 ? -1 : 1, 0));
+  function st3Build(o) { const g = new THREE.Group(); const len = Number(o.len) || 3, h = Number(o.h) || 1, w = Number(o.w) || 1.4, run = len * 0.8, n = o.kind === 'slope' ? 1 : Math.max(2, Math.min(20, Math.round(Number(o.steps) || 6)));
+    const sh = new THREE.Shape(); sh.moveTo(-len / 2, 0); if (o.kind === 'slope') sh.lineTo(-len / 2 + run, h); else for (let i = 0; i < n; i++) { sh.lineTo(-len / 2 + (i * run) / n, ((i + 1) * h) / n); sh.lineTo(-len / 2 + ((i + 1) * run) / n, ((i + 1) * h) / n); } sh.lineTo(len / 2, h); sh.lineTo(len / 2, 0); sh.lineTo(-len / 2, 0);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); geo.translate(0, 0, -w / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: o.color || (o.kind === 'slope' ? 0xb39a78 : 0xc2b296), roughness: 0.9 })); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (o.rail) { const rm = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.6 }); const z = w / 2 - 0.05; const L = Math.hypot(run, h); const bar = new THREE.Mesh(new THREE.BoxGeometry(L, 0.05, 0.05), rm); bar.position.set(-len / 2 + run / 2, h / 2 + 0.9, z); bar.rotation.z = Math.atan2(h, run); g.add(bar); for (const u of [0.04, 0.5, 0.96]) { const p_ = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), rm); p_.position.set(-len / 2 + run * u, h * u + 0.45, z); g.add(p_); } }
+    const up = st3Up(o); g.rotation.y = Math.atan2(-up.y, up.x); return g; }
+  function st3Show(sc) { for (const g of st3Pool.values()) g.visible = false; st3Of(sc).forEach((o, i) => { const key = `${sc.index}:${i}`, sig = [o.kind, o.len, o.h, o.w, o.steps, o.dir, o.rot, o.rail, o.color].join('|'); let g = st3Pool.get(key);
+      if (!g || g.userData.sig !== sig) { if (g) { scene.remove(g); g.traverse((x) => { x.geometry?.dispose(); x.material?.dispose(); }); } g = st3Build(o); g.userData.sig = sig; scene.add(g); st3Pool.set(key, g); } g.visible = true; g.position.set(Number(o.x) || 0, 0, Number(o.z) || 0); }); }
+  function st3Lift(sc, pos) { for (const o of st3Of(sc)) { const len = Number(o.len) || 3, h = Number(o.h) || 1, w = Number(o.w) || 1.4, up = st3Up(o); const rx = pos.x - (Number(o.x) || 0), rz = pos.z - (Number(o.z) || 0); const u = rx * up.x + rz * up.y, v = -rx * up.y + rz * up.x; if (Math.abs(v) > w / 2 + 0.05) continue; const q0 = (u + len / 2) / len; if (q0 < -0.01 || q0 > 1.02) continue;
+      const q = Math.min(1, Math.max(0, q0) / 0.8); let k; if (o.kind === 'slope') k = q; else { const n = Math.max(2, Math.min(20, Math.round(Number(o.steps) || 6))); const f = Math.min(n - 1e-6, q * n), i = Math.floor(f); k = q >= 1 ? 1 : (i + sm(0, 0.45, f - i)) / n; }
+      return { y: k * h * (1 - sm(0.97, 1.02, q0)), up, on: q0 > 0.01 && q0 < 0.8 }; } return null; }
   function renderAt(t) {
-    const sc = sceneAt(t); light(sc);
+    const sc = sceneAt(t); light(sc); st3Show(sc);
     const line = lineAt(t); const st = {};
     for (const id of Object.keys(actors)) {
       if (!sc.cast.includes(id)) { actors[id].o.visible = false; continue; }
@@ -317,6 +330,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
       for (const h_ of holdsNow(sc, t)) if (h_.who === id) { if (h_.hand === 'B') s.carryB = h_.reach || 1; else s.carryF = h_.reach || 1; } /* v1.54.50 the arm comes up to hold it */
       if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) }; { const GL = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && !isMove(e.name) && !e.speed).sort((p_, q_) => p_.t0 - q_.t0); for (let i = 0; i + 1 < GL.length; i++) { const A = GL[i], B = GL[i + 1], gap = B.t0 - A.t1; if (gap < -0.05 || gap > 0.4 || A.name === B.name) continue; const tA = A.t1 - Math.min(0.3 * (A.t1 - A.t0), 0.45), tB = B.t0 + Math.min(0.3 * (B.t1 - B.t0), 0.45); if (t < tA || t > tB) continue; const u = sm(tA, tB, t); s.gesture = { name: A.name, k: 1 - u }; s.gesture2 = { name: B.name, k: u }; break; } } /* v1.69.4 3D: a move flows into the next one (no drop to the rest pose in between) */
+      { s.slopeLean = 0; if (!(s.sit > 0.05) && !s.lie) { const L3 = st3Lift(sc, s.pos); if (L3) { s.pos = s.pos.clone(); s.pos.y += L3.y; const mv_ = Math.min(1, (s.walk || 0) + (s.run || 0)); if (L3.on && mv_ > 0.05) { const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); s.slopeLean = (fx * L3.up.x + fz * L3.up.y > 0 ? 0.2 : -0.08) * mv_; } } } } /* v1.70 on stairs / a slope */
       poseActor(a, t, s); MV.placeProps(id, a, s.visible === false ? null : s.moves, s.pos, s.yaw);
     }
     // props in hand
