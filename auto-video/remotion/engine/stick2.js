@@ -23,7 +23,7 @@ export function createStick2Actor(scene, ch) {
   const hipY = legLen + 14 * u, shTop = hipY + (hipH + shirtH) * u, headY = shTop + (neck + headR - 6) * u, R = headR * u;
   const armU = (baby ? 100 : kid ? 135 : 175) * u, armL = (baby ? 95 : kid ? 125 : 165) * u;
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
-  const a = { flat: true, stickman: true, stickV: 2, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen };
+  const a = { flat: true, stickman: true, stickV: 2, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen }; a._lw = lw; /* v1.71 limb line width (soft limbs) */
   const seg = (len, z, w = lw) => { const g = new THREE.Group(); g.position.z = z; const m = pill(w, len + w, INK, 0, 0, w / 2); m.position.y = -len / 2; g.add(m); return g; };
   // legs: long thin lines, big shoes with a flat sole
   const mkLeg = (z, x) => { const top = new THREE.Group(); top.position.set(x, hipY, z); top.add(seg(thigh, 0)); const knee = new THREE.Group(); knee.position.y = -thigh; top.add(knee); knee.add(seg(shin, 0.001));

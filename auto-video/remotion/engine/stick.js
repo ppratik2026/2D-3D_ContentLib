@@ -30,7 +30,7 @@ export function createStickActor(scene, ch) {
   const thigh = legPx * 0.508 * u, shin = legPx * 0.492 * u, legLen = thigh + shin, lw = 8 * u, ow = 4 * u;
   const hipY = legLen + 9 * u, shTop = hipY + bodyPx * u, headY = shTop + 62 * u * (kid ? 0.95 : 1), headR = headPx * u; const armU = (kid ? 46 : 58) * u, armL = (kid ? 42 : 54) * u;
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
-  const a = { flat: true, stickman: true, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen };
+  const a = { flat: true, stickman: true, o: root, height: H, hipY, bones: {}, face: [], hasLipSync: true, ch, id: ch.id, H, legLen }; a._lw = lw; /* v1.71 limb line width (soft limbs) */
   const seg = (len, z) => { const g = new THREE.Group(); g.position.z = z; const m = bar(lw, len + lw, INK, 0); m.position.y = -len / 2; g.add(m); return g; };
   // legs (thin black lines, oval shoes)
   const mkLeg = (z, x) => { const top = new THREE.Group(); top.position.set(x, hipY, z); top.add(seg(thigh, 0)); const knee = new THREE.Group(); knee.position.y = -thigh; top.add(knee); knee.add(seg(shin, 0.001));

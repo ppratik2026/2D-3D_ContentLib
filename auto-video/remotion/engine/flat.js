@@ -360,6 +360,35 @@ function stickSmooth(a, t, walking) { const P = a.parts, S = (a._sm ||= { t: nul
   const c = spr('mc', lineOn ? tgt : (S.m.mc?.x ?? tgt), 9); const op = spr('mo', lineOn ? 1 : 0, 30); MC.m.visible = op > 0.5; if (lineOn) { P.smile.visible = false; if (P.smileNeutral) P.smileNeutral.visible = false; }
   MC.m.position.x = P.smile.position.x; const key = Math.round(c * 60); if (MC.built !== key) { MC.built = key; const N = 14, top = [], bot = []; for (let i = 0; i <= N; i++) { const x = -MC.w + (2 * MC.w * i) / N, y = -c * MC.h * (1 - (x / MC.w) ** 2) + c * MC.h * 0.45; top.push(new THREE.Vector2(x, y + MC.th / 2)); bot.push(new THREE.Vector2(x, y - MC.th / 2)); }
     const sh = new THREE.Shape([...top, ...bot.reverse()]); MC.m.geometry.dispose(); MC.m.geometry = new THREE.ShapeGeometry(sh); } }
+// v1.71 stickman polish: each arm / leg is drawn as one soft line (rounded at the elbow / knee, a little thicker in the middle),
+// a quick smear behind a hand or foot that moves very fast, and a little squeeze when the stickman turns between side and front view.
+const RB_N = 16, _v3 = new THREE.Vector3();
+function limbRibbon(A, lw, on) {
+  let R = A._rb; if (!R) { const g = new THREE.BufferGeometry(); const pos = new Float32Array(RB_N * 6); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const idx = []; for (let i = 0; i < RB_N - 1; i++) { const a0 = 2 * i; idx.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2); } g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat(INK)); m.position.z = 0.0005; m.frustumCulled = false; A.top.add(m); R = A._rb = { m, g, pos, segU: A.top.children[0], segL: A.knee.children[0], U: -A.knee.position.y, L: -A.end.position.y, key: null }; }
+  R.m.visible = on; R.segU.visible = R.segL.visible = !on; if (!on) return;
+  const k = A.knee.rotation.z, key = Math.round(k * 400); if (R.key === key) return; R.key = key;
+  const U = R.U, L = R.L, sk = Math.sin(k), ck = Math.cos(k), r = Math.min(U, L) * 0.45 * Math.min(1, Math.abs(k) / 0.5);
+  const P = []; for (let i = 0; i < 4; i++) P.push([0, -(U - r) * i / 3]);
+  const ax = 0, ay = -U + r, bx = r * sk, by = -U - r * ck; for (let j = 1; j <= 8; j++) { const q = j / 8, w0 = (1 - q) * (1 - q), w1 = 2 * q * (1 - q), w2 = q * q; P.push([w0 * ax + w1 * 0 + w2 * bx, w0 * ay + w1 * -U + w2 * by]); }
+  const ex = L * sk, ey = -U - L * ck; for (let j = 1; j <= 4; j++) { const q = j / 4; P.push([bx + (ex - bx) * q, by + (ey - by) * q]); }
+  const len = [0]; for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const tot = len[len.length - 1] || 1;
+  let nx = 1, ny = 0; for (let i = 0; i < RB_N; i++) { const a_ = P[Math.max(0, i - 1)], b_ = P[Math.min(RB_N - 1, i + 1)]; const tx = b_[0] - a_[0], ty = b_[1] - a_[1], tl_ = Math.hypot(tx, ty); if (tl_ > 1e-6) { nx = -ty / tl_; ny = tx / tl_; }
+    const w = lw * (0.8 + 0.34 * Math.sin(Math.PI * len[i] / tot)) / 2; const o = i * 6; R.pos[o] = P[i][0] + nx * w; R.pos[o + 1] = P[i][1] + ny * w; R.pos[o + 2] = 0; R.pos[o + 3] = P[i][0] - nx * w; R.pos[o + 4] = P[i][1] - ny * w; R.pos[o + 5] = 0; }
+  R.g.attributes.position.needsUpdate = true; }
+function stickPolish(a, t, st, face, gait) { const P = a.parts, LF = st.life || {}; if (!P?.armF) return;
+  const lw = a._lw; if (lw) { const on = (LF.stCurve ?? 1) > 0; for (const A of [P.armF, P.armB, P.legF, P.legB]) limbRibbon(A, lw, on); }
+  const S = (a._pol ||= { t: null, p: {}, m: {}, f: null, ft: -9 }); const dt = S.t == null ? -1 : t - S.t; if (dt !== 0) S.t = t; const okDt = dt > 0 && dt < 0.1;
+  if (S.f != null && S.f !== face && okDt) S.ft = t; S.f = face; { const q = (t - S.ft) / 0.16; if (q >= 0 && q < 1) a.o.scale.x *= 1 - 0.1 * Math.sin(Math.PI * Math.min(1, q * 1.4 + 0.3)) * (1 - q); } /* turn squeeze */
+  const smOn = (LF.stSmear ?? 1) > 0; if (!smOn) { for (const k_ in S.m) S.m[k_].visible = false; S.p = {}; return; }
+  a.o.updateMatrixWorld(true); const H = a.H || a.height || 1.7;
+  for (const [nm, A, z] of [['F', P.armF, 0.059], ['B', P.armB, -0.051], ['lF', P.legF, 0.039], ['lB', P.legB, -0.041]]) {
+    A.end.getWorldPosition(_v3); a.o.worldToLocal(_v3); const x = _v3.x, y = _v3.y, pr = S.p[nm]; S.p[nm] = { x, y }; let m = S.m[nm];
+    let k_ = 0; if (pr && okDt && !(nm[0] === 'l' && gait)) { const sp = Math.hypot(x - pr.x, y - pr.y) / dt, thr = 2.3 * H; if (sp > thr) k_ = Math.min(1, (sp - thr) / (1.5 * thr)); }
+    if (!k_) { if (m) m.visible = false; continue; }
+    if (!m) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3)); const ix_ = []; for (let l = 0; l < 3; l++) ix_.push(l * 4, l * 4 + 1, l * 4 + 2, l * 4, l * 4 + 2, l * 4 + 3); g.setIndex(ix_); const mt = new THREE.MeshBasicMaterial({ color: new THREE.Color(INK), transparent: true, depthWrite: false, side: THREE.DoubleSide }); mt.userData.outlineParameters = { visible: false }; m = S.m[nm] = new THREE.Mesh(g, mt); m.frustumCulled = false; a.o.add(m); }
+    const dx = x - pr.x, dy = y - pr.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, nx = -uy, ny = ux, lw_ = H * 0.0045, ps = m.geometry.attributes.position.array; const ln_ = Math.min(H * 0.5, d * 1.6);
+    [[-1, 0.75], [0, 1], [1, 0.6]].forEach(([o, f], l) => { const cx = x - ux * H * 0.05 + nx * o * H * 0.028, cy = y - uy * H * 0.05 + ny * o * H * 0.028, tx = cx - ux * ln_ * f, ty = cy - uy * ln_ * f; ps.set([cx + nx * lw_, cy + ny * lw_, z, cx - nx * lw_, cy - ny * lw_, z, tx - nx * lw_ * 0.3, ty - ny * lw_ * 0.3, z, tx + nx * lw_ * 0.3, ty + ny * lw_ * 0.3, z], l * 12); }); /* three speed lines behind the hand / foot */ m.geometry.attributes.position.needsUpdate = true; m.material.opacity = 0.35 + 0.45 * k_; m.visible = true; } }
 // v1.56.3 listening stickmen: while someone else talks they do not stand like a pole — now and then a hand goes to the hip,
 // both hands to the hips, a hand to the chin or the arms are folded, held for a few seconds, then back down.
 const LISTEN_P = ['hands_hips', 'hand_hip', 'chin', 'arms_crossed', 'hand_hip', 'chin'];
@@ -456,8 +485,8 @@ export function poseFlat(a, t, st) {
     for (const f of [fF, fB]) if (f.st) hh = Math.min(hh, Math.sqrt(Math.max(0.01, reach * reach - f.x * f.x)));
     if (hh === Infinity) hh = reach + lift * 0.35; // both feet in the air (running)
     hh = Math.min(hh, legL); drop = legL - hh; const ank = 0.03 * k;
-    const legIK = (f) => { const sol = ik(-f.x, f.y + ank - hh, P.thigh, P.shin); return [-sol.sh, -sol.el]; };
-    [hipF, kneeF] = legIK(fF); [hipB, kneeB] = legIK(fB);
+    const legIK = (f, rl = 0) => { const sol = ik(-f.x, f.y + ank + (a.stickman && f.st ? (Math.max(0, -rl) * 0.2 + Math.max(0, rl) * 0.07) * legL : 0) - hh, P.thigh, P.shin); return [-sol.sh, -sol.el]; }; /* v1.71 stickman: heel lifts on the toe at push-off, toe stays on the ground */
+    [hipF, kneeF] = legIK(fF, rollF); [hipB, kneeB] = legIK(fB, rollB);
     if (P.humanG && !WS && !run) { const ag_ = (a.ch?.age === 'old' ? 0.72 : 1) * Math.min(1, a._step || 1); /* v1.68.1 long clothes (lungi, lehenga, saree…): smaller steps so the legs stay inside */ /* v1.56.5 elders: shorter, slower steps */ const hg = humanGait(dist / legL / (ag_ < 1 ? 0.8 : 1) + (a.id.length % 7) * 0.2, P.thigh / legL); hipF = hg.F.h * ag_; kneeF = -hg.F.k * ag_; hipB = hg.B.h * ag_; kneeB = -hg.B.k * ag_; rollF = -hg.F.r; rollB = -hg.B.r; drop = legL * (1 - hg.hh); gaitP = hg.ph; if (moving) a._hgOn = [hipF, hipB]; } /* v1.55 stickman: the human walk */
     if (!run && (a._step || 1) < 0.95 && !P.beanG) { skSw = Math.sin(gaitP * Math.PI * 2) * 0.03 * (moving ? 1 : settle_); } /* v1.69.4 long skirt / saree: a soft side-to-side sway with the short steps */
     if (!moving) { const q_ = settle_ * settle_; hipF *= q_; kneeF *= q_; hipB *= q_; kneeB *= q_; drop *= q_; rollF *= q_; rollB *= q_; gait = false; } } /* v1.54.36 slowing down at the end of a walk: the stride closes smoothly instead of snapping to standing */ hipF = lerp(hipF, ride ? 1.1 : 1.55, seat); hipB = lerp(hipB, ride ? 1.0 : 1.5, seat); kneeF = lerp(kneeF, -1.55, seat); kneeB = lerp(kneeB, -1.55, seat); if (ride > 0.02 && st.rideType && st.rideType !== 'horse') { const LL = P.thigh + P.shin, ty = st.rideType; /* v1.64 riders' feet rest on the footpegs / floorboard / pedals instead of hanging to the ground */
@@ -537,7 +566,7 @@ export function poseFlat(a, t, st) {
     if (PZ.anim && w_ > 0.2) { const an_ = PZ.anim; /* v1.54.20 moving poses: they repeat while the pose lasts */
       if (an_ === 'clap' && F && B) { const c_ = Math.abs(Math.sin(t * 8)) * w_, sg = Math.sign(F.x - B.x) || 1; F = { x: F.x + sg * c_ * 0.07 * k, y: F.y }; B = { x: B.x - sg * c_ * 0.07 * k, y: B.y }; }
       if (an_ === 'bye' && F) F = { x: F.x + Math.sin(t * 9) * 0.08 * k * w_, y: F.y };
-      if (an_ === 'jump') a.o.position.y += Math.abs(Math.sin(t * 5.5)) * 0.2 * k * w_;
+      if (an_ === 'jump') { const ph_ = Math.abs(Math.sin(t * 5.5)); a.o.position.y += ph_ * 0.2 * k * w_; if (LSq) { const sq_ = Math.max(0, 1 - ph_ / 0.22) * 0.13 * w_ * LSq, sx_ = ph_ > 0.22 ? Math.abs(Math.cos(t * 5.5)) * 0.07 * w_ * LSq : 0; a.o.scale.y *= 1 - sq_ + sx_; a.o.scale.x *= 1 + sq_ * 0.6 - sx_ * 0.5; } } /* v1.71 squash on landing, stretch on the way up */
       if (an_ === 'stomp') { const u1 = Math.max(0, Math.sin(t * 7)) * w_, u2 = Math.max(0, Math.sin(t * 7 + Math.PI)) * w_; P.legF.top.rotation.z += 0.55 * u1; P.legF.knee.rotation.z -= 0.9 * u1; P.legB.top.rotation.z += 0.55 * u2; P.legB.knee.rotation.z -= 0.9 * u2; P.body.position.y += (u1 + u2) * 0.012 * k; }
       if (an_ === 'laugh') { const b_ = Math.abs(Math.sin(t * 11)) * w_; P.body.position.y += b_ * 0.018 * k; P.body.rotation.z += Math.sin(t * 5.5) * 0.04 * w_; } /* v1.56.3 shaking with laughter */
       if (an_ === 'shiver') { P.body.position.x += Math.sin(t * 47) * 0.006 * k * w_; P.body.rotation.z += Math.sin(t * 39) * 0.015 * w_; } /* v1.56.3 trembling */
@@ -620,6 +649,7 @@ export function poseFlat(a, t, st) {
   if (P.beanG && DFk > 0 && (emoKey === 'excited' || emoKey === 'star_eyes') && !moving && seat < 0.5 && !st.lie && !st.talk) { const b_ = Math.sin(t * 8 + seed); a.o.position.y += Math.max(0, b_) * 0.04 * k; const q_ = Math.max(0, -b_); a.o.scale.y *= 1 - q_ * 0.08 * LSq; a.o.scale.x *= 1 + q_ * 0.06 * LSq; } /* v1.54.53 excited bean: happy bounce with squash */
   { const BO = Number(LF.boil) || 0; if (BO > 0) { const fr = Math.floor(t * 8), rn = (n) => hash(a.id + '|' + fr + '|' + n) - 0.5; P.body.rotation.z += rn(1) * 0.025 * BO; P.head.rotation.z += rn(2) * 0.035 * BO; P.head.position.x += rn(3) * 0.008 * k * BO; a.o.scale.x *= 1 + rn(4) * 0.014 * BO; a.o.scale.y *= 1 + rn(5) * 0.014 * BO; } } /* v1.54.53 hand-drawn boil: a tiny redraw jitter 8 times a second */
   if (a.stickman) stickSmooth(a, t, gait || moving > 0);
+  if (a.stickman) stickPolish(a, t, st, face, gait || moving > 0);
   if (a.stickman) { const fr_ = face === 0; if (a._ear) a._ear.visible = !fr_ && !back; if (a._brim) { a._brim.m.position.x = fr_ ? 0 : a._brim.x; a._brim.m.position.y = fr_ ? a._brim.fy : a._brim.y; a._brim.m.scale.set(fr_ ? 1.45 : 1, fr_ ? 0.75 : 1, 1); } } /* v1.55 stickman seen from the front: no ear, the cap's brim faces the camera */
   if (st.turnK != null && st.turnK < 1) a.o.scale.x *= Math.max(0.12, st.turnK); /* v1.32 turning round before walking the other way */
   a.o.updateMatrixWorld(true);

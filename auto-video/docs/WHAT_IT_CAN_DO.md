@@ -11,6 +11,14 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.71.0 — Smoother Stickman
+
+- **Soft rounded arms and legs**: each arm / leg is one smooth line, rounded at the elbow and knee, a little thicker in the middle (on/off: "〰 Stickman: soft rounded arms and legs").
+- **Heel-to-toe walking**: the heel lifts and the foot rolls over the toes when pushing off; the toes no longer dip into the ground.
+- **Speed lines on very fast moves**: a slap, punch or fast wave leaves 3 thin lines behind the hand for a moment (on/off: "💨 Stickman: smear on very fast moves").
+- **Turning round**: a Stickman that turns to walk the other way stays a moment in the front view, with a small squeeze as it turns, instead of flipping in one frame.
+- **Jump**: squashes when landing and stretches on the way up.
+
 ## v1.70.1 — Stairs: drag with the mouse, overlapping pieces, export checked
 
 - **✋ Move with the mouse** on each stairs / slope row: press on the preview and drag; it follows the mouse (2D: left-right and floor row; 3D: on the floor). Esc cancels.
