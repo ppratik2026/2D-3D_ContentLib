@@ -11,6 +11,15 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.74.0 — Smoother Stickman moves
+
+- **Pick up**: a real squat (knees bend, feet stay down) instead of tipping over; the stone **stays in the hand** until "throw".
+- **Knockback**: the person is lifted off the feet, legs fly up, then lands.
+- **Thumka and Garba** are bigger and clearer; dances start and stop gently (no jerk).
+- **Walking stick**: the stick is planted on the ground and stays put while the person walks past it, then lifts and moves ahead each stride.
+- **Kid walk**: short, bouncy steps.
+- **Floor sitting**: sitting down on the floor and getting up again takes longer and looks natural (no jump).
+
 ## v1.73.0 — Stickman: knocked back, pick up & throw, dances, floor sitting, walking stick
 
 - **Knocked back** (new action "knockback", in Gestures): a hit throws the person back with a POW, they land (DHAPP), get up step by step and dust off.

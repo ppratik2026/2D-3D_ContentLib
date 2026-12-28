@@ -87,7 +87,7 @@ export const WALK_STYLES = {
   swagger: { label: '😎 Swagger (cool)', step: 0.95, swing: 0.35, sway: 0.07, headBob: 1, lean: -0.06 },
   proud: { label: '🦚 Proud (chest out)', step: 1.0, swing: 0.8, lean: -0.1 },
   tired: { label: '😩 Tired / old', step: 0.65, lift: 0.5, swing: 0.25, lean: 0.2, headDown: 0.3, crouch: 0.12 },
-  kid: { label: '🧒 Kid (quick, bouncy)', step: 1.2, lift: 1.9, hop: 1.4, swing: 1.5, lean: 0.03 },
+  kid: { label: '🧒 Kid (quick, bouncy)', step: 0.75, lift: 1.7, hop: 1.8, swing: 1.3, lean: 0.02, headBob: 0.6 },
   sad: { label: '😔 Sad (head down)', step: 0.75, swing: 0.2, headDown: 0.45, lean: 0.06 },
   happy: { label: '😄 Happy bounce', step: 1.0, swing: 1.3, hop: 1, lift: 1.5 },
   skip: { label: '🤸 Skipping', step: 1.1, lift: 2.6, hop: 1.8, swing: 1.6 },
@@ -336,9 +336,9 @@ function gesture(name, kk, t, ph, P) {
     case 'push': g.F = T(0.5, 0.08); g.B = T(0.62, 0.08); g.lean = 0.12; break;
     case 'door_open': g.F = T(0.44, 0.0); g.lean = 0.1; break; /* v1.73 reaches for the car door */
     case 'duck_in': g.F = T(0.34, 0.3); g.B = T(0.22, -0.12); g.lean = 0.45; g.tilt = 0.18; break; /* v1.73 ducks under the roof, a hand on the car */
-    case 'pick_up': { const d = sm(0, 0.38, ph) * (1 - sm(0.62, 0.95, ph)); const rch = -(P.armU + P.armL) * 0.98; g.F = { x: lerp(0.12 * s, 0.36 * s, d), y: lerp(ph > 0.5 ? -0.12 * s : -0.3 * s, rch, d) }; g.lean = 0.5 * d; g.crouch = 0.42 * d; g.ball = ph < 0.5 ? 'ground' : 'hand'; break; } /* v1.73 bends, picks a stone up */
+    case 'pick_up': { const d = sm(0, 0.38, ph) * (1 - sm(0.62, 0.95, ph)); const rch = -(P.armU + P.armL) * 0.98; g.F = { x: lerp(0.12 * s, 0.36 * s, d), y: lerp(ph > 0.5 ? -0.12 * s : -0.3 * s, rch, d) }; g.lean = 0.32 * d; g.squat = d; g.ball = ph < 0.5 ? 'ground' : 'hand'; break; } /* v1.73 bends, picks a stone up */
     case 'throw': { const w = sm(0, 0.35, ph), r = sm(0.35, 0.47, ph), bk = sm(0.72, 1, ph); const x = lerp(lerp(lerp(0.16, -0.3, w), 0.55, r), 0.14, bk), y = lerp(lerp(lerp(-0.12, 0.28, w), 0.12, r), -0.22, bk); g.F = T(x, y); g.B = T(lerp(0.1, 0.35, w * (1 - r)), -0.1); g.lean = -0.18 * w * (1 - r) + 0.3 * r * (1 - bk); g.ball = ph < 0.42 ? 'hand' : 'fly'; g.flyQ = (ph - 0.42) / 0.5; break; } /* v1.73 wind up, throw, follow through */
-    case 'knockback': { const fl = sm(0, 0.5, ph); g.F = T(0.1, 0.55); g.B = T(0.3, 0.5); g.lean = -0.35 - 0.3 * fl; g.face = 'shocked'; break; } /* v1.73 thrown back by a hit */
+    case 'knockback': { const fl = sm(0, 0.5, ph); g.F = T(0.1, 0.55); g.B = T(0.3, 0.5); g.lean = -0.35 - 0.3 * fl; g.face = 'shocked'; g.air = Math.sin(Math.PI * Math.min(1, ph)) * 0.32; g.legsUp = fl; break; } /* v1.73 thrown back by a hit */
     case 'slap': { const w = sm(0.3, 0.55, ph); g.F = T(0.15 + 0.35 * w, 0.4 - 0.35 * w); g.face = 'angry'; break; }
     case 'dance': g.F = T(0.2, 0.42 + Math.sin(t * 6) * 0.05); g.B = T(-0.2, 0.42 - Math.sin(t * 6) * 0.05); g.face = 'happy'; g.tilt = Math.sin(t * 6) * 0.1; break;
     case 'eat': { const up = Math.max(0, Math.sin(t * 3)); g.B = T(0.3, -0.18); g.F = { x: lerp(0.3 * s, mouth.x, up), y: lerp(-0.12 * s, mouth.y, up) }; break; }
@@ -384,7 +384,7 @@ function limbRibbon(A, lw, on) {
   R.g.attributes.position.needsUpdate = true; }
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w3 = new THREE.Vector3();
 function propFX(a, P, g, gait, WS, gaitP, k, st) { /* v1.73 a stone that is picked up / thrown, and the elder's walking stick */
-  const hand = P.armF?.end; if (!hand || !a.o) return; const want = g.ball || (WS?.cane && !a._stick && gait ? 'cane' : null);
+  const hand = P.armF?.end; if (!hand || !a.o) return; if (!g.ball && st.holding === 'stone') g = { ...g, ball: 'hand' }; const want = g.ball || (WS?.cane && !a._stick && gait ? 'cane' : null);
   if (!want) { if (a._ball) a._ball.visible = false; if (a._cane) a._cane.visible = false; a._rel = null; return; }
   a.o.updateMatrixWorld(true); hand.getWorldPosition(_w1); a.o.getWorldPosition(_w2); P.head ? P.head.getWorldPosition(_w3) : _w3.copy(_w2).setY(_w2.y + 1);
   const hW = Math.max(0.05, _w3.y - _w2.y), dir = Math.sign(_w1.x - _w2.x) || 1;
@@ -396,7 +396,8 @@ function propFX(a, P, g, gait, WS, gaitP, k, st) { /* v1.73 a stone that is pick
     _w3.set(wx, wy, _w1.z + 0.01); a.o.worldToLocal(_w3); B_.position.set(_w3.x, _w3.y, (P.body?.position.z || 0) + 0.2); const sc = 0.045 * k; B_.scale.set(sc, sc, 1); }
   else if (a._ball) a._ball.visible = false;
   if (want === 'cane') { if (!a._cane) { const c_ = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat('#6b4a2b')); a._cane = c_; a.o.add(c_); }
-    const C_ = a._cane; C_.visible = true; const tipX = _w1.x + dir * (0.05 + 0.07 * Math.sin(gaitP * Math.PI * 2)) * hW, tipY = _w2.y;
+    const C_ = a._cane; C_.visible = true; const ph_ = ((gaitP % 1) + 1) % 1, ahead = _w1.x + dir * 0.16 * hW; let cs = a._ct; if (!cs || Math.abs(cs.x - _w1.x) > 0.6 * hW) cs = a._ct = { x: ahead, from: ahead, ph: ph_ }; if (ph_ < cs.ph - 0.5) { cs.from = cs.x; cs.x = ahead; } cs.ph = ph_; /* v1.74 the stick is planted, stays put while the person walks past it, then lifts and moves ahead once each stride */
+    const mv_ = Math.min(1, ph_ / 0.22), e_ = mv_ * mv_ * (3 - 2 * mv_); const tipX = mv_ < 1 ? lerp(cs.from, cs.x, e_) : cs.x, tipY = _w2.y + (mv_ < 1 ? Math.sin(Math.PI * mv_) * 0.05 * hW : 0);
     const top = _w3.set(_w1.x, _w1.y + 0.02 * hW, _w1.z); a.o.worldToLocal(top); const tx = top.x, ty = top.y; const tip = _w3.set(tipX, tipY, _w1.z); a.o.worldToLocal(tip);
     const dx = tip.x - tx, dy = tip.y - ty, L = Math.hypot(dx, dy); C_.position.set((tip.x + tx) / 2, (tip.y + ty) / 2, (P.body?.position.z || 0) + 0.15); C_.rotation.z = Math.atan2(dy, dx); C_.scale.set(L, 0.022 * k, 1); }
   else if (a._cane) a._cane.visible = false; }
@@ -522,7 +523,7 @@ export function poseFlat(a, t, st) {
   if (P.humanG && seat < 0.5 && !st.lie && !r && !(WS && moving)) { const q = moving ? 0 : 1 - (settle_ > 0.02 ? settle_ * settle_ : 0); if (q > 0) { const fs_ = face === 0 ? 0.45 : 1; hipF += 0.13 * q * fs_; hipB -= 0.12 * q * fs_; kneeF -= 0.03 * q; kneeB -= 0.04 * q; } } /* v1.55 a standing stickman keeps the feet a little apart */
   const gsp = st.gesture?.speed; a._gsp = gsp || 1; const g = gesture(st.gesture?.name || (st.talk ? 'talk' : ''), st.gesture?.k ?? 1, gsp ? st.gesture.t0 + (t - st.gesture.t0) * gsp : t, st.gesture?.ph ?? ((t * 0.5) % 1), P); /* v1.58.1 a faster / slower action moves the hands faster / slower */
   { const GB = st.gesture?.blend; if (GB) { const gA = gesture(GB.a.name, 1, t, GB.a.ph, P), gZ = gesture(GB.b.name, 1, t, GB.b.ph, P), u = GB.u, hg = { x: 0.03 * P.k, y: -(P.armU + P.armL) * 0.97 }; const mx = (p, q) => (!p && !q ? null : { x: lerp((p || hg).x, (q || hg).x, u), y: lerp((p || hg).y, (q || hg).y, u) }); Object.assign(g, u < 0.5 ? gA : gZ); g.F = mx(gA.F, gZ.F); g.B = mx(gA.B, gZ.B); g.tilt = lerp(gA.tilt || 0, gZ.tilt || 0, u); g.lean = lerp(gA.lean || 0, gZ.lean || 0, u); } } /* v1.69.1 one action flows into the next */
-  if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; }
+  if (g.crouch && !seat) { hipF += 0.55; hipB += 0.45; kneeF -= 1.0; kneeB -= 0.9; } if (g.squat && !seat) { const q_ = g.squat; hipF += 1.35 * q_; kneeF -= 2.4 * q_; hipB += 1.15 * q_; kneeB -= 2.2 * q_; } /* v1.74 a real squat: knees bend, feet stay down */
   if (WS?.wheel && gait && seat < 0.5 && !st.lie) { const ph_ = gaitP * Math.PI * 4; hipF = Math.sin(ph_) * 1.35; hipB = Math.sin(ph_ + Math.PI) * 1.35; kneeF = -0.35 - 0.9 * Math.max(0, Math.cos(ph_)); kneeB = -0.35 - 0.9 * Math.max(0, Math.cos(ph_ + Math.PI)); } /* v1.54.53 wheel legs: a fast circle of legs */
   { const sk = st.skid || 0; if (sk > 0 && seat < 0.5 && !st.lie && face !== 0) { hipF = lerp(hipF, 0.75, sk); kneeF = lerp(kneeF, -0.05, sk); hipB = lerp(hipB, -0.15, sk); kneeB = lerp(kneeB, -0.75, sk); } } /* v1.54.53 skid stop: the front heel digs in */
   if (WS?.crouch && !seat) { const c_ = WS.crouch; hipF += 0.55 * c_; hipB += 0.45 * c_; kneeF -= 1.0 * c_; kneeB -= 0.9 * c_; }
@@ -535,7 +536,7 @@ export function poseFlat(a, t, st) {
     else { const th = 1.3; hipF = hipB = kneeF = kneeB = 0; for (const L of [P.legF, P.legB]) { L.top.rotation.z = 0; L.knee.rotation.z = 0; L.top.rotation.x = sg_ * th; L.knee.rotation.x = -sg_ * th; } a._frontSit = 1; if (PZ0?.legs === 'cross') { const cq = [-0.6, 1.0]; /* v1.54.36 one leg over the other, seen from the front */ P.legF.top.rotation.z = cq[0]; P.legF.knee.rotation.z = cq[1]; P.legF.top.rotation.x = sg_ * 0.9; P.legF.top.position.z = Math.abs(P.legF.top.position.z) + 0.03; } } }
   P.legF.end.rotation.z = seat > 0.5 ? 0 : -(hipF + kneeF) + rollF; P.legB.end.rotation.z = seat > 0.5 ? 0 : -(hipB + kneeB) + rollB; // soles stay flat
   // body bob / lean / sit drop
-  P.body.position.y = gait ? -drop : Math.sin(t * 1.7 + a.id.length) * 0.0045 * k; /* idle: slow breathing */ P.body.position.y -= seat * (P.thigh * (a._frontSit ? 0.73 : 0.95)) + (g.crouch || 0) * k + (PZ0?.sit === 'floor' ? pSit * P.shin * 0.9 : 0);
+  P.body.position.y = gait ? -drop : Math.sin(t * 1.7 + a.id.length) * 0.0045 * k; /* idle: slow breathing */ P.body.position.y -= seat * (P.thigh * (a._frontSit ? 0.73 : 0.95)) + (g.crouch || 0) * k + (g.squat ? P.thigh * (1 - Math.cos(1.25 * g.squat)) + P.shin * (1 - Math.cos(1.1 * g.squat)) : 0) + (PZ0?.sit === 'floor' ? pSit * P.shin * 0.9 : 0);
   { const on = PZ0?.sit === 'chair' && pSit > 0.5 && !st.sit; if (on && !a._stool) { const sg = new THREE.Group(), W_ = '#a8683c', D_ = '#7a4826'; /* v1.54.21 a real chair: seat, back rest, two legs */
       const top_ = pill(0.46 * k, 0.06 * k, W_, 0.014, 0.002, 0.02 * k); top_.position.x = -0.04 * k;
       const back = pill(0.07 * k, 0.5 * k, W_, 0.014, -0.002, 0.03 * k); back.position.set(-0.24 * k, 0.25 * k, 0);
@@ -589,7 +590,7 @@ export function poseFlat(a, t, st) {
     else if (PZ.kneel && !seat) { const c_ = PZ.kneel * w_, sh_ = P.shin || 0.28 * k; /* v1.54.19 kneel: the back knee on the floor, the front foot flat */
       P.body.position.y -= c_ * sh_ * 0.95; P.legF.top.rotation.z += 1.45 * c_; P.legF.knee.rotation.z -= 1.45 * c_; P.legB.top.rotation.z += 0.05 * c_; P.legB.knee.rotation.z -= 1.5 * c_; P.legB.end.rotation.z += 1.2 * c_; }
     if (PZ.jump) a.o.position.y += PZ.jump * 0.22 * k * w_;
-    if (PZ.anim && w_ > 0.2) { const an_ = PZ.anim; /* v1.54.20 moving poses: they repeat while the pose lasts */
+    if (PZ.anim && (w_ > 0.2 || /^(bhangra|thumka|garba|disco)$/.test(PZ.anim))) { const an_ = PZ.anim; /* v1.54.20 moving poses: they repeat while the pose lasts */
       if (an_ === 'clap' && F && B) { const c_ = Math.abs(Math.sin(t * 8)) * w_, sg = Math.sign(F.x - B.x) || 1; F = { x: F.x + sg * c_ * 0.07 * k, y: F.y }; B = { x: B.x - sg * c_ * 0.07 * k, y: B.y }; }
       if (an_ === 'bye' && F) F = { x: F.x + Math.sin(t * 9) * 0.08 * k * w_, y: F.y };
       if (an_ === 'jump') { const ph_ = Math.abs(Math.sin(t * 5.5)); a.o.position.y += ph_ * 0.2 * k * w_; if (LSq) { const sq_ = Math.max(0, 1 - ph_ / 0.22) * 0.13 * w_ * LSq, sx_ = ph_ > 0.22 ? Math.abs(Math.cos(t * 5.5)) * 0.07 * w_ * LSq : 0; a.o.scale.y *= 1 - sq_ + sx_; a.o.scale.x *= 1 + sq_ * 0.6 - sx_ * 0.5; } } /* v1.71 squash on landing, stretch on the way up */
@@ -597,8 +598,8 @@ export function poseFlat(a, t, st) {
       if (an_ === 'laugh') { const b_ = Math.abs(Math.sin(t * 11)) * w_; P.body.position.y += b_ * 0.018 * k; P.body.rotation.z += Math.sin(t * 5.5) * 0.04 * w_; } /* v1.56.3 shaking with laughter */
       if (an_ === 'shiver') { P.body.position.x += Math.sin(t * 47) * 0.006 * k * w_; P.body.rotation.z += Math.sin(t * 39) * 0.015 * w_; } /* v1.56.3 trembling */
       if (an_ === 'bhangra') { const b_ = Math.sin(t * 7.5) * w_, up_ = Math.max(0, b_); P.body.position.y += Math.abs(b_) * 0.03 * k; P.body.rotation.z += Math.sin(t * 3.75) * 0.06 * w_; if (F) F = { x: F.x, y: F.y + b_ * 0.07 * k }; if (B) B = { x: B.x, y: B.y + b_ * 0.07 * k }; P.legF.top.rotation.z += 0.7 * up_; P.legF.knee.rotation.z -= 1.1 * up_; } /* v1.73 bhangra: shoulders pump, one knee kicks up */
-      if (an_ === 'thumka') { const p_ = Math.pow(Math.max(0, Math.sin(t * 4.2)), 6) * w_; P.body.position.x += p_ * 0.05 * k; P.body.rotation.z += 0.16 * p_ - 0.04 * w_; P.legB.top.rotation.z -= 0.2 * p_; } /* v1.73 thumka: a sharp hip jerk on the beat */
-      if (an_ === 'garba') { const c_ = Math.abs(Math.sin(t * 6)) * w_, sg = F && B ? Math.sign(F.x - B.x) || 1 : 1; if (F && B) { F = { x: F.x + sg * c_ * 0.08 * k, y: F.y + Math.sin(t * 3) * 0.08 * k }; B = { x: B.x - sg * c_ * 0.08 * k, y: B.y + Math.sin(t * 3) * 0.08 * k }; } const st_ = Math.sin(t * 3) * w_; P.body.rotation.z += st_ * 0.08; P.legF.top.rotation.z += 0.35 * Math.max(0, st_); P.legF.knee.rotation.z -= 0.5 * Math.max(0, st_); P.legB.top.rotation.z -= 0.25 * Math.max(0, -st_); } /* v1.73 garba: clap and step */
+      if (an_ === 'thumka') { const p_ = Math.pow(Math.max(0, Math.sin(t * 4.2)), 6) * w_; P.body.position.x += p_ * 0.1 * k; P.body.rotation.z += 0.3 * p_ - 0.05 * w_; P.legB.top.rotation.z -= 0.35 * p_; P.legF.knee.rotation.z -= 0.35 * p_; if (B) B = { x: B.x - p_ * 0.06 * k, y: B.y }; P.head.rotation.z += 0.15 * p_; } /* v1.73 thumka: a sharp hip jerk on the beat */
+      if (an_ === 'garba') { const c_ = Math.abs(Math.sin(t * 6)) * w_, sg = F && B ? Math.sign(F.x - B.x) || 1 : 1; if (F && B) { F = { x: F.x + sg * c_ * 0.15 * k, y: F.y + Math.sin(t * 3) * 0.14 * k }; B = { x: B.x - sg * c_ * 0.15 * k, y: B.y + Math.sin(t * 3) * 0.14 * k }; } const st_ = Math.sin(t * 3) * w_; P.body.rotation.z += st_ * 0.14; P.body.position.y += Math.abs(Math.sin(t * 6)) * 0.02 * k * w_; P.legF.top.rotation.z += 0.6 * Math.max(0, st_); P.legF.knee.rotation.z -= 0.9 * Math.max(0, st_); P.legB.top.rotation.z -= 0.45 * Math.max(0, -st_); P.legB.knee.rotation.z -= 0.5 * Math.max(0, -st_); } /* v1.73 garba: clap and step */
       if (an_ === 'disco') { const on_ = Math.sin(t * 4) > 0 ? 1 : 0; if (F) F = on_ ? { x: 0.3 * k, y: 0.42 * k } : { x: 0.2 * k, y: -0.32 * k }; P.body.rotation.z += (on_ ? -0.12 : 0.08) * w_; P.body.position.y += Math.abs(Math.sin(t * 8)) * 0.015 * k; } /* v1.73 disco point: up, down */
       if (an_ === 'sway') { P.body.rotation.z += Math.sin(t * 3) * 0.12 * w_; P.body.position.x += Math.sin(t * 3) * 0.02 * k * w_; } } }
   const sitTr = (st.sit || 0) > 0.03 && (st.sit || 0) < 0.97 && !st.lie && !moving && face !== 0 && !st.pose ? Math.sin(Math.PI * st.sit) : 0; /* v1.69.1 sitting down / getting up from a chair: lean forward over the knees, hands on the thighs */
@@ -607,6 +608,7 @@ export function poseFlat(a, t, st) {
     P.body.position.x += -h * Math.sin(r0) + h * Math.sin(r1); P.body.position.y += h * Math.cos(r0) - h * Math.cos(r1); P.body.rotation.z = r1; P.legF.top.rotation.z += xb; P.legB.top.rotation.z += xb; } }
   if (st.startle) { P.body.position.y += st.startle * 0.018 * k; if (!F) F = { x: 0.16 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; if (!B) B = { x: 0.2 * k * st.startle, y: (-0.4 + 0.3 * st.startle) * k }; }
   if (AC.bounce && still && !st.talk) P.body.position.y += Math.abs(Math.sin(t * 4.2 + seed)) * 0.012 * k * AC.bounce;
+  if (g.air) a.o.position.y += g.air * k * (st.gesture?.k ?? 1); if (g.legsUp && !seat) { const u_ = g.legsUp * (st.gesture?.k ?? 1); P.legF.top.rotation.z += 0.9 * u_; P.legF.knee.rotation.z -= 0.5 * u_; P.legB.top.rotation.z += 0.5 * u_; P.legB.knee.rotation.z -= 0.7 * u_; } /* v1.74 knocked off the feet */
   if (WS?.cane && !a._stick && gait && !F && !g.F) F = { x: 0.3 * k, y: -0.36 * k }; /* v1.73 elder: the hand on the walking stick */
   arm('F', F); arm('B', B); if (face === 0 && !F && !B && !moving) { P.armB.top.rotation.z = -P.armF.top.rotation.z; P.armB.knee.rotation.z = -P.armF.knee.rotation.z; } { const fg = Math.max(-1, Math.min(1, Number(st.feetGap) || 0)), hg = Math.max(-1, Math.min(1, Number(st.handGap) || 0)); /* v1.54.41 gap between the feet and between the hands (editor: person / pose sliders) */
     if (fg && !moving && !gait && seat < 0.5 && !st.lie && ride < 0.5 && !(PZ && PZ.w > 0.3 && (PZ.crouch || PZ.kneel || PZ.sit || PZ.anim || PZ.legs)) && !g.kick && !g.crouch) { const fr_ = face === 0;
