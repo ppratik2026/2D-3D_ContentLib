@@ -181,7 +181,7 @@ export function makeComposer(W, H) {
         for (const u of an === 'letters' ? [...ln] : ln.split(/(\s+)/)) { const w1 = uw(u); if (u.trim()) { const pu = clamp((lt - k * stg) / D), f = inFx('up', pu, EZ(pu), kH); if (f.a > 0.002) { ctx.save(); ctx.translate(x + w1 / 2, ly + f.dy); const zs = 0.85 + 0.15 * clamp(EZ(pu)); ctx.scale(zs, zs); paint(u, -w1 / 2, 0, A * f.a); ctx.restore(); } k++; } x += w1; } });
       ctx.restore(); });
     return boxes; }
-  function bgMotion(ctx, C, p, o) { const m = C.bgMove; if (!m || m === 'none') return; const a = (Number(C.bgMoveAmt) || 0.08) * o, e = EASE.soft(clamp(p)); let s = 1, dx = 0; /* v1.54.43 slow zoom / pan of the picture behind the start / end screen */
+  function bgMotion(ctx, C, p, o) { if (bgMotion.off) return; const m = C.bgMove; if (!m || m === 'none') return; const a = (Number(C.bgMoveAmt) || 0.08) * o, e = EASE.soft(clamp(p)); let s = 1, dx = 0; /* v1.54.43 slow zoom / pan of the picture behind the start / end screen */
     if (m === 'zoomin') s = 1 + a * e; else if (m === 'zoomout') s = 1 + a * (1 - e); else if (m === 'panleft' || m === 'panright') { s = 1 + a; dx = (m === 'panleft' ? 0.5 - e : e - 0.5) * a * W; }
     if (s === 1 && !dx) return; const c = (bgMotion._c ||= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.clearRect(0, 0, W, H); x.drawImage(ctx.canvas, 0, 0, W, H);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(W / 2 + dx, H / 2); ctx.scale(s, s); ctx.drawImage(c, -W / 2, -H / 2, W, H); ctx.restore(); }
@@ -308,6 +308,8 @@ export function makeComposer(W, H) {
     if (VX.bars) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.1 * VX.bars); ctx.fillRect(0, H - H * 0.1 * VX.bars, W, H * 0.1 * VX.bars); }
     if (VX.flash) { ctx.save(); ctx.globalAlpha = Math.min(1, VX.flash); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } if (VX.black) { ctx.save(); ctx.globalAlpha = Math.min(1, VX.black); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     if (SUBPREV.vx != null && W > H) { const VW = (W * 1080) / 3413; ctx.save(); ctx.translate(SUBPREV.vx * (W - VW), 0); ctx.scale(VW / 1080, H / 1920); drawTexts(ctx, textsOf(tl), t, 1080, 1920, frame); ctx.restore(); } /* v1.56.11 editor 9:16 view: the texts as the tall video draws them */ else drawTexts(ctx, textsOf(tl), t, W, H, frame);
-    transition(ctx, tl, t); subtitle(ctx, tl, t); subPreview(ctx, tl, t); sceneCard(ctx, tl, t); titleCard(ctx, tl, t); endCard(ctx, tl, t);
+    transition(ctx, tl, t); subtitle(ctx, tl, t); subPreview(ctx, tl, t); sceneCard(ctx, tl, t);
+    { const tall = (fn, C) => { if (SUBPREV.vx == null || W <= H || Array.isArray(C?.layers)) return fn(ctx, tl, t); const w0 = W, h0 = H, VW = (W * 1080) / 3413; ctx.save(); ctx.translate(SUBPREV.vx * (W - VW), 0); ctx.scale(VW / 1080, H / 1920); W = 1080; H = 1920; bgMotion.off = true; try { fn(ctx, tl, t); } finally { W = w0; H = h0; bgMotion.off = false; ctx.restore(); } }; /* v1.75 editor 9:16 view: the start / end screen as the tall video draws it (the title was cut on both sides) */
+      tall(titleCard, tl.edits?.cards?.title); tall(endCard, tl.edits?.cards?.end); }
   };
 }

@@ -11,6 +11,19 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.75.0 — Smarter stories + fresh design
+
+**Smarter**
+- Two people who walk through each other now really pass (before, both could jump across the picture in one frame).
+- Stories know the new moves: write "patthar uthata hai", "phenkta hai", "Golu ne mukka mara, Chintu udkar gira", "bhangra / thumka / disco", "zameen par baith jaata hai", "phisal jaata hai" — the move is added by itself, without AI and with AI.
+- Punch and kick: the person first walks up to the other one. The one who is hit flies away from the hit, falls on the back and lands inside the picture.
+- The script reader understands "so jaata hai", "baith jaata hai", "phone uthata hai" correctly, and names in Hindi letters inside ( ) lines.
+
+**Design**
+- Editor: the timeline is visible again under a 9:16 preview; drag the line under the preview for a bigger preview or a bigger timeline (double-click = normal). Rarely used tools are behind "⋯ More tools".
+- 9:16 view: the start / end screen text is shown as in the tall video, not cut at the sides.
+- Dashboard, My videos and Characters: tidier cards and buttons, no wrapped words, new sliders. Pictures in My videos load only when they are on the screen, so they show sooner.
+
 ## v1.74.0 — Smoother Stickman moves
 
 - **Pick up**: a real squat (knees bend, feet stay down) instead of tipping over; the stone **stays in the hand** until "throw".

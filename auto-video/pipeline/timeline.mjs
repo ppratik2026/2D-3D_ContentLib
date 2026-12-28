@@ -5,18 +5,20 @@ import { FPS } from './config.mjs';
 import { movesCatalog, resolveMove } from './moves.mjs';
 
 const DUR = { enter: 3.0, exit: 2.6, run_exit: 1.6, walk_to: 2.2, sit: 1.1, stand: 1.0,
-  go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4, handshake: 2.6, shoulder_hand: 3.2, pranam_feet: 3.2, high_five: 2.2, slip: 3.6 }; /* v1.56.5 two-person moves + slip and get up in stories */
+  go_to: 2.4, faint: 1.2, lie: 1.4, drive_in: 3.4, drive_away: 3.0, get_in: 2.6, get_out: 2.0, car_chase: 8, foot_chase: 6, catch: 2.4, handcuff: 2.8, baraat: 12, explosion: 2.4, game: 10, swim: 6, birthday: 10, garba: 12, rakhi: 9, climb: 3.4, climb_down: 2.6, hug: 2.8, fight: 4.0, hold_hands: 0, let_go: 0, thoughts: 5, dream: 6, escort: 0.8, pickpocket: 3.8, beat: 6, push: 1.9, slap: 1.7, give: 2.6, sleep: 1.4, handshake: 2.6, shoulder_hand: 3.2, pranam_feet: 3.2, high_five: 2.2, slip: 3.6, knockback: 3.8 }; /* v1.56.5 two-person moves + slip and get up in stories */
 const GESTURE = ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'drink', 'phone', 'look_around',
   'hands_up', 'salute', 'dupatta_adjust', 'pallu_head', 'pallu_down', 'pallu_tuck', 'lungi_fold', 'lungi_down', 'hat_off', 'hat_on', 'namaste', 'cry', 'examine', 'test_tube', 'torch', 'read', 'file', 'write', 'gavel', 'clap', 'angry',
-  'cook', 'chop', 'eat', 'serve', 'sweep', 'aarti', 'pray', 'dance', 'knock', 'shiver', 'type', 'umbrella', 'pichkari', 'sparkler', 'diya', 'gulal', 'salaam', 'hold_cup', 'cower', 'sip', 'put_down', 'scroll_phone', 'tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close', 'doorbell', 'write_board'];
+  'cook', 'chop', 'eat', 'serve', 'sweep', 'aarti', 'pray', 'dance', 'knock', 'shiver', 'type', 'umbrella', 'pichkari', 'sparkler', 'diya', 'gulal', 'salaam', 'hold_cup', 'cower', 'sip', 'put_down', 'scroll_phone', 'tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close', 'doorbell', 'write_board', 'pick_up', 'throw', 'punch', 'kick'];
+// v1.75 whole-body moves a story can ask for by name; they play as poses and the next action of that person waits for them
+const POSE_ACT = { bhangra: ['dance_bhangra', 5], thumka: ['dance_thumka', 4], disco: ['dance_disco', 5], sit_floor: ['sit_knees_up', 5], sit_floor_sad: ['sit_sad_floor', 5] };
 // v1.54.61 actions done AT a thing in the room: the person first walks there (dropped in finalize if the room has no such thing)
 const PROP_PLACE = { fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
-const LONG = { fridge_open: 2.2, fridge_close: 1.4, doorbell: 2.2, write_board: 4, tv_on: 1.4, tv_off: 1.4, lights_off: 1.4, lights_on: 1.4, fan_on: 1.4, fan_off: 1.4, scroll_phone: 4, sip: 3.4, drink: 3.4, hold_cup: 3, cower: 3, put_down: 1.2, cook: 5, chop: 4, eat: 4, sweep: 4, aarti: 4, dance: 5, type: 4, pray: 3, umbrella: 8, pichkari: 5, sparkler: 6, diya: 5, gulal: 4 };
+const LONG = { punch: 0.9, kick: 0.9, pick_up: 1.8, throw: 1.4, fridge_open: 2.2, fridge_close: 1.4, doorbell: 2.2, write_board: 4, tv_on: 1.4, tv_off: 1.4, lights_off: 1.4, lights_on: 1.4, fan_on: 1.4, fan_off: 1.4, scroll_phone: 4, sip: 3.4, drink: 3.4, hold_cup: 3, cower: 3, put_down: 1.2, cook: 5, chop: 4, eat: 4, sweep: 4, aarti: 4, dance: 5, type: 4, pray: 3, umbrella: 8, pichkari: 5, sparkler: 6, diya: 5, gulal: 4 };
 const VEH = ['car', 'taxi', 'police_jeep', 'ambulance', 'auto', 'van', 'suv', 'sports', 'ev', 'bus', 'truck', 'erickshaw', 'bike', 'scooter', 'cycle', 'horse', 'boat', 'train', 'helicopter', 'plane'];
 const ANIMALS = ['dog', 'cow', 'horse', 'goat', 'cat', 'elephant', 'birds', 'monkey', 'tiger'];
 const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 2.0, neigh: 1.8, graze: 4, sit: 1.2, follow: 3.0, fly: 6, bleat: 1.6, meow: 1.2, trumpet: 2.2, jump: 2.4, chatter: 1.6, roar: 2.2 };
 // the 3D sets have no vehicles / markers: map the new actions to the nearest simple one
-const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
+const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', knockback: null, climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
 const TITLE = 3.2, END = 3.0;
 // v1.54.7 start / end screen length from the editor (buildOpts.titleSec / endSec, 0 = removed)
 const secOf = (v, def, off) => (v == null || v === '' || !isFinite(+v) ? def : +v <= 0 ? off : Math.max(1, Math.min(30, +v)));
@@ -73,6 +75,8 @@ export function buildTimeline(story, opts) { MVC = null;
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
         events.push({ kind: 'hold', d: b.eat || b.raw ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
       } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)), ...(b.emotion ? { emotion: String(b.emotion) } : {}) });
+      } else if (b.type === 'action' && POSE_ACT[b.action]) { const [ps, d0] = POSE_ACT[b.action]; const d = Math.max(2, Math.min(12, Number(b.seconds) || d0)); if (!b.char || !POSE_PRESETS[ps]) continue;
+        if (stage) events.push({ kind: 'pose', char: b.char, preset: ps, dur: d, act: true }); else if (/^dance/.test(ps)) events.push({ kind: 'gesture', name: 'dance', char: b.char, d, overlap: true });
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || ''), ...(b.dur ? { dur: Number(b.dur) } : {}), ...(b.gain ? { gain: Number(b.gain) } : {}) });
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
@@ -98,7 +102,8 @@ export function buildTimeline(story, opts) { MVC = null;
         const m = resolveMove(b.move || b.name, MVC ||= movesCatalog()); if (m && b.char) events.push({ kind: 'gesture', name: `mv:${m.pack}/${m.id}`, char: b.char, target: b.target || null, d: Math.max(0.8, Math.min(20, Number(b.seconds) || (m.loop ? 3 : m.dur + 0.3))), overlap: true });
       } else if (GESTURE.includes(b.action)) {
         if (stage && b.char && PROP_PLACE[b.action] && b.walk !== false) events.push({ kind: 'go_to', char: b.char, place: PROP_PLACE[b.action], soft: true, rel: true, d: 2.0 });
-        events.push({ kind: 'gesture', name: b.action, char: b.char, d: Math.max(1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
+        const hit = (b.action === 'punch' || b.action === 'kick') && b.target && b.target !== b.char; if (stage && hit) { const last = [...events].reverse().find((x) => x.char === b.char && x.kind !== 'gesture' && x.kind !== 'line'); if (!(last && last.kind === 'walk_to' && last.target === b.target)) events.push({ kind: 'walk_to', char: b.char, target: b.target, rel: true, d: 1.5 }); } /* v1.75 walks up to the other one first */
+        events.push({ kind: 'gesture', name: b.action, char: b.char, ...(hit ? { target: b.target } : {}), d: Math.max(hit ? 0.9 : 1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
       }
     }
     tag_();
@@ -128,6 +133,7 @@ function actionCues(e, t, sc, cues, shots) {
   if (e.kind === 'catch') { cues.push({ t, t1: t + e.d * 0.55, kind: 'run' }); cues.push({ t: t + e.d * 0.5, kind: 'grab' }); shots.push({ t0: t, t1: t + e.d * 0.5, type: 'wide' }); shots.push({ t0: t + e.d * 0.5, t1: T, type: 'two', char: e.char }); }
   if (e.kind === 'handcuff') { cues.push({ t: t + e.d * 0.5, kind: 'cuff' }); shots.push({ t0: t, t1: t + e.d * 0.3, type: 'two', char: e.char }); shots.push({ t0: t + e.d * 0.3, t1: t + e.d * 0.85, type: 'hands', char: e.target }); shots.push({ t0: t + e.d * 0.85, t1: T, type: 'two', char: e.char }); }
   if (e.kind === 'faint') cues.push({ t: t + 0.6, kind: 'fall' });
+  if (e.kind === 'knockback') { cues.push({ t: t + 0.05, kind: 'hit' }); cues.push({ t: t + e.d * 0.22, kind: 'fall' }); }
   if (e.kind === 'pickpocket') { shots.push({ t0: t, t1: t + e.d * 0.4, type: 'wide' }, { t0: t + e.d * 0.4, t1: t + e.d * 0.78, type: 'hands', char: e.char }, { t0: t + e.d * 0.78, t1: T, type: 'cu', char: e.char }); cues.push({ t: t + e.d * 0.6, kind: 'swish' }); }
   if (e.kind === 'escort') shots.push({ t0: t, t1: T, type: 'two', char: e.char });
   if (e.kind === 'thoughts') { shots.push({ t0: t, t1: T, type: 'wide' }); cues.push({ t, t1: T, kind: 'heartbeat' }); }
@@ -207,7 +213,7 @@ export function finalize(tl) {
         (tl.cards ||= []).push({ text: e.text, t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;
       } else if (e.kind === 'hold') { if (e.eat) { const left = e.d - lastSpan - owe_; owe_ = Math.max(0, -left); e.d = Math.max(0, left); } /* a long line that runs over: the next empty time gives the rest back */ /* editor: a line dropped into empty time uses that time (what comes after keeps its time) */ if (e.d < 0.05) continue;
         shots.push({ t0: t, t1: t + e.d, type: e.camera, char: e.char || undefined, ...(e.speed ? { speed: e.speed } : {}) }); t += e.d;
-      } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; tl.poses.push({ scene: sc.index, char: e.char, at: +(t - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)), ...(e.emotion ? { emotion: e.emotion } : {}) });
+      } else if (e.kind === 'pose') { const { label, ...vals } = POSE_PRESETS[e.preset]; const p0 = e.act ? Math.max(t, busy[e.char] || 0) : t; if (e.act) busy[e.char] = p0 + e.dur; tl.poses.push({ scene: sc.index, char: e.char, at: +(p0 - sc.start).toFixed(2), dur: e.dur, label: label.replace(/^\S+\s/, ''), ...JSON.parse(JSON.stringify(vals)), ...(e.emotion ? { emotion: e.emotion } : {}) });
       } else if (e.kind === 'text') { tl.texts.push({ scene: sc.index, at: +(t - sc.start).toFixed(2), dur: e.dur, text: e.text, sub: e.sub, style: e.style, anim: 'auto' });
       } else if (e.kind === 'sfx') { if (e.gen) cues.push({ t, kind: 'gen', name: e.gen, ...(e.dur ? { dur: e.dur } : {}), ...(e.gain ? { gain: e.gain } : {}) });
       } else if (e.kind === 'black') { tl.blacks.push({ t0: t, t1: t + e.d }); shots.push({ t0: t, t1: t + e.d, type: 'wide' }); t += e.d;

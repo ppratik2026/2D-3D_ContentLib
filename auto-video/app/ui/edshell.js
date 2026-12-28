@@ -369,3 +369,13 @@ DL.addEventListener('click', async (e) => { const x = X();
     try { const got = await x.addLinesBatch(L, $('#dlWide').checked); if (got) { $('#dlMsg').innerHTML = '✓ Added: ' + got.map((g) => `${esc(g.name)} ${x.fmt(g.start ?? g.at)}`).join(' · '); $('#dlText').value = ''; dlCheck(); lib(); } else $('#dlMsg').textContent = '⚠ Could not add the lines.'; }
     catch (err) { $('#dlMsg').textContent = '⚠ ' + String(err.message || err); } finally { b.disabled = false; } } });
 window.__dl = { parse: dlParse, open: openLineList };
+
+/* v1.75 the line under the preview: drag it for a bigger preview or a bigger timeline; the extra tools open with one button */
+{ const g = document.querySelector('#edModal') || document.body; const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+  const setH = (v) => { if (v == null) g.style.removeProperty('--edvh'); else g.style.setProperty('--edvh', v + 'vh'); }; const h0 = parseFloat(get('vm.edVh')); if (h0 >= 18 && h0 <= 75) setH(h0);
+  const sp = document.querySelector('#edSplitV'); if (sp) { let from = null;
+    sp.onpointerdown = (e) => { const v = document.querySelector('.edview'); from = { y: e.clientY, h: v.getBoundingClientRect().height, v: null }; sp.setPointerCapture(e.pointerId); sp.classList.add('on'); };
+    sp.onpointermove = (e) => { if (!from) return; from.v = Math.max(18, Math.min(75, ((from.h + e.clientY - from.y) / window.innerHeight) * 100)); setH(from.v.toFixed(1)); };
+    sp.onpointerup = sp.onpointercancel = () => { if (from?.v) put('vm.edVh', from.v.toFixed(1)); from = null; sp.classList.remove('on'); };
+    sp.ondblclick = () => { setH(null); put('vm.edVh', null); }; }
+  const tl = document.querySelector('#edTools'), mb = document.querySelector('#edMore'); const show = (on) => { tl.classList.toggle('all', on); mb.textContent = on ? '⋯ Fewer tools' : '⋯ More tools'; }; if (tl && mb) { show(get('vm.edTools') === '1' || (get('vm.edTools') == null && window.innerWidth >= 1700)); mb.onclick = () => { const on = !tl.classList.contains('all'); show(on); put('vm.edTools', on ? '1' : '0'); }; } }
