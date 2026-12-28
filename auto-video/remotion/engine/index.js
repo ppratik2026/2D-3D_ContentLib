@@ -297,9 +297,10 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     const up = st3Up(o); g.rotation.y = Math.atan2(-up.y, up.x); return g; }
   function st3Show(sc) { for (const g of st3Pool.values()) g.visible = false; st3Of(sc).forEach((o, i) => { const key = `${sc.index}:${i}`, sig = [o.kind, o.len, o.h, o.w, o.steps, o.dir, o.rot, o.rail, o.color].join('|'); let g = st3Pool.get(key);
       if (!g || g.userData.sig !== sig) { if (g) { scene.remove(g); g.traverse((x) => { x.geometry?.dispose(); x.material?.dispose(); }); } g = st3Build(o); g.userData.sig = sig; scene.add(g); st3Pool.set(key, g); } g.visible = true; g.position.set(Number(o.x) || 0, 0, Number(o.z) || 0); }); }
-  function st3Lift(sc, pos) { for (const o of st3Of(sc)) { const len = Number(o.len) || 3, h = Number(o.h) || 1, w = Number(o.w) || 1.4, up = st3Up(o); const rx = pos.x - (Number(o.x) || 0), rz = pos.z - (Number(o.z) || 0); const u = rx * up.x + rz * up.y, v = -rx * up.y + rz * up.x; if (Math.abs(v) > w / 2 + 0.05) continue; const q0 = (u + len / 2) / len; if (q0 < -0.01 || q0 > 1.02) continue;
+  function st3Lift(sc, pos) { let best = null; for (const o of st3Of(sc)) { const r_ = st3Lift1(o, pos); if (r_ && (!best || r_.y > best.y)) best = r_; } return best; } /* overlapping pieces: the highest one wins */
+  function st3Lift1(o, pos) { { const len = Number(o.len) || 3, h = Number(o.h) || 1, w = Number(o.w) || 1.4, up = st3Up(o); const rx = pos.x - (Number(o.x) || 0), rz = pos.z - (Number(o.z) || 0); const u = rx * up.x + rz * up.y, v = -rx * up.y + rz * up.x; if (Math.abs(v) > w / 2 + 0.05) return null; const q0 = (u + len / 2) / len; if (q0 < -0.01 || q0 > 1.02) return null;
       const q = Math.min(1, Math.max(0, q0) / 0.8); let k; if (o.kind === 'slope') k = q; else { const n = Math.max(2, Math.min(20, Math.round(Number(o.steps) || 6))); const f = Math.min(n - 1e-6, q * n), i = Math.floor(f); k = q >= 1 ? 1 : (i + sm(0, 0.45, f - i)) / n; }
-      return { y: k * h * (1 - sm(0.97, 1.02, q0)), up, on: q0 > 0.01 && q0 < 0.8 }; } return null; }
+      return { y: k * h * (1 - sm(0.97, 1.02, q0)), up, on: q0 > 0.01 && q0 < 0.8 }; } }
   function renderAt(t) {
     const sc = sceneAt(t); light(sc); st3Show(sc);
     const line = lineAt(t); const st = {};

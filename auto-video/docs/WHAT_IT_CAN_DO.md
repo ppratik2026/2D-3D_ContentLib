@@ -11,6 +11,14 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.70.1 — Stairs: drag with the mouse, overlapping pieces, export checked
+
+- **✋ Move with the mouse** on each stairs / slope row: press on the preview and drag; it follows the mouse (2D: left-right and floor row; 3D: on the floor). Esc cancels.
+- **Overlapping stairs / slopes**: a person stands on the highest one under their feet (walk from stairs straight onto a taller ramp).
+- **3D**: new stairs start to the side (not in the middle of everyone).
+- Two-person camera shot keeps both heads in the picture when one is up on stairs.
+- Checked in a rendered preview MP4 (same renderer as the export): people climb the stairs and the ramp.
+
 ## v1.70.0 — Stairs and slopes (2D and 3D)
 
 - **New: stairs and slopes in a scene.** Scene panel (click an empty spot on the timeline / no selection) → **🪜 Stairs and slopes** → *➕ Stairs* or *➕ Slope (ramp)*.
