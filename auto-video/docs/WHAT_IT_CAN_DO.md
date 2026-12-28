@@ -11,6 +11,10 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.69.3 — Faster crowd scenes in the editor
+
+- **Crowd / decor scenes play faster in the editor**: the background crowd picture is redrawn 8 times a second while previewing (it was 12). The exported video still uses 12. Measured on a test scene with a 12-person bazaar crowd: about 54 → 47 ms per frame.
+
 ## v1.69.2 — Livelier faces
 
 - **Talking faces** (Flat 2D, Stickman): the head moves unevenly instead of a steady rock, the eyes glance away for a moment now and then (thinking), the brows lift a little on and off.
