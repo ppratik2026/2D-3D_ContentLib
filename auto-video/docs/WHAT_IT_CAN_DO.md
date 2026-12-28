@@ -11,6 +11,15 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.73.0 — Stickman: knocked back, pick up & throw, dances, floor sitting, walking stick
+
+- **Knocked back** (new action "knockback", in Gestures): a hit throws the person back with a POW, they land (DHAPP), get up step by step and dust off.
+- **Pick up / Throw** (new actions in "With things"): bends down and picks up a stone; winds up, throws, and the stone flies in an arc.
+- **Dances** (Poses): Bhangra, Thumka, Garba (clap and step), Disco point. They repeat while the pose lasts.
+- **Floor sitting** (Poses): knees up (back to the wall) and head on the knees (sad).
+- **Walking stick**: the "Buzurg (slow, with stick)" walk now shows the stick for any character, not only old ones. New walk: "🧒 Kid (quick, bouncy)".
+- **Getting into a car**: the hand goes to the door first, then the person ducks in (and ducks when getting out).
+
 ## v1.72.0 — Stickman: getting up, shocked eyes, climbing stairs
 
 - **Getting up from the ground** (after Slip, Faint / Lie + Stand): the Stickman sits up, pulls the knees in with a hand on the ground, then stands. Before, it swung up stiff like a plank or jumped up in one frame.

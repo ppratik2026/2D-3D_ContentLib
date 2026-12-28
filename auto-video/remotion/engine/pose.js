@@ -115,6 +115,14 @@ export const POSE_PRESETS = {
   jump_joy: { label: '🥳 Jump for joy', anim: 'jump', armF: { ang: 150, ext: 0.95 }, armB: { ang: 150, ext: 0.95, back: true }, handF: 'fist', handB: 'fist', emotion: 'excited' },
   stomp: { label: '😤 Stamp the feet (tantrum)', anim: 'stomp', armF: { ang: 20, ext: 0.6 }, armB: { ang: 20, ext: 0.6 }, handF: 'fist', handB: 'fist', emotion: 'furious' },
   head_shake_dizzy: { label: '😵 Hold the head, swaying (dizzy)', anim: 'sway', hands: 'ears', armF: { ang: 150, ext: 0.36 }, armB: { ang: 150, ext: 0.36 }, emotion: 'confused', eyes: 'half' },
+  // v1.73 dances (they repeat while the pose lasts)
+  dance_bhangra: { label: '🕺 Dance: Bhangra (arms up, bounce)', anim: 'bhangra', armF: { ang: 160, ext: 0.95 }, armB: { ang: 160, ext: 0.95, back: true }, handF: 'point', handB: 'point', emotion: 'excited', mouth: 0.4 },
+  dance_thumka: { label: '💃 Dance: Thumka (hip jerk)', anim: 'thumka', armF: { ang: 150, ext: 0.8 }, armB: { ang: 40, ext: 0.4 }, emotion: 'happy', tilt: 0.12 },
+  dance_garba: { label: '🪔 Dance: Garba (clap and step)', anim: 'garba', hands: 'clasp', armF: { ang: 120, ext: 0.45 }, armB: { ang: 120, ext: 0.45 }, emotion: 'happy', mouth: 0.3 },
+  dance_disco: { label: '🕺 Dance: Disco point (up, down)', anim: 'disco', armF: { ang: 150, ext: 1 }, handF: 'point', emotion: 'proud' },
+  // v1.73 more sitting
+  sit_knees_up: { label: '🧎 Sit on the floor, knees up (back to the wall)', sit: 'floor', legs: 'knees', armF: { ang: 45, ext: 0.75 }, armB: { ang: 45, ext: 0.75 }, lean: -0.12, emotion: 'neutral' },
+  sit_sad_floor: { label: '😞 Sit on the floor, head on the knees (sad)', sit: 'floor', legs: 'knees', armF: { ang: 70, ext: 0.55 }, armB: { ang: 70, ext: 0.55 }, lean: 0.35, nod: 0.5, emotion: 'sad' },
   // v1.54.20 face details
   tongue_out: { label: '😛 Tongue out (tease)', emotion: 'tongue_out', tilt: 0.2 },
   puff_cheeks: { label: '😤 Puffed cheeks (sulking)', emotion: 'puff_cheeks', armF: { ang: 88, ext: 0.3 }, armB: { ang: 88, ext: 0.3 }, hands: 'cross' },
