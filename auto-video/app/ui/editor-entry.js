@@ -13,13 +13,14 @@ window.AVChalk = CHALK; /* v1.54.57 the room builder draws with the same code as
 
 let W = 1280, H = 720;
 const url = (rel) => 'av://data/' + rel.split('/').map(encodeURIComponent).join('/');
-let E = null; let QK = 1; /* v1.56.13 preview sharpness: 1 = full; less while playing / dragging so it stays smooth */
+let E = null; let LN = 0; let QK = 1; /* v1.56.13 preview sharpness: 1 = full; less while playing / dragging so it stays smooth */
+const free = (c) => { if (!c) return; c._freed = true; try { (c.getContext('webgl2') || c.getContext('webgl'))?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {} c.width = c.height = 1; };
 window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamAt: (t) => E?.eng.vcamAt?.(t) ?? null, setVert: (on) => !!E?.eng.setVert?.(on),
   grades: Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.label])), walkStyles: WALK_STYLES, posePresets: POSE_PRESETS, faceList: FACE_LIST, lookDirs: LOOK_DIRS, textStyles: TEXT_STYLES, textAnims: TEXT_ANIMS, textFonts: FONTS,
   storyTimes: (tl, sc) => storyTimes(tl, sc),
   quality(k) { QK = k; E?.eng.setScale?.(k); }, getQuality: () => QK, styleShot: (tl, x) => styleShot(tl, x), CAM_STYLES,
   setLow(on) { W = on ? 640 : 1280; H = on ? 360 : 720; },
-  async load(gl, out, tl) { E = null; if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ const eng = await createEngine({ canvas: gl, width: W, height: H, tl, url, live: true }); eng.setScale?.(QK); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
+  async load(_gl, out, tl) { const my = ++LN; const old = E; E = null; free(old?.gl); /* v1.80.1 every load gets its own fresh canvas and the old one gives its graphics memory back; a lost graphics connection is gone with the old canvas */ const gl = document.createElement('canvas'); gl.width = W; gl.height = H; gl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (gl._freed) return; if (E?.gl === gl) E = null; window.dispatchEvent(new Event('av:gllost')); }); if (out.width !== W) { out.width = W; out.height = H; } await loadTextFonts(); tl.subs = 'none'; /* subtitles are added after the render */ let eng; try { eng = await createEngine({ canvas: gl, width: W, height: H, tl, url, live: true }); } catch (e) { free(gl); throw e; } if (my !== LN) { free(gl); return false; } /* a newer load has started */ eng.setScale?.(QK); E = { eng, tl, gl, ctx: out.getContext('2d'), compose: makeComposer(W, H) }; return true; },
   frame(t) { if (!E) return; E.eng.renderAt(t); E.compose(E.ctx, E.gl, E.tl, t, Math.round(t * 30)); },
   pick: (nx, ny) => E?.eng.pick?.(nx, ny) || null,
   pickFurn: (nx, ny) => (E?.eng.pickFurn ? E.eng.pickFurn(nx, ny) : -1),
@@ -33,5 +34,5 @@ window.AVEditor = { subPrev: SUBPREV, tallAt: (t) => !!E?.eng.tallAt?.(t), vcamA
   poseHandles: (id) => E?.eng.poseHandles?.(id) || null,
   ambientAuto: (i) => E?.eng.ambientAuto?.(i) || [],
   loadProp: async (f) => (E?.eng.loadProp ? E.eng.loadProp(f) : false),
-  ready: () => !!E,
+  ready: () => !!E, missing: () => E?.eng.missing || [], canvas: () => E?.gl || null,
 };

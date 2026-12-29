@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.1 — 🛠 A project always opens
+
+- **Stuck on “Building the preview…”:** fixed. When a background picture of the project was missing, or the graphics card had dropped out, the studio stopped without a word. Now it always opens.
+- **Pictures are found again:** a room that was drawn again, or a picture added again under the same name, is picked up by itself. A picture you delete from the library is kept aside for the projects that use it.
+- **Picture really gone:** the studio says which picture and which scenes, with “🪄 Use the closest picture” and “Choose myself”.
+- **Graphics card:** every rebuild of the preview gives its graphics memory back (it piled up before), and the preview returns by itself after a driver restart. If it cannot, you see the reason and “Try again”.
+
 ## v1.80.0 — 🫘 Bean: real hands, hands that show the words, soft movement, fine details
 
 - **🖐 Real hands:** Beans now have little hands with fingers and a thumb: open palm, pointing, fist, thumbs up, 1-2-3, OK, stop. The hands stay beside or under the face; only “cover the face” covers it.

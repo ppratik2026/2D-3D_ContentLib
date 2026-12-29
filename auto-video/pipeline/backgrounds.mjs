@@ -81,7 +81,13 @@ export function roomFromStory(words, { night = null, name = '', series = null, h
     groundNear: 0.91, groundFar: 0.874, heightNear: 0.4, seats: seatsOf(L), builder: { v: 2, ...L }, liveFile: null, made: Date.now(), pending: true, wordsKey: key, series: series || null, home: home || null };
   fs.writeFileSync(meta(id), JSON.stringify(b, null, 2)); return { bg: b, reused: false }; }
 export function updateBackground(id, patch) { const f = meta(id); const b = { ...JSON.parse(fs.readFileSync(f, 'utf8')), ...patch, id }; fs.writeFileSync(f, JSON.stringify(b, null, 2)); return b; }
-export function deleteBackground(id) { if (!/^bg_/.test(id)) throw new Error('bad id'); fs.rmSync(path.join(BG_DIR, id), { recursive: true, force: true }); }
+// v1.80.1 a picture that a project still uses is taken out of the library but kept aside, so that project opens as before
+export const BG_KEPT = path.join(PUBLIC, 'backgrounds_kept');
+export function healBackgrounds(tl) { const done = []; let lib = null; const there = (f) => !!f && fs.existsSync(path.join(PUBLIC, f)); const key = (s) => String(s || '').trim().toLowerCase();
+  for (const [id, b] of Object.entries(tl.backgrounds || {})) { if (b.pending || there(b.file)) continue; lib ||= listBackgrounds(); /* the room was drawn again (new file name), it was taken out of the library, or the same picture was added again */
+    let h = lib.find((x) => x.id === id && there(x.file)); if (!h) { try { const k = JSON.parse(fs.readFileSync(path.join(BG_KEPT, id, 'background.json'), 'utf8')); const f = (x) => (x ? `backgrounds_kept/${id}/${path.basename(x)}` : null); if (there(f(k.file))) h = { file: f(k.file), liveFile: there(f(k.liveFile)) ? f(k.liveFile) : null }; } catch {} }
+    if (!h && b.name) h = lib.find((x) => key(x.name) === key(b.name) && !!x.tall === !!b.tall && there(x.file)); if (!h) continue; b.file = h.file; b.liveFile = there(h.liveFile) ? h.liveFile : null; if (h.builder) b.builder = h.builder; done.push(b.name || id); } return done; }
+export function deleteBackground(id, keep = false) { if (!/^bg_/.test(id)) throw new Error('bad id'); if (keep && fs.existsSync(path.join(BG_DIR, id))) { fs.mkdirSync(BG_KEPT, { recursive: true }); fs.rmSync(path.join(BG_KEPT, id), { recursive: true, force: true }); fs.cpSync(path.join(BG_DIR, id), path.join(BG_KEPT, id), { recursive: true }); } fs.rmSync(path.join(BG_DIR, id), { recursive: true, force: true }); }
 // best background for a scene when the AI's choice is missing
 const OUTDOOR = /jungle|forest|jangal|park|garden|bagh|maidan|field|khet|street|road|gali|sadak|river|nadi|beach|hill|pahad|desert|village_lane/i; // v1.77 no matching picture: at least never a bedroom for a jungle
 export function pickBackground(list, want = {}) {

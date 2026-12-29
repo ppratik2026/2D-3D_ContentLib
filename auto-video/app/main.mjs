@@ -341,8 +341,9 @@ const H = {
   'editor:get': (id) => { const j = queue.find((x) => x.id === id); if (!j || j.status !== 'edit') throw new Error('This video is not waiting for the editor');
     const work = edWork(id); const tl = JSON.parse(fs.readFileSync(path.join(work, 'edit_timeline.json'), 'utf8')); const style = j.opts.style; const tag = style === 'bean2d' ? 'bean' : (style === 'flat2d' || style === 'stick2d' || style === 'stick2d2') ? 'flat' : null;
     { const lib = new Map(castLib.listCast().map((c) => [c.id, c])); for (const c of tl.story.characters) { const sv = c.castId && lib.get(c.castId); if (!sv) continue; if (sv.look_style) c.look_style = sv.look_style; else delete c.look_style; } } /* v1.54.3 "Always a Bean" set in the library shows in videos made before */
+    let healed = []; try { healed = bgs.healBackgrounds(tl); } catch (e) { console.warn('backgrounds', e.message); } /* v1.80.1 */
     const all = bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/'), tag: (b.tags || []).includes('bean') ? 'bean' : (b.tags || []).includes('flat') ? 'flat' : null }));
-    return { tl, qc: j.opts.restore?.qc || null, audio: `av://data/jobs/${encodeURIComponent(id)}/mix.wav?${Date.now()}`, backgrounds: all.filter((b) => b.tag === tag).concat(all.filter((b) => b.tag !== tag)), moods: MUSIC_MOODS, mood: CATEGORIES[j.opts.category]?.mood || 'drama' }; },
+    return { tl, healed, qc: j.opts.restore?.qc || null, audio: `av://data/jobs/${encodeURIComponent(id)}/mix.wav?${Date.now()}`, backgrounds: all.filter((b) => b.tag === tag).concat(all.filter((b) => b.tag !== tag)), moods: MUSIC_MOODS, mood: CATEGORIES[j.opts.category]?.mood || 'drama' }; },
   'editor:save': (o) => { edSave(o.id, o.tl); if (o.snap) edSnap(o.id, o.tl, o.force); return true; },
   'editor:history': (id) => { const d = path.join(edWork(id), 'history'); if (!fs.existsSync(d)) return []; return fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort().reverse().map((f) => { try { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); return { file: f, when: j.when, n: j.n || 0 }; } catch { return null; } }).filter(Boolean); },
   'editor:snapGet': (o) => { const f = path.join(edWork(o.id), 'history', path.basename(String(o.file))); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; },
@@ -644,7 +645,8 @@ const H = {
     return r.filePaths.map((f) => { const b = bgs.importBackground(f, { tall: true }); return { ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') }; }); },
   'bg:saveDrawn': (o) => { const b = bgs.saveDrawn(o); return { ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/') }; },
   'bg:update': ({ id, patch }) => bgs.updateBackground(id, patch),
-  'bg:delete': (id) => bgs.deleteBackground(id),
+  'bg:delete': (id) => { const inFile = (f) => { try { return fs.readFileSync(f, 'utf8').includes(`backgrounds/${id}/`); } catch { return false; } }; const dirs = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } };
+    const used = [...dirs(path.join(OUTPUT, '.work')), ...dirs(JOBS)].some((d) => inFile(path.join(d, 'edit_timeline.json')) || inFile(path.join(d, 'timeline.json'))) || dirs(OUTPUT).some((d) => inFile(path.join(d, 'timeline.json'))); return bgs.deleteBackground(id, used); }, /* v1.80.1 */
   'bg:openFolder': () => shell.openPath(bgs.BG_DIR),
   'voice:list': () => [...tts.allVoices(), ...((readSettings().eleven?.voices || []).map((v) => ({ id: 'el:' + v.id, label: `⭐ ${v.name} (ElevenLabs, paid)`, gender: v.gender || 'male', age: 'adult', engine: 'eleven' })))],
   'voice:sample': async (id) => { const dir = path.join(PUBLIC, 'tmp'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `voice_${id}.wav`); if (!fs.existsSync(f)) await tts.sampleVoice(id, null, f); return `av://data/tmp/voice_${id}.wav?${Date.now()}`; },
