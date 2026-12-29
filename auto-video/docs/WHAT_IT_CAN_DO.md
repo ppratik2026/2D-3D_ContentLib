@@ -11,6 +11,14 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.0 — 🫘 Bean: real hands, hands that show the words, soft movement, fine details
+
+- **🖐 Real hands:** Beans now have little hands with fingers and a thumb: open palm, pointing, fist, thumbs up, 1-2-3, OK, stop. The hands stay beside or under the face; only “cover the face” covers it.
+- **🗣 Hands show the words:** At the moment the word is spoken: main → own chest, tum → points at the other person, wahan → over there, yahan → here, bada → this big, chhota → this small, nahi → waving hand and head shake, haan → nod, ek / do / teen → fingers, pata nahi → shoulders and open palms. Hindi, Hinglish and English. Works for Bean, Stickman and Flat 2D; the 3D people use the simple ones.
+- **🧈 Smooth:** Arms and legs are one soft bent shape, every joint glides, the hand follows a moment later, the body gives a little on each step, long clothes swing.
+- **✨ Details:** A fine outline, real hair (parting, fringe, strands, shine), shine in the eyes, light blush, collar, buttons, pocket, belt, folds, sleeves, shoe soles, a kurta that falls over the thighs, saree pleats and border.
+- **Switch things off:** Editor → Life & motion → the feature list: “Hands show the words” and five “Bean:” switches. With all of them off a Bean looks almost as before.
+
 ## v1.79.0 — 🏚️ Old haveli in 3D, furnished rooms, feet that stay on the ground
 
 - **🏚️ Old haveli (inside)** — a new 3D room: pointed arches, cracked walls, cobwebs, an old portrait, a sofa under a sheet, stairs, candles that flicker. "Purani haveli" in the story opens it by itself; in Manual Studio it is in the list of places. Voices echo there.
