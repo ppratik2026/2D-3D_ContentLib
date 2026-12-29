@@ -11,6 +11,14 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.79.0 — 🏚️ Old haveli in 3D, furnished rooms, feet that stay on the ground
+
+- **🏚️ Old haveli (inside)** — a new 3D room: pointed arches, cracked walls, cobwebs, an old portrait, a sofa under a sheet, stairs, candles that flicker. "Purani haveli" in the story opens it by itself; in Manual Studio it is in the list of places. Voices echo there.
+- **🖼️ Rooms look lived in** — home, kitchen, office, police station, classroom and café got pictures, curtains, windows, clocks, book shelves, doors, lamps, cushions, flowers and a turning fan.
+- **👣 Feet stay on the ground** — the real step of every 3D person is measured and the steps follow the distance. Measured: the standing foot slides about 7% of the walking speed (before 24%). People start, stop and turn softly, and outside they no longer rush in from far away.
+- **🌙 Faces at night** — a soft light on the faces only; the place stays dark. Slider in ✨ Finishing → People & camera (0 = as before).
+- **Small things** — the computer on the office desk no longer hides a face, jackets no longer come through the chair, the white beard and moustache lie on the face from every side.
+
 ## v1.78.0 — 🎭 Big moments, real places, better 3D
 
 - **🎭 Big moments** — the app finds the lines a story turns on (bad news, the truth comes out, "somebody is there", good news, love, a threat). First a short silence, then the face changes, then the camera comes near, then the listener reacts: hands over the mouth, hands on the cheeks, a step back. Nobody smiles right after bad news. *Studio → ✨ Finishing → Big moments*: on / off, the list of found lines (▶ Play, change the kind, take out) and **Make the line at the playhead a big moment**.

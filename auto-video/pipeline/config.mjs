@@ -83,6 +83,7 @@ export const LOCATIONS = {
   street:  'city street at the front of a small café/shop, road and footpath',
   cafe:    'inside a cosy café: round table with two chairs, counter',
   home:    'living room of a house: sofa, TV, rug, window, lamp',
+  haveli:  'inside an old, empty Indian haveli: arches, pillars, cracked walls, cobwebs, sofa under a sheet, candles, stairs (for ghost / mystery stories)',
   kitchen: 'home kitchen: stove, counter, fridge, shelves (for every cooking scene)',
   doorstep: 'outside the closed front door of a house: porch, door, window (for knocking / arriving)',
   office:  'office: desks with computers, chairs, whiteboard',

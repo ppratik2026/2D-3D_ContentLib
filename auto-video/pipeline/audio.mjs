@@ -85,6 +85,7 @@ function scale(x, g) { let m = 1e-6; for (const v of x) m = Math.max(m, Math.abs
 // ambience per location (loops of filtered noise + details)
 function ambience(loc, tod, dur) {
   const n = Math.ceil(dur * SR), o = new Float32Array(n);
+  if (loc === 'haveli') return stageAmbience('haunted', tod === 'night', dur); /* v1.79 */
   const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = noise();
   if (loc === 'street') { lowpass(w, 0.02); for (let i = 0; i < n; i++) o[i] = w[i] * 3; for (let t = 1 + rnd() * 3; t < dur; t += 5 + rnd() * 6) { const car = new Float32Array(Math.floor(3 * SR)); for (let i = 0; i < car.length; i++) car[i] = noise() * Math.sin(Math.PI * i / car.length); lowpass(car, 0.05); add(o, car, t, 2.2); } }
   else if (loc === 'cafe' || loc === 'office' || loc === 'classroom' || loc === 'police') { const a = lowpass(Float32Array.from(w), 0.09), b = lowpass(Float32Array.from(w), 0.012); for (let i = 0; i < n; i++) o[i] = (a[i] - b[i]) * (loc === 'cafe' ? 2.2 : 1.2) * (0.7 + 0.3 * Math.sin(i / SR * 0.4)); if (loc === 'cafe') for (let t = 2 + rnd() * 4; t < dur; t += 4 + rnd() * 6) add(o, tone(2200 + rnd() * 900, 0.4, { type: 'bell', decay: 12 }), t, 0.05); }
@@ -225,7 +226,7 @@ function ripSnd(d = 0.5) { const n = Math.floor(d * SR), o = new Float32Array(n)
 function popSnd() { const n = Math.floor(0.12 * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = Math.sin(2 * Math.PI * (900 - 3500 * t) * t) * Math.exp(-t * 45); } return o; }
 // v1.78 the voice sounds like the place it is spoken in: a long echo in an old haveli or an empty hall, a little room in a room, nothing around it outside, thin on the phone
 export const SPACES = { hall: { t: 1.9, wet: 0.34, pre: 0.028, damp: 0.42 }, big: { t: 1.1, wet: 0.2, pre: 0.018, damp: 0.35 }, room: { t: 0.38, wet: 0.09, pre: 0.006, damp: 0.5 }, open: null };
-export function spaceOf(tl, sc) { if (!sc) return null; const b = tl.backgrounds?.[sc.background]; const p = b?.place || sc.location || ''; if (/haveli_inside|corridor|warehouse|factory|parking$/.test(p) && (b ? b.indoor !== false : true)) return 'hall'; if (/^(jail|court|palace|interrogation)$/.test(p)) return 'big'; if (sc.old && p === 'home') return 'hall';
+export function spaceOf(tl, sc) { if (!sc) return null; const b = tl.backgrounds?.[sc.background]; const p = b?.place || sc.location || ''; if (/haveli_inside|corridor|warehouse|factory|parking$/.test(p) && (b ? b.indoor !== false : true)) return 'hall'; if (/^(jail|court|palace|interrogation)$/.test(p)) return 'big'; if (p === 'haveli' || (sc.old && p === 'home')) return 'hall';
   const inside = b ? !!(b.indoor || (b.builder && !b.builder.out) || /^(house_inside|rich_house|home|hotel|office|police|hospital|school|college|bank|restaurant|shop|lab|control_room)$/.test(p)) : ['home', 'kitchen', 'office', 'cafe', 'police', 'classroom'].includes(p); return inside ? 'room' : 'open'; }
 function reverb(x, S) { const N = x.length + Math.floor((S.t + 0.1) * SR), w = new Float32Array(N), pre = Math.floor(S.pre * SR); const src = new Float32Array(N); let hp = 0; for (let i = 0; i < x.length; i++) { hp += 0.03 * (x[i] - hp); src[i] = x[i] - hp; } /* no boom in the echo */
   for (const d of [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0613]) { const D = Math.floor(d * SR), g = Math.pow(0.001, d / S.t), y = new Float32Array(N); let lp = 0; for (let i = pre; i < N; i++) { const b = i >= D ? y[i - D] : 0; lp += (1 - S.damp) * (b - lp); y[i] = src[i - pre] + g * lp; } for (let i = 0; i < N; i++) w[i] += y[i] / 6; }
@@ -357,7 +358,7 @@ export function mixAll(tl, mood, outFile) {
   }
   const clean = MX.clean !== false; const pre = clean ? mix.slice() : null; /* v1.51 clean sound: only your dialogue, your music and the sounds you add yourself */
   // v1.54.16 room tone: a very soft air bed indoors so silence never sounds dead
-  for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`); if (!indoor) continue;
+  for (const sc of tl.scenes) { const bi = tl.backgrounds?.[sc.background] || {}; const indoor = /room|home|house|office|class|court|shop|cafe|kitchen|hospital|station|jail|bed|hall|indoor/i.test(`${bi.place || ''} ${(bi.tags || []).join(' ')} ${bi.name || ''} ${sc.location || ''}`) || (sc.location === 'haveli' && !bi.place); if (!indoor) continue;
     const k = Math.ceil((sc.end - sc.start) * SR), o = new Float32Array(k); let a = 0; for (let i = 0; i < k; i++) { a += 0.01 * (noise() - a); o[i] = a * Math.min(1, i / SR / 0.5, (k - i) / SR / 0.5); } add(mix, o, sc.start, 0.12); }
   // ambience per scene
   for (const sc of tl.scenes) {

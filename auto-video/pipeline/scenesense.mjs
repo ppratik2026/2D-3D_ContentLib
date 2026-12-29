@@ -11,7 +11,7 @@ const OTHER_ROOM = /\b(bedroom|drawing|hall|baithak|living|sofa|chhat|aangan|ang
 const AT_DOOR = /\b(ghar|makan|makaan|haveli|house|home|flat|darwaz[ae]|gate|door)\b[a-z ]{0,6}\b(ke bahar|ki taraf bahar|bahar|baahar|ke saamne|ke samne|outside)\b|\b(outside|front of|in front of) the (house|home|door|flat)\b|\bdarwaz[ae] (par|pe)\b|\bdoorstep\b|(घर|दरवाज़?े) (के बाहर|पर)/i;
 /* v1.78 an old, empty, haunted house (not the bright haveli of a rich family) */
 const SPOOKY = /\b(purani|puraani|viraan|veeran|sunsaan|sunsan|bhoot(iya|iyaa|on|ni)?|bhutiya|shaapit|shrapit|khandar|khandhar|toot[ie]|old|abandoned|haunted|ruined|cursed|empty)( \w+)? (haveli|bangl[ae]|bungalow|mansion|makaan|makan|kothi|mahal|house|ghar)\b|\b(haveli|bangla|bungalow|mansion|makaan|kothi|mahal|house|ghar) (bahut |itni |itna )?(purani|purana|viraan|sunsaan|bhootiya|khandar|haunted|abandoned)\b|\b(khandar|khandhar|haunted house)\b|(पुरानी|वीरान|सुनसान|भूतिया|शापित) (हवेली|कोठी)|पुराना बंगला|भूतिया (घर|मकान|बंगला)|खंडहर|(हवेली|कोठी) (बहुत )?पुरानी/i;
-const IN3 = new Set(['home', 'office', 'cafe', 'police', 'classroom', 'kitchen']);
+const IN3 = new Set(['home', 'haveli', 'office', 'cafe', 'police', 'classroom', 'kitchen']);
 
 // v1.78 a short silence before a line the story turns on (the "Pause before" of a line in the editor changes it)
 export function pauseBig(story, { log = () => {} } = {}) { const L = []; for (const sc of story.scenes || []) (sc.beats || []).forEach((b, i) => { if (b.type === 'line') L.push({ b, first: !(sc.beats || []).slice(0, i).some((x) => x.type === 'line') }); });
@@ -30,16 +30,16 @@ export function feelLines(story) { const L = (story.scenes || []).flatMap((s) =>
 export function senseScenes(story, { backgrounds = [], stage = false, bean = false, log = () => {} } = {}) {
   const byId = Object.fromEntries(backgrounds.map((b) => [b.id, b])); const night = (sc) => /night|raat/i.test(sc.time_of_day || '');
   const isIndoor = (sc) => (stage ? (() => { const b = byId[sc.background]; if (b) return !!(b.indoor || (b.builder && !b.builder.out) || /house_inside|haveli_inside|rich_house|home|hotel|office|police|jail|hospital|school/.test(b.place || '')) && !/_out|street|road/.test(b.place || ''); return !/street|road|park|jungle|forest|lane|village|outside|gali|sadak|market/i.test(sc.background || sc.location || ''); })() : IN3.has(sc.location));
-  const isHome = (sc) => (stage ? (() => { const b = byId[sc.background]; return b ? /house_inside|rich_house|home/.test(b.place || '') || !!b.home : /home|house|ghar|room/i.test(sc.background || ''); })() : sc.location === 'home');
+  const isHome = (sc) => (stage ? (() => { const b = byId[sc.background]; return b ? /house_inside|rich_house|home/.test(b.place || '') || !!b.home : /home|house|ghar|room/i.test(sc.background || ''); })() : sc.location === 'home' || sc.location === 'haveli');
   const putPlace = (sc, kind) => { // kind: kitchen | doorstep
-    if (!stage) { if (kind === 'haveli') { sc.old = true; return false; } sc.location = kind === 'haunted' ? 'doorstep' : kind; return true; }
+    if (!stage) { if (kind === 'haveli') { sc.old = true; sc.location = 'haveli'; return true; } sc.location = kind === 'haunted' ? 'doorstep' : kind; return true; }
     if (/^new\s*:/i.test(sc.background || '')) { sc.background = kind === 'kitchen' ? `new: Indian home kitchen with gas stove, fridge and utensils, ${night(sc) ? 'night' : 'daytime'}` : kind === 'haveli' ? `new: inside an old abandoned Indian haveli, cobwebs, broken furniture, candles, ${night(sc) ? 'night' : 'daytime'}` : kind === 'haunted' ? `new: old haunted Indian haveli seen from outside, closed wooden door, ${night(sc) ? 'night' : 'daytime'}` : `new: closed front door of an Indian house seen from outside, small porch, ${night(sc) ? 'night' : 'daytime'}`; return true; }
     const N = night(sc) ? '_night' : ''; if (kind === 'haunted' && !bean && !N) kind = 'doorstep'; /* the flat haunted house is a night picture */ const want = bean ? [`bg_chalk_${kind}${N}`, `bg_chalk_${kind}`, `bg_flat_${kind}${N}`, `bg_flat_${kind}`] : [`bg_flat_${kind}${N}`, `bg_flat_${kind}`]; const id = want.find((x) => byId[x]); if (!id) return false; sc.background = id; return true; };
   const out = []; let spookyNow = false;
   const words = (sc) => `${sc.details?.head || ''} ${sc.details?.location || ''} ${sc.place_text || ''} ${sc.summary || ''} ${(sc.beats || []).filter((b) => b.type !== 'action').map(txt).join(' . ')}`;
   story.scenes.forEach((sc, si) => {
     /* v1.78 the old haveli they talk about is the "ghar" of this scene or of the next one */
-    const hereSp = SPOOKY.test(words(sc)); const isOld = hereSp || spookyNow; spookyNow = hereSp || (spookyNow && isHome(sc)); const door = isOld ? 'haunted' : 'doorstep';
+    const hereSp = SPOOKY.test(words(sc)); const other = si && isHome(story.scenes[si - 1]) && night(story.scenes[si - 1]) !== night(sc); /* v1.79 they were already inside, now it is another time: a "ghar" is their own home again */ const isOld = hereSp || (spookyNow && !other); spookyNow = hereSp || (isOld && isHome(sc)); const door = isOld ? 'haunted' : 'doorstep';
     const beats = sc.beats || []; const head = `${sc.details?.head || ''} ${sc.details?.location || ''} ${sc.place_text || ''}`; const home = isHome(sc); const fixedPlace = !!byId[sc.background]?.home || /kitchen/.test(`${sc.background || ''} ${sc.location || ''}`);
     // 1. dark
     if (!sc.light) { const on = beats.findIndex((b) => b.action === 'lights_on'), off = beats.findIndex((b) => b.action === 'lights_off'); const dk = beats.findIndex((b) => b.type !== 'action' && DARK.test(txt(b))); const gone = beats.findIndex((b) => b.type !== 'action' && LIGHT_GONE.test(txt(b)));

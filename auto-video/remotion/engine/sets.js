@@ -1,5 +1,6 @@
 // Procedural 3D locations. Each set returns a group plus "spots": entrance, slots (stand/seat) and a wide camera.
 import * as THREE from 'three';
+import { decorate } from './decor.js';
 
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -35,8 +36,8 @@ function builder(kit, group) {
   };
   const chair = (x, z, ry, mat) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
     const add = (w, h, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; g.add(m); };
-    add(0.45, 0.05, 0.45, 0, 0.45, 0); add(0.45, 0.5, 0.04, 0, 0.72, -0.21); for (const [a, b] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) add(0.04, 0.45, 0.04, a, 0.225, b); };
-  const lamp = (x, y, z, color = 0xffd39a) => { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color })); bulb.position.set(x, y, z); group.add(bulb); const l = new THREE.PointLight(color, 3, 8, 1.6); l.position.set(x, y - 0.1, z); l.userData.lamp = true; if (!kit.noLamps) group.add(l); return l; };
+    add(0.45, 0.05, 0.5, 0, 0.45, -0.03); add(0.45, 0.5, 0.035, 0, 0.72, -0.275); /* v1.79 room for the back: jackets came through */ for (const [a, b] of [[-0.19, -0.26], [0.19, -0.26], [-0.19, 0.19], [0.19, 0.19]]) add(0.04, 0.45, 0.04, a, 0.225, b); };
+  const lamp = (x, y, z, color = 0xffd39a, always) => { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color })); bulb.position.set(x, y, z); group.add(bulb); const l = new THREE.PointLight(color, 3, 8, 1.6); l.position.set(x, y - 0.1, z); l.userData.lamp = true; if (!kit.noLamps || always) group.add(l); return l; };
   const plant = (x, z, s = 1) => { cyl(0.22 * s, 0.17 * s, 0.45 * s, kit.M({ color: 0xc9b9a0 }), x, 0.22 * s, z); const leaf = kit.M({ color: 0x3f7a3a }); for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26 * s, 1), leaf); m.position.set(x + (rnd() - 0.5) * 0.4 * s, (0.7 + rnd() * 0.45) * s, z + (rnd() - 0.5) * 0.4 * s); m.castShadow = true; group.add(m); } };
   const tree = (x, z, s = 1) => { cyl(0.12 * s, 0.18 * s, 2.6 * s, kit.M({ color: 0x5a4230 }), x, 1.3 * s, z, 10); const leaf = kit.M({ color: 0x4c7d36 }); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry((0.9 + rnd() * 0.5) * s, 1), leaf); m.position.set(x + (rnd() - 0.5) * 1.2 * s, (2.9 + rnd()) * s, z + (rnd() - 0.5) * 1.2 * s); m.castShadow = true; group.add(m); } };
   const table = (x, z, r = 0.45, mat) => { cyl(r, r, 0.04, mat, x, 0.76, z, 28); cyl(0.04, 0.05, 0.74, kit.M({ color: 0x2a2a2a, metalness: 0.8, roughness: 0.4 }), x, 0.38, z, 10); };
@@ -46,10 +47,10 @@ function builder(kit, group) {
   return { box, cyl, plane, room, chair, lamp, plant, tree, table, desk };
 }
 
-const SEAT_H = 0.45;
+const SEAT_H = 0.45, PI_ = Math.PI;
 export function buildSet(name, kit) {
   const group = new THREE.Group(); group.name = name; const b = builder(kit, group); const { M, T } = kit; seed = 7 + name.length * 13;
-  const S = { name, group, indoor: true, lamps: [], slots: [], entrance: { pos: V3(-4, 0, 1.5), yaw: Math.PI / 2 }, wide: { pos: V3(0, 1.65, 3.6), look: V3(0, 0.95, -0.8) }, sky: 0x10141c };
+  const S = { name, group, indoor: true, lamps: [], tick: [], slots: [], entrance: { pos: V3(-4, 0, 1.5), yaw: Math.PI / 2 }, wide: { pos: V3(0, 1.65, 3.6), look: V3(0, 0.95, -0.8) }, sky: 0x10141c };
   const slot = (x, z, yaw, seat) => S.slots.push({ stand: { pos: V3(x, 0, z), yaw }, seat: seat ? { pos: V3(seat[0], 0, seat[1]), yaw: seat[2] ?? yaw } : null });
   if (name === 'cafe') {
     b.room(12, 10, 3.6, M({ map: T.wood(), color: 0xffffff }), [M({ map: T.brick() }), M({ color: 0xe6dccb }), M({ color: 0xe6dccb }), M({ color: 0xe6dccb })]);
@@ -73,6 +74,9 @@ export function buildSet(name, kit) {
     S.lamps.push(b.lamp(-2.0, 2.4, -2.8), b.lamp(2.2, 2.4, 0.2));
     slot(-0.7, -1.9, 0, [-0.55, -2.36, 0]); slot(0.7, -1.9, 0, [0.55, -2.36, 0]); slot(1.7, -0.6, -Math.PI / 2, [2.25, -1.2, -Math.PI / 2]); slot(-1.8, 0.2, Math.PI * 0.7);
     S.entrance = { pos: V3(5.0, 0, 1.6), yaw: -Math.PI / 2 }; S.wide = { pos: V3(-0.3, 1.65, 3.0), look: V3(0, 0.8, -1.6) };
+  } else if (name === 'haveli') { // v1.79 inside the old, empty haveli (the room itself is in decor.js); seats like the living room
+    slot(-0.7, -1.9, 0, [-0.55, -2.36, 0]); slot(0.7, -1.9, 0, [0.55, -2.36, 0]); slot(1.75, -0.5, -Math.PI / 2, [2.35, -1.2, -Math.PI / 2]); slot(-1.8, 0.2, Math.PI * 0.7);
+    S.entrance = { pos: V3(-5.3, 0, 1.8), yaw: Math.PI / 2 }; S.wide = { pos: V3(-0.3, 1.65, 3.2), look: V3(0, 1.05, -1.6) };
   } else if (name === 'kitchen') { // v1.77 cooking: a counter with the stove in front, everything else on the back wall
     b.room(9, 9, 3.1, M({ map: T.tiles(), color: 0xe6ddcf }), [M({ color: 0xcfe0d6 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 })]);
     const wood = M({ color: 0x8a5a3a }), top = M({ color: 0x3a3d42 }), steel = M({ color: 0xc4c9cc, metalness: 0.8, roughness: 0.35 }), knob = M({ color: 0xd8c08a });
@@ -97,7 +101,7 @@ export function buildSet(name, kit) {
   } else if (name === 'office' || name === 'police') {
     const police = name === 'police';
     b.room(12, 10, 3.2, M({ map: T.tiles(), color: police ? 0x9aa4ad : 0xcfc8bd }), [M({ color: police ? 0x8c9aa3 : 0xdfe6ea }), M({ color: 0xd9dde0 }), M({ color: 0xd9dde0 }), M({ color: 0xd9dde0 })]);
-    const d = b.desk(0, -1.3, 0, 1.8); d.add(0.55, 0.36, 0.04, 0.3, 1.0, -0.15, M({ color: 0x151515 })); d.add(0.3, 0.02, 0.22, -0.4, 0.79, 0.05, M({ color: 0xf2f2f2 }));
+    const d = b.desk(0, -1.3, 0, 1.8); { const sc_ = d.add(0.5, 0.32, 0.04, -0.66, 1.02, 0.02, M({ color: 0x151515 })); sc_.rotation.y = -0.7; d.add(0.05, 0.12, 0.05, -0.66, 0.82, 0.02, M({ color: 0x2a2a2a })); d.add(0.22, 0.015, 0.16, -0.66, 0.785, 0.02, M({ color: 0x2a2a2a })); } /* v1.79 at the side: it hid the face of who sits there */ d.add(0.3, 0.02, 0.22, 0.05, 0.79, 0.05, M({ color: 0xf2f2f2 }));
     const cm = M({ color: police ? 0x30363d : 0x2b3a55 }); b.chair(0, -2.0, 0, cm); b.chair(-0.6, -0.35, Math.PI, cm); b.chair(0.6, -0.35, Math.PI, cm);
     if (police) { b.plane(2.6, 1.5, M({ map: T.board('EVIDENCE', ['Suspect: ???', 'Time: 9:40 PM', 'Clue: red scarf', 'Witness: guard'], '#c9b48a', '#2a1d10') }), 0, 1.9, -4.97); for (let i = 0; i < 4; i++) b.box(0.6, 1.4, 0.5, M({ color: 0x59636b }), -5.6, 0.7, -3.5 + i * 0.7); }
     else { b.plane(2.4, 1.2, M({ color: 0xffffff }), 0, 1.8, -4.97); for (const x of [-3.4, 3.4]) { const dd = b.desk(x, -2.8, 0, 1.4); dd.add(0.5, 0.33, 0.04, 0, 0.98, -0.15, M({ color: 0x151515 })); b.chair(x, -2.1, Math.PI, cm); } b.plant(5.3, -4.3); }
@@ -142,8 +146,9 @@ export function buildSet(name, kit) {
     b.cyl(0.05, 0.05, 1.2, M({ color: 0x222222 }), 2.6, 3.6, -2, 6); S.lamps.push(b.lamp(2.4, 3.0, -2, 0xffcf80));
     b.plane(6, 9, M({ color: 0x15171c }), 0, 4.5, -29.5);
     slot(-0.7, -1.5, Math.PI / 2); slot(0.7, -1.5, -Math.PI / 2); slot(0, -2.5, 0); slot(0.1, -0.5, Math.PI);
-    S.entrance = { pos: V3(0, 0, -14), yaw: 0 }; S.wide = { pos: V3(0.6, 1.6, 3.2), look: V3(0, 1.0, -2.5) };
+    S.entrance = { pos: V3(-0.9, 0, 3.6), yaw: PI_ }; /* v1.79 from beside the camera (before: 14 m from the back in 3 s) */ S.wide = { pos: V3(0.6, 1.6, 3.2), look: V3(0, 1.0, -2.5) };
   }
+  decorate(name, S, b, kit, group);
   if (!S.seatH) S.seatH = SEAT_H;
   return S;
 }

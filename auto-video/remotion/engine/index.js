@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
+import { darkAt } from '../../app/render/compose.js';
 import { makeKit, buildSet, buildPiece, PIECE_SEATS, PIECE_SEAT_H } from './sets.js';
 import { loadActorKit, createActor, poseActor, headPos, handPos, palmAt, sipUp, dirs } from './actors.js';
 import { setupMoves, isMove } from './moves.js';
@@ -11,7 +12,7 @@ export { loadActorKit, createActor, poseActor, headPos } from './actors.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const sm = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 const SEATED_DEFAULT = new Set(['cafe', 'home', 'office', 'police', 'classroom', 'park']);
-const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], kitchen: [4.3, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
+const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], haveli: [5.6, 4.6], kitchen: [4.3, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
 
 import { storyEvents } from './storyev.js';
 import { fitMarks } from './marks.js';
@@ -156,15 +157,22 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     for (const e of ev) {
       if (t < e.t0) break;
       const k = Math.min(1, (t - e.t0) / (e.t1 - e.t0)), done = t >= e.t1;
-      const walkTo = (from, to, run) => { const p = from.clone().lerp(to, done ? 1 : k); const d = to.clone().sub(from); st.pos = p; if (!done && d.lengthSq() > 1e-4) { st.yaw = Math.atan2(d.x, d.z); st[run ? 'run' : 'walk'] = 1; } else { st.walk = st.run = 0; } };
+      /* v1.79 a walk of the story starts and stops softly, turns into its way, and the steps follow the distance */
+      const wrapA = (v) => Math.atan2(Math.sin(v), Math.cos(v)); const walkTo = (from, to, run) => { const D_ = e.t1 - e.t0, d = to.clone().sub(from), L = d.length(), leave = /exit/.test(e.kind), come = e.kind === 'enter'; const A = Math.min(0.24, 0.32 / D_); /* who comes in is already walking, who leaves does not slow down */
+        const E_ = (q) => { const a0 = come ? 0 : A, a1 = leave ? 0 : A, v = 1 / (1 - a0 / 2 - a1 / 2); return q < a0 ? (v * q * q) / (2 * a0) : q > 1 - a1 ? 1 - (v * (1 - q) * (1 - q)) / (2 * a1) : v * (q - a0 / 2); };
+        const q = done ? 1 : E_(k); st.pos = from.clone().lerp(to, q); const y0 = st.yaw, y1 = Math.atan2(d.x, d.z); st.walk = st.run = 0; if (L < 0.01) return;
+        if (!done) { const u = t - e.t0, r = e.t1 - t; st.yaw = come ? y1 : y0 + wrapA(y1 - y0) * sm(0, 0.35, u); st[run ? 'run' : 'walk'] = (come ? 1 : sm(0, 0.22, u)) * (leave ? 1 : sm(0, 0.26, r)); st.walkDist = L * q; } else st.yaw = y1; };
+      const turnIn = (y) => { st.yaw += wrapA(y - st.yaw) * sm(0, 0.45, t - e.t1); }; /* then they turn to their place */
       /* v1.56.6 people who come in / leave together: side by side across the way, a little zig-zag, not all out of one spot */
-      const gOff = (to) => { const G = e._grp; if (!G || G.n < 2) return S.entrance.pos; const d = to.clone().sub(S.entrance.pos).setY(0); if (d.lengthSq() < 1e-4) return S.entrance.pos; d.normalize(); const pr = new THREE.Vector3(-d.z, 0, d.x); return S.entrance.pos.clone().addScaledVector(pr, ((G.n - 1) / 2 - G.i) * 0.62).addScaledVector(d, -(G.i % 2) * 0.35); };
-      if (e.kind === 'enter') { st.visible = true; st.sit = 0; walkTo(gOff(slot.stand.pos), slot.stand.pos); if (done) st.yaw = slot.stand.yaw; }
+      /* v1.79 outside nobody rushes: they come from (and go to) a point just outside the picture, not 9 m away; who leaves goes to the side where they stand */
+      const inPt = (to) => { if (S.indoor || sc.location === 'alley') return S.entrance.pos; const far = 1.65 * (e.t1 - e.t0), g = S.entrance.pos; if (e.kind === 'enter') { const d = to.clone().sub(g).setY(0), L = d.length(); return L > far ? to.clone().addScaledVector(d, -far / L).setY(0) : g; } const s = to.x < S.wide.look.x ? -1 : 1; return V3(to.x + s * Math.max(4.4 - Math.abs(to.x) * 0.5, far * (e.kind === 'run_exit' ? 1.9 : 1)), 0, to.z + 0.4); };
+      const gOff = (to) => { const G = e._grp, P0 = inPt(to); if (!G || G.n < 2) return P0; const d = to.clone().sub(P0).setY(0); if (d.lengthSq() < 1e-4) return P0; d.normalize(); const pr = new THREE.Vector3(-d.z, 0, d.x); return P0.clone().addScaledVector(pr, ((G.n - 1) / 2 - G.i) * 0.62).addScaledVector(d, -(G.i % 2) * 0.35); };
+      if (e.kind === 'enter') { st.visible = true; st.sit = 0; walkTo(gOff(slot.stand.pos), slot.stand.pos); if (done) turnIn(slot.stand.yaw); }
       else if (e.kind === 'exit' || e.kind === 'run_exit') { const from = st.pos.clone(); st.sit = 0; walkTo(from, gOff(from), e.kind === 'run_exit'); if (done) st.visible = false; }
-      else if (e.kind === 'walk_to') { const tgt = e.target && actors[e.target] ? bodyState(sc, e.target, e.t0).pos : slot.stand.pos; const from = st.pos.clone(); const to = tgt.clone().add(from.clone().sub(tgt).setY(0).normalize().multiplyScalar(0.85)); st.sit = 0; walkTo(from, to); if (done) { const d = tgt.clone().sub(to); st.yaw = Math.atan2(d.x, d.z); } }
+      else if (e.kind === 'walk_to') { const tgt = e.target && actors[e.target] ? bodyState(sc, e.target, e.t0).pos : slot.stand.pos; const from = st.pos.clone(); const to = tgt.clone().add(from.clone().sub(tgt).setY(0).normalize().multiplyScalar(0.85)); st.sit = 0; walkTo(from, to); if (done) { const d = tgt.clone().sub(to); turnIn(Math.atan2(d.x, d.z)); } }
       else if (e.kind === 'sit' && slot.seat) { const from = st.pos.clone(); const app = slot.stand.pos; const dW = Math.hypot(from.x - app.x, from.z - app.z);
         if (dW > 0.35 && st.sit < 0.05) { /* v1.54.52 far from the seat: walk to it first, turn, then sit (before: slid to the seat) */ const wt = dW / 1.25, u = t - e.t0;
-          if (u < wt) { st.pos = from.clone().lerp(app, u / wt); st.yaw = Math.atan2(app.x - from.x, app.z - from.z); st.walk = 1; continue; }
+          if (u < wt) { st.pos = from.clone().lerp(app, u / wt); st.yaw += wrapA(Math.atan2(app.x - from.x, app.z - from.z) - st.yaw) * sm(0, 0.35, u); st.walk = sm(0, 0.22, u) * sm(0, 0.2, wt - u); st.walkDist = u * 1.25; continue; }
           const k2 = Math.min(1, (u - wt) / 1.1); const y0 = Math.atan2(app.x - from.x, app.z - from.z); const dy_ = Math.atan2(Math.sin(slot.seat.yaw - y0), Math.cos(slot.seat.yaw - y0)); st.walk = 0; st.yaw = y0 + dy_ * sm(0, 0.45, k2); st.pos = app.clone().lerp(slot.seat.pos, sm(0.25, 0.9, k2)); st.sit = sm(0.3, 1, k2); }
         else { st.pos = from.lerp(slot.seat.pos, sm(0, 1, k)); st.yaw = slot.seat.yaw; st.sit = sm(0.2, 1, k); st.walk = 0; } }
       else if (e.kind === 'slip' || e.kind === 'knockback') { /* v1.76 a fall in the 3D sets: flies back (away from the one who hit), lies, gets up, dusts off */ st.sit = 0; st.walk = st.run = 0; const kb = e.kind === 'knockback', hp = kb && e.target && actors[e.target] ? bodyState(sc, e.target, e.t0).pos : null; if (hp) { const d = hp.clone().sub(st.pos); if (d.lengthSq() > 1e-4) st.yaw = Math.atan2(d.x, d.z); }
@@ -186,12 +194,17 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     evening: { sun: 0xffb070, si: 1.8, dir: V3(-8, 4, 3), sky: 0xe9a27a, hemi: 0.7, lamps: 2.5 },
     night: { sun: 0xa9bcff, si: 2.1, dir: V3(-4, 8, 6), sky: 0x18233f, hemi: 1.35, hemiC: 0x7f93c8, amb: 0.5, lamps: 5 }, /* v1.76 moonlight: before, the dark sky colour was the only soft light and people were nearly black */
   };
-  function light(sc) {
-    const S = sets[sc.location]; const L = TOD[sc.time_of_day] || TOD.day;
+  /* v1.79 at night the faces stay readable: skin and eyes (a little also hair and clothes) get a soft light of their own, the room stays dark. ✨ Finishing → "Faces at night" */
+  function nightFaces(sc, L, t) { const K = Math.max(0, Math.min(2, Number(tl.edits?.finish?.face3 ?? 1))); const inn = sets[sc.location]?.indoor, hor = tl.look === 'horror' || tl.look === 'noir', nt = L === TOD.night || sc.location === 'alley'; const dk = darkAt(tl, sc, t); /* the lamp is on: only a touch; no light: clearly more */ const dark = nt ? (inn ? (sc.location === 'haveli' ? 0.4 : hor ? 0.8 : 0.25) + 0.9 * dk : hor ? 1.1 : 0.35 + 0.6 * dk) : (L === TOD.evening ? 0.2 : 0) + 0.8 * dk; const k = Math.round(K * Math.min(1.3, dark) * (realistic ? 0.5 : 1) * 50) / 50;
+    for (const a of Object.values(actors)) { if (!a._nf) { a._nf = []; const seen = new Set(); a.o.traverse((m) => { if (!m.isMesh) return; for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { if (!mt || seen.has(mt) || !mt.emissive || (mt.emissiveMap && mt.emissive.getHex())) continue; seen.add(mt); a._nf.push({ m: mt, e: mt.emissive.clone(), i: mt.emissiveIntensity ?? 1, s: /skin|face|head|eye|mouth|body/i.test(mt.name || '') ? 1 : /hair|beard/i.test(mt.name || '') ? 0.35 : 0.5 }); } }); }
+      if (a._nfK === k) continue; a._nfK = k; for (const q of a._nf) { if (k > 0 && q.m.map && !q.m.emissiveMap) { q.m.emissiveMap = q.m.map; q.m.needsUpdate = true; } q.m.emissive.copy(q.e); if (k > 0) q.m.emissive.add(_nfC.copy(q.m.color || _nfW).multiplyScalar(0.3 * k * q.s)); q.m.emissiveIntensity = q.i || 1; } } }
+  const _nfC = new THREE.Color(), _nfW = new THREE.Color(1, 1, 1);
+  function light(sc, t = sc.start) {
+    const S = sets[sc.location]; const L = TOD[sc.time_of_day] || TOD.day; nightFaces(sc, L, t);
     if (!S._win) { S._win = []; S.group.traverse((o) => { const m = o.material; if (o.isMesh && m && m.emissive && m.emissive.getHex() === 0x99bbcc && !S._win.some((w) => w.m === m)) S._win.push({ m, c: m.color.clone(), e: m.emissiveIntensity }); }); } for (const w of S._win) { const nt = L === TOD.night; w.m.color.copy(w.c); if (nt) w.m.color.multiply(new THREE.Color(0x26315e)); w.m.emissiveIntensity = nt ? 0.02 : w.e; } /* v1.77 at night it is dark outside the window */
     for (const k in sets) sets[k].group.visible = k === sc.location;
     if (S.indoor) { sun.color.set(L === TOD.night ? 0x8899cc : 0xfff1dc); sun.intensity = L === TOD.night ? 0.8 : 1.4; sun.position.set(-3, 6, 3); sun.target.position.set(0, 0, -1);
-      hemi.color.set(0xfff2e0); hemi.groundColor.set(0x6b5440); hemi.intensity = L === TOD.night ? 0.62 : 0.85; amb.intensity = L === TOD.night ? 0.32 : 0.25;
+      hemi.color.set(0xfff2e0); hemi.groundColor.set(0x6b5440); hemi.intensity = L === TOD.night ? 0.62 : 0.85; amb.intensity = L === TOD.night ? 0.32 : 0.25; if (sc.location === 'haveli') { hemi.color.set(L === TOD.night ? 0x9db0dc : 0xe8dcc4); hemi.intensity *= 0.85; sun.intensity *= L === TOD.night ? 0.9 : 0.75; }
       for (const l of S.lamps) l.intensity = L === TOD.night ? 5 : L === TOD.evening ? 3.5 : 1.5; scene.background = new THREE.Color(0x222222); scene.fog = null; }
     else { sun.color.set(L.sun); sun.intensity = L.si; sun.position.copy(L.dir); sun.target.position.set(0, 0, 0);
       hemi.color.set(L.hemiC || L.sky); hemi.groundColor.set(0x4f4636); hemi.intensity = L.hemi; amb.intensity = L.amb || (sc.location === 'alley' ? 0.15 : 0.2);
@@ -316,7 +329,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
       const q = Math.min(1, Math.max(0, q0) / 0.8); let k; if (o.kind === 'slope') k = q; else { const n = Math.max(2, Math.min(20, Math.round(Number(o.steps) || 6))); const f = Math.min(n - 1e-6, q * n), i = Math.floor(f); k = q >= 1 ? 1 : (i + sm(0, 0.45, f - i)) / n; }
       return { y: k * h * (1 - sm(0.97, 1.02, q0)), up, on: q0 > 0.01 && q0 < 0.8 }; } }
   function renderAt(t) {
-    const sc = sceneAt(t); light(sc); st3Show(sc);
+    const sc = sceneAt(t); light(sc, t); st3Show(sc); { const S_ = sets[sc.location]; for (const f of S_.tick || []) f(t); for (const l of S_.lamps) if (l.userData.flick) l.intensity *= 0.55 + 0.09 * Math.sin(t * 9 + l.userData.flick) + 0.06 * Math.sin(t * 21.3 + l.userData.flick * 2); } /* v1.79 the fan turns, candles flicker */
     const line = lineAt(t); const st = {};
     for (const id of Object.keys(actors)) {
       if (!sc.cast.includes(id)) { actors[id].o.visible = false; continue; }
