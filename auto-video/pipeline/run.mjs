@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { CATEGORIES, STYLES, LOOKS, SUBTITLE_STYLES } from './config.mjs';
 import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
-import { castVoices, speakAll, voiceKinds } from './tts.mjs';
+import { castVoices, speakAll, voiceKinds, fitVoice } from './tts.mjs';
 import { senseScenes, pauseBig, feelLines } from './scenesense.mjs';
 import { writeWav } from './wav.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
@@ -187,7 +187,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
     if (opts.headsFn && times.length) { try { heads = await opts.headsFn({ tl: clean, times, out: path.join(work, 'heads.mp4'), signal }); } catch (e) { console.warn('head check:', e.message); } }
     qc = await checkMp4({ ffmpegPath: opts.ffmpegPath || (await import('ffmpeg-static')).default, file: path.join(work, 'final.mp4'), tl: clean, heads, names: Object.fromEntries((story.characters || []).map((c) => [c.id, c.name])) }); fs.writeFileSync(path.join(work, 'check.json'), JSON.stringify(qc, null, 2)); step('save', qcLine(qc)); } catch (e) { step('save', '⚠ The finished video could not be checked: ' + String(e.message || e).slice(0, 160)); } check(); } /* v1.77 */
   stage('save', 1, 1, 'Saved');
-  fs.rmSync(pubDir, { recursive: true, force: true }); fs.rmSync(path.join(work, 'voice'), { recursive: true, force: true }); fs.rmSync(path.join(work, 'render_ready.json'), { force: true }); fs.rmSync(path.join(work, 'edit_timeline.json'), { force: true });
+  fs.rmSync(pubDir, { recursive: true, force: true }); { /* v1.80.2 the voices stay with the video: Edit again uses the very same ones (very long films: they are made again) */ const vd = path.join(work, 'voice'); let sz = 0; try { for (const f of fs.readdirSync(vd)) sz += fs.statSync(path.join(vd, f)).size; } catch {} if (sz > 60e6) fs.rmSync(vd, { recursive: true, force: true }); } fs.rmSync(path.join(work, 'render_ready.json'), { force: true }); fs.rmSync(path.join(work, 'edit_timeline.json'), { force: true });
   // final folder: Videos/<date>_<category>_<title>/
   const final = path.join(OUTPUT, `${id}_${slug(story.title)}`); fs.renameSync(work, final);
   // v1.54.9 one project file next to the video: My videos → 📂 Open project file (.json) opens it in the editor again (also on another PC with the same folder)
@@ -242,6 +242,7 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   for (const add of adds) { const sc = story.scenes[add.scene]; if (!sc || !add.text) continue; const nl = { ...(add.camera ? { camera: String(add.camera) } : {}), type: 'line', char: add.char || 'narrator', emotion: add.emotion || 'neutral', hinglish: add.hinglish || add.text, hindi: add.hindi || add.text, english: add.english || add.text, ...(add.key ? { key: add.key } : {}), ...(add.rec ? { rec: add.rec } : {}), ...(add.tune ? { tune: add.tune } : {}) };
     if (add.at == null || !placeAtTime(sc, nl, add.at, BT[add.scene])) { const r = add.beforeLine != null ? ref[add.beforeLine] : null; const pos = r && r.sc === sc ? sc.beats.indexOf(r.b) : -1; if (pos >= 0) sc.beats.splice(pos, 0, nl); else sc.beats.push(nl); }
     if (nl.char !== 'narrator' && !(sc.present || []).includes(nl.char)) (sc.present ||= []).push(nl.char); if (nl.char === 'narrator' && !story.characters.some((c) => c.id === 'narrator')) story.characters.push({ id: 'narrator', name: 'Narrator', gender: 'male', age: 'adult', role: 'narrator', hidden: true }); }
+  const OWN = ['picBg', 'picFurn', 'picKeep', 'picCam', 'picLight', 'weather']; (prev.scenes || []).forEach((s, i) => { if (story.scenes[i]) story.scenes[i]._own = Object.fromEntries(OWN.filter((k) => s[k] !== undefined).map((k) => [k, s[k]])); }); /* v1.80.2 what the editor put on a scene itself (3D: picture, furniture, light; weather) stays with it, also when scenes are moved or copied */
   (prev.scenes || []).forEach((s, i) => { if (story.scenes[i] && s.background && story.scenes[i].background !== undefined) story.scenes[i].background = s.background; }); // keep backgrounds changed in the editor
   for (const sc of story.scenes) for (const b of sc.beats || []) delete b._cut;
   // v1.45 ✂ cut a part out of the film: empty time shrinks, lines / actions fully (or mostly) inside go, whole scenes inside go; what is only partly inside stays
@@ -270,8 +271,10 @@ export async function rebuildTimeline(work, prev, onLog = () => {}) {
   for (const sc of story.scenes) sc.beats = (sc.beats || []).filter((b) => !b._del); // editor: lines the user removed
   const newCast = []; for (const ad of prev._addChars || []) { const sc = story.scenes[ad.scene]; const c0 = getCast([ad.castId])[0]; if (!sc || !c0) continue; const sc_ = toStoryChar(c0); let ch = story.characters.find((c) => c.castId && c.castId === sc_.castId); /* the same saved character (not just the same name) */
     if (!ch) { let id = sc_.id, k = 1; while (story.characters.some((c) => c.id === id)) id = `${sc_.id}${++k}`; ch = { ...sc_, id }; story.characters.push(ch); newCast.push(ch); } (sc.present ||= []).includes(ch.id) || sc.present.push(ch.id); }
+  const own = story.scenes.map((sc) => { const o = sc._own || {}; delete sc._own; if (o.weather !== undefined) sc.weather = o.weather; return o; });
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   const o = prev.buildOpts || {}; const tl = buildTimeline(story, { style: o.style, look: o.look, subs: o.subs, stage: prev.mode === 'stage', titleSec: o.titleSec, endSec: o.endSec });
+  tl.scenes.forEach((s, i) => { for (const [k, v] of Object.entries(own[i] || {})) s[k] = v; });
   for (const f of ['buildOpts', 'categoryLabel', 'episodeLabel', 'cast', 'mode', 'backgrounds', 'flat', 'bean', 'stick', 'stickV', 'perf', 'edits', 'mix', 'voicesMap', 'voiceDir']) if (prev[f] !== undefined) tl[f] = prev[f];
   if (newCast.length) { try { const st_ = prev.mode === 'stage' ? 'toon' : o.style; const add = assignActors(newCast, st_); tl.cast = { ...(tl.cast || {}), ...add }; } catch (e) { onLog('⚠ ' + e.message); } }
   await speakAll(tl.lines, tl.voicesMap || {}, tl.voiceDir || path.join(work, 'voice'), onLog, undefined, voiceKinds(tl)); finalize(tl);
@@ -287,7 +290,7 @@ export async function ensureVoices(tl, work, voices, onLog = () => {}) {
   if (!miss.length) return 0;
   onLog(`⚠ ${miss.length} voice file(s) were missing — making them again`);
   const copies = miss.map((l) => ({ ...l, file: undefined }));
-  try { await speakAll(copies, voices || tl.voicesMap || {}, vdir, onLog, undefined, voiceKinds(tl)); copies.forEach((c, i) => { miss[i].file = c.file; }); }
+  try { await speakAll(copies, voices || tl.voicesMap || {}, vdir, onLog, undefined, voiceKinds(tl)); for (const [i, c] of copies.entries()) { const l = miss[i]; l.file = c.file; try { if (l.duration && await fitVoice(c, l.duration)) Object.assign(l, { mouth: c.mouth, vw: c.vw, vr: c.vr }); } catch (e) { console.warn('voice fit', e.message); } } }
   catch (e) { onLog('⚠ ' + String(e.message || e).slice(0, 200) + ` — ${miss.length} line(s) stay silent (make their voice again in the editor)`); fs.mkdirSync(vdir, { recursive: true });
     for (const l of miss) { l.file = path.join(vdir, name(l)); writeWav(l.file, [new Float32Array(Math.round(24000 * Math.max(0.3, (l.end - l.start) || 1)))], 24000); } }
   return miss.length;

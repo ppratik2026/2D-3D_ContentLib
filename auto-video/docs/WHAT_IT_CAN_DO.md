@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.2 — ✏️ Edit again opens the video exactly as you finished it
+
+- **Edit again:** a finished video (16:9, 9:16 or both) opens with the same backgrounds, 9:16 pictures, people, clothes, titles and timing. Before, it was built again from the first story and lost what you had changed.
+- **Same voices:** the voices are kept with the video, so nothing sounds different. For videos made earlier (and films longer than about 20 minutes) they are made again and fitted to the same length.
+- **3D scenes:** a picture, furniture, light or weather you set for a scene stays when you add, change or move dialogue lines.
+
 ## v1.80.1 — 🛠 A project always opens
 
 - **Stuck on “Building the preview…”:** fixed. When a background picture of the project was missing, or the graphics card had dropped out, the studio stopped without a word. Now it always opens.

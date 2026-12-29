@@ -98,6 +98,9 @@ function runPiper(voice, items, quiet = true) {
 let ffmpegPath = null;
 async function ff(args) { ffmpegPath ||= (await import('ffmpeg-static')).default; return new Promise((ok, fail) => { const p = spawn(ffmpegPath, ['-v', 'error', '-y', ...args]); let e = ''; p.stderr.on('data', (d) => (e += d)); p.on('error', fail); p.on('close', (c) => (c === 0 ? ok() : fail(new Error('ffmpeg: ' + e)))); }); }
 function tempoChain(t) { const out = []; while (t > 2) { out.push('atempo=2'); t /= 2; } while (t < 0.5) { out.push('atempo=0.5'); t /= 0.5; } out.push(`atempo=${t.toFixed(4)}`); return out; }
+/* v1.80.2 a voice that had to be made again is fitted to the length its line already has, so the timing of a finished video never moves */
+export async function fitVoice(l, want, fps = FPS) { const k = l.duration / want; if (!(want > 0.2) || k < 0.75 || k > 1.35) return false; if (Math.abs(k - 1) > 0.01) await shape(l.file, 1, k); const w = readWav(l.file); const n = Math.round(want * w.rate); const s = new Float32Array(n); s.set(w.samples.subarray(0, Math.min(n, w.samples.length))); writeWav(l.file, [s], w.rate);
+  l.duration = want; l.mouth = envelope(s, w.rate, fps); const vs = visemes(s, w.rate, fps); l.vw = vs.vw; l.vr = vs.vr; return true; }
 async function shape(file, pitch, speed) {
   if (Math.abs(pitch - 1) < 0.01 && Math.abs(speed - 1) < 0.01) return;
   const w = readWav(file); const sr = w.rate; const tmp = file.replace(/\.wav$/, '.x.wav');
