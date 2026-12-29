@@ -18,7 +18,7 @@ const VEH = ['car', 'taxi', 'police_jeep', 'ambulance', 'auto', 'van', 'suv', 's
 const ANIMALS = ['dog', 'cow', 'horse', 'goat', 'cat', 'elephant', 'birds', 'monkey', 'tiger'];
 const ANIM_DUR = { leash: 0.4, enter: 3.2, exit: 3.0, run: 2.2, bark: 1.6, moo: 2.0, neigh: 1.8, graze: 4, sit: 1.2, follow: 3.0, fly: 6, bleat: 1.6, meow: 1.2, trumpet: 2.2, jump: 2.4, chatter: 1.6, roar: 2.2 };
 // the 3D sets have no vehicles / markers: map the new actions to the nearest simple one
-const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', knockback: null, climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
+const SIMPLE = { go_to: 'walk_to', faint: 'sit', lie: 'sit', drive_in: 'enter', drive_away: null, get_in: 'exit', get_out: 'enter', car_chase: 'run_exit', foot_chase: 'run_exit', catch: 'walk_to', handcuff: null, baraat: null, explosion: null, game: null, swim: null, birthday: null, garba: null, rakhi: 'walk_to', climb: null, climb_down: null, hug: 'walk_to', fight: 'walk_to', push: 'walk_to', slap: 'walk_to', give: 'walk_to', sleep: 'sit', hold_hands: null, let_go: null, escort: null, pickpocket: 'walk_to', beat: 'walk_to' };
 const TITLE = 3.2, END = 3.0;
 // v1.54.7 start / end screen length from the editor (buildOpts.titleSec / endSec, 0 = removed)
 const secOf = (v, def, off) => (v == null || v === '' || !isFinite(+v) ? def : +v <= 0 ? off : Math.max(1, Math.min(30, +v)));
@@ -74,9 +74,9 @@ export function buildTimeline(story, opts) { MVC = null;
         events.push({ kind: 'card', text: b.text, d: 2.6 });
       } else if (b.type === 'shot') { // screenplay: what we see, held on the camera the script asks for
         events.push({ kind: 'hold', d: b.eat || b.raw ? Math.max(0, Math.min(600, Number(b.seconds) || 0)) : Math.max(1.5, Math.min(b.manual ? 600 : 8, Number(b.seconds) || 3)), ...(b.eat ? { eat: true } : {}), camera: String(b.camera || 'wide'), char: b.char || present[0] || null, ...(b.speed ? { speed: String(b.speed) } : {}) });
-      } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)), ...(b.emotion ? { emotion: String(b.emotion) } : {}) });
+      } else if (b.type === 'pose') { if (b.char && POSE_PRESETS[b.preset]) events.push({ kind: 'pose', char: b.char, preset: b.preset, dur: Math.max(0.8, Math.min(10, Number(b.seconds) || 2.5)), ...(b.act ? { act: true } : {}), ...(b.emotion ? { emotion: String(b.emotion) } : {}) });
       } else if (b.type === 'action' && POSE_ACT[b.action]) { const [ps, d0] = POSE_ACT[b.action]; const d = Math.max(2, Math.min(12, Number(b.seconds) || d0)); if (!b.char || !POSE_PRESETS[ps]) continue;
-        if (stage) events.push({ kind: 'pose', char: b.char, preset: ps, dur: d, act: true }); else if (/^dance/.test(ps)) events.push({ kind: 'gesture', name: 'dance', char: b.char, d, overlap: true });
+        events.push({ kind: 'pose', char: b.char, preset: ps, dur: d, act: true }); /* v1.76 in the 3D sets too */
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || ''), ...(b.dur ? { dur: Number(b.dur) } : {}), ...(b.gain ? { gain: Number(b.gain) } : {}) });
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
@@ -102,7 +102,7 @@ export function buildTimeline(story, opts) { MVC = null;
         const m = resolveMove(b.move || b.name, MVC ||= movesCatalog()); if (m && b.char) events.push({ kind: 'gesture', name: `mv:${m.pack}/${m.id}`, char: b.char, target: b.target || null, d: Math.max(0.8, Math.min(20, Number(b.seconds) || (m.loop ? 3 : m.dur + 0.3))), overlap: true });
       } else if (GESTURE.includes(b.action)) {
         if (stage && b.char && PROP_PLACE[b.action] && b.walk !== false) events.push({ kind: 'go_to', char: b.char, place: PROP_PLACE[b.action], soft: true, rel: true, d: 2.0 });
-        const hit = (b.action === 'punch' || b.action === 'kick') && b.target && b.target !== b.char; if (stage && hit) { const last = [...events].reverse().find((x) => x.char === b.char && x.kind !== 'gesture' && x.kind !== 'line'); if (!(last && last.kind === 'walk_to' && last.target === b.target)) events.push({ kind: 'walk_to', char: b.char, target: b.target, rel: true, d: 1.5 }); } /* v1.75 walks up to the other one first */
+        const hit = (b.action === 'punch' || b.action === 'kick') && b.target && b.target !== b.char; if (hit) { const last = [...events].reverse().find((x) => x.char === b.char && x.kind !== 'gesture' && x.kind !== 'line'); if (!(last && last.kind === 'walk_to' && last.target === b.target)) events.push({ kind: 'walk_to', char: b.char, target: b.target, rel: true, d: 1.5, meet: true }); } /* v1.75 walks up to the other one first */
         events.push({ kind: 'gesture', name: b.action, char: b.char, ...(hit ? { target: b.target } : {}), d: Math.max(hit ? 0.9 : 1.2, Math.min(12, Number(b.seconds) || LONG[b.action] || 1.6)), overlap: true });
       }
     }
@@ -184,7 +184,8 @@ export function finalize(tl) {
     sc.start = t; const cue0 = cues.length; cues.push({ t, kind: 'scene', location: sc.location });
     const est = sc.index === 0 ? 1.8 : 1.4; shots.push({ t0: t, t1: t + est, type: 'wide' }); t += est;
     sc.events = []; const busy = {}; let lineN = 0, prevSpeaker = null; // a character finishes one gesture before the next action / gesture
-    sc.bt = []; let span_ = 0, owe_ = 0; for (const e of sc._events) { const lastSpan = span_; span_ = 0; const t_in = t; if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
+    sc.bt = []; let chase_ = null; /* v1.76 a running chase ends when somebody who is not in it speaks ("Ruko!") or when one of the runners does something else */ let span_ = 0, owe_ = 0; for (const e of sc._events) { const lastSpan = span_; span_ = 0; const t_in = t; if (e.bi != null && sc.bt[sc.bt.length - 1]?.[0] !== e.bi) sc.bt.push([e.bi, +t.toFixed(3)]); /* editor: when each story beat starts */
+      if (chase_) { const inv = [chase_.char, ...(chase_.chasers || [])]; const stops = e.kind === 'line' ? e.ref.char !== 'narrator' && !inv.includes(e.ref.char) : (e.kind === 'gesture' || e.kind === 'pose') && !/^(point|shout|look_around|angry|shock)$/.test(e.name || ''); if (stops) { t = Math.max(t, chase_.t1); chase_.stop = +t.toFixed(3); shots.push({ t0: t, t1: t + 1.1, type: 'wide' }); t += 1.1; chase_ = null; } else if (!['line', 'gesture', 'pose', 'text', 'sfx', 'hold', 'card'].includes(e.kind)) chase_ = null; }
       if (e.kind === 'line') {
         const l = e.ref; t += Math.max(0, Math.min(5, Number(l.pause) || 0)); /* editor: a pause before the line */ l.start = t; l.end = t + l.duration; t = l.end + 0.32; span_ = t - t_in;
         // director: establishing two-shot, then over-the-shoulder / close-up / stage two-shot; reaction shots on long lines
@@ -220,8 +221,10 @@ export function finalize(tl) {
       } else if (e.kind === 'gesture') {
         const g0 = Math.max(t, busy[e.char] || 0); sc.events.push({ kind: 'gesture', name: e.name, char: e.char, t0: g0, t1: g0 + e.d, ...(e.target ? { target: e.target } : {}) }); busy[e.char] = g0 + e.d; t = Math.max(t + 0.25, g0 + 0.25);
       } else {
+        { const pv = sc.events[sc.events.length - 1]; if (pv && /^(exit|run_exit|enter)$/.test(e.kind) && pv.kind === e.kind && pv.char !== e.char && !e.link && !pv.link && Math.abs(pv.t1 - t) < 0.02) t = pv.t0; } /* v1.76 people who leave (or come) together do it at the same time: no empty picture afterwards */
+        if (/^(exit|run_exit)$/.test(e.kind) && !e.link) { const L_ = sc._events; for (let j = L_.indexOf(e) + 1; j < L_.length && L_[j].kind === e.kind && !L_[j].link; j++) t = Math.max(t, busy[L_[j].char] || 0); } /* v1.76 the first one waits until everybody who leaves with them has finished their move */
         t = Math.max(t, busy[e.char] || 0, e.target ? busy[e.target] || 0 : 0);
-        const { rel, d, ...rest } = e; sc.events.push({ ...rest, target: e.target || null, t0: t, t1: t + e.d });
+        const { rel, d, ...rest } = e; sc.events.push({ ...rest, target: e.target || null, t0: t, t1: t + e.d }); if (e.kind === 'foot_chase') chase_ = sc.events[sc.events.length - 1];
         actionCues(e, t, sc, cues, shots);
         if (e.kind === 'enter' || e.kind === 'exit' || e.kind === 'run_exit') cues.push({ t: e.kind === 'enter' ? t : t + e.d - 0.4, kind: 'door', location: sc.location });
         if (['enter', 'exit', 'run_exit', 'walk_to', 'sit', 'stand', 'go_to'].includes(e.kind)) cues.push({ t, t1: t + e.d, kind: e.kind === 'run_exit' ? 'run' : e.kind === 'sit' ? 'sit' : e.kind === 'stand' ? 'stand' : 'walk' });
@@ -243,7 +246,7 @@ export function finalize(tl) {
       for (let j = shots.length - 1; j >= 0; j--) if (shots[j].t0 >= e.t0 - 0.2 && shots[j].t0 < until) shots.splice(j, 1); // the beating owns the camera (lines spoken during it too)
       const ws = [e.char, ...(e.with || [])]; let i = 0; for (let x = e.t0; x < until - 0.3; x += 1.6, i++) shots.push({ t0: x, t1: Math.min(until, x + 1.6), ...[{ type: 'wide' }, { type: 'two', char: ws[1] || e.char }, { type: 'cu', char: e.char }, { type: 'wide' }, { type: 'two', char: ws[2] || ws[1] || e.char }, { type: 'speaker', char: e.char }][i % 6] }); }
     for (const e of sc.events) if (e.kind === 'baraat') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && !['gesture', 'animal', 'crowd'].includes(x.kind)); const until = Math.max(e.t1, nx ? nx.t0 : sc.end - 0.4); cues.push({ t: e.t0, t1: until + 0.5, kind: 'baraat' }); cues.push({ t: e.t0, t1: until, kind: 'hooves' }); }
-    for (const e of sc.events) if (e.kind === 'car_chase' || e.kind === 'foot_chase') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && x.kind !== 'gesture'); const until = Math.max(e.t1, nx ? nx.t0 : sc.end - 0.4);
+    for (const e of sc.events) if (e.kind === 'car_chase' || e.kind === 'foot_chase') { const nx = sc.events.find((x) => x.t0 >= e.t1 - 0.01 && x !== e && x.kind !== 'gesture'); const until = Math.max(e.t1, Math.min(e.stop || 1e9, nx ? nx.t0 : sc.end - 0.4));
       cues.push({ t: e.t0, t1: until, kind: e.kind === 'car_chase' ? 'chase_car' : 'chase_foot', police: e.kind === 'car_chase' && /police/.test(e.chaser || '') });
       if (e.kind === 'car_chase') { cues.push({ t: until - 0.3, kind: 'screech' }); }
       // keep the chase camera going through the lines spoken during the chase

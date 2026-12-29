@@ -411,3 +411,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 @media (min-width:1500px){.hwrap{grid-template-columns:120px 1fr}}
 .edmain .edbar select{width:auto;max-width:190px}.edmain #edGo{width:118px!important}.edbar #edScene{min-width:120px;max-width:210px}
 @media (max-height:950px){.modal.ed{--edvh:36vh}.edmain .edbar{margin:2px 0}.edtools{gap:4px 6px!important}}
+
+/* v1.76 lines the script reader asks about */
+.bdask{border:1px solid #f0b34a66;background:#f0b34a14;border-radius:10px;padding:10px 12px;margin:8px 0}.bdaskr{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.bdaskr select{width:auto;max-width:230px}.bdaskn{margin:8px 0;color:#f4c56a}

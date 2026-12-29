@@ -11,6 +11,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V3(0, 1, 0);
+const sm = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
 const CANON = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 const VRM_MAP = { Hips: 'hips', Spine: 'spine', Spine1: 'chest', Spine2: 'upperChest', Neck: 'neck', Head: 'head', LeftShoulder: 'leftShoulder', LeftArm: 'leftUpperArm', LeftForeArm: 'leftLowerArm', LeftHand: 'leftHand', RightShoulder: 'rightShoulder', RightArm: 'rightUpperArm', RightForeArm: 'rightLowerArm', RightHand: 'rightHand', LeftUpLeg: 'leftUpperLeg', LeftLeg: 'leftLowerLeg', LeftFoot: 'leftFoot', LeftToeBase: 'leftToes', RightUpLeg: 'rightUpperLeg', RightLeg: 'rightLowerLeg', RightFoot: 'rightFoot', RightToeBase: 'rightToes' };
 const MOUTH_KEYS = ['mouthOpen', 'jawOpen', 'viseme_aa', 'viseme_AA', 'Fcl_MTH_A', 'MTH_A', 'vrc.v_aa', 'v_aa', 'aa', 'A', 'MouthOpen', 'Mouth_Open', 'mouth_open', 'JawOpen'];
@@ -275,6 +276,26 @@ const VRM_FACE = { happy: { happy: 0.8 }, laugh: { happy: 1 }, shy: { happy: 0.5
   surprised: { surprised: 0.8 }, shocked: { surprised: 1 }, confused: { sad: 0.25, surprised: 0.25 }, tired: { relaxed: 0.6 }, sleepy: { relaxed: 0.8 }, bored: { relaxed: 0.6, sad: 0.15 } };
 
 const side0 = (st) => (st.rideType === 'cycle' && !st.pillion && st.moving ? 'pedal' : '');
+/* v1.76 moving poses in 3D (bhangra, thumka, disco, garba, clap, laugh ...): the arms are moved here, the body in anim3Body */
+function anim3Pose(p, t) { if (!p.anim) return p; const n = p.anim, F = p.armF, B = p.armB; const ar = (x, dA, e) => (x ? { ...x, ang: (x.ang ?? 0) + dA, ext: e ?? x.ext } : x);
+  if (n === 'bhangra') { const b = Math.sin(t * 7.5); return { ...p, armF: ar(F, 14 * b), armB: ar(B, 14 * b) }; }
+  if (n === 'thumka') { const b = Math.sin(t * 4.2); return { ...p, armF: ar(F, 8 * b), armB: ar(B, 6 * b) }; }
+  if (n === 'disco') { const on = sm(-0.25, 0.25, Math.sin(t * 4)); return { ...p, armF: { ang: 45 + 100 * on, ext: 0.95 } }; }
+  if (n === 'garba') { const c = Math.abs(Math.sin(t * 6)), q = Math.sin(t * 3) * 18; return { ...p, armF: ar(F, q - 12 * c), armB: ar(B, q - 12 * c) }; }
+  if (n === 'bye') return { ...p, armF: ar(F, Math.sin(t * 9) * 12) };
+  return p; }
+function anim3Body(a, n, t, w, F, R, UP) { const H = a.hipY || 0.9; const knee = (sd, q) => { if (q <= 0) return; rotW(a, sd + 'UpLeg', R, 0.95 * q); rotW(a, sd + 'Leg', R, -1.35 * q); }; const hip = (q) => { rotW(a, 'Hips', F, q); rotW(a, 'Spine', F, -1.5 * q); for (const sd of ['Left', 'Right']) rotW(a, sd + 'UpLeg', F, -q); };
+  const dip = (q) => { a.o.position.y -= q * H * 0.12; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 0.7 * q); rotW(a, sd + 'Leg', R, -1.25 * q); rotW(a, sd + 'Foot', R, 0.55 * q); } };
+  if (n === 'bhangra') { const b = Math.sin(t * 7.5) * w, alt = Math.floor((t * 7.5) / (2 * Math.PI)) % 2 ? 'Left' : 'Right'; a.o.position.y += Math.max(0, b) * 0.05 * H; dip(0.35 * Math.max(0, -b)); knee(alt, Math.max(0, b)); rotW(a, 'Spine', F, Math.sin(t * 3.75) * 0.12 * w); rotW(a, 'RightShoulder', F, -0.18 * Math.max(0, b)); rotW(a, 'LeftShoulder', F, 0.18 * Math.max(0, b)); }
+  else if (n === 'thumka') { const s_ = Math.sin(t * 4.2), q = Math.sign(s_) * Math.pow(Math.abs(s_), 4) * w; dip(0.3 * w); hip(0.3 * q); rotW(a, 'Hips', UP, 0.12 * q); rotW(a, 'Head', F, 0.12 * q); }
+  else if (n === 'disco') { const on = sm(-0.25, 0.25, Math.sin(t * 4)) * 2 - 1; dip(0.25 * Math.abs(Math.sin(t * 8)) * w); hip(-0.16 * on * w); rotW(a, 'Spine1', UP, 0.2 * on * w); rotW(a, 'Head', UP, -0.25 * on * w); }
+  else if (n === 'garba') { const q = Math.sin(t * 3) * w; knee('Right', 0.55 * Math.max(0, q)); knee('Left', 0.55 * Math.max(0, -q)); hip(0.1 * q); rotW(a, 'Spine1', UP, 0.25 * q); }
+  else if (n === 'jump') { const q = Math.abs(Math.sin(t * 5.5)); a.o.position.y += q * 0.22 * H * w; dip(Math.max(0, 1 - q / 0.3) * 0.7 * w); }
+  else if (n === 'stomp') { knee('Right', Math.max(0, Math.sin(t * 7)) * 0.6 * w); knee('Left', Math.max(0, -Math.sin(t * 7)) * 0.6 * w); }
+  else if (n === 'laugh') { const b = Math.abs(Math.sin(t * 11)) * w; rotW(a, 'Spine1', R, -0.07 * b); rotW(a, 'Head', R, 0.1 * b); rotW(a, 'Spine', F, Math.sin(t * 5.5) * 0.04 * w); }
+  else if (n === 'shiver') { rotW(a, 'Spine1', UP, Math.sin(t * 47) * 0.035 * w); rotW(a, 'Head', UP, Math.sin(t * 39) * 0.03 * w); }
+  else if (n === 'clap') { const c = Math.sin(t * 16) * 0.12 * w; rotW(a, 'RightForeArm', UP, c); rotW(a, 'LeftForeArm', UP, -c); }
+  else if (n === 'sway') { hip(Math.sin(t * 3) * 0.1 * w); } }
 export function poseActor(a, t, st) {
   // st: {visible,pos,yaw,walk,run,sit,drop,look,gesture:{name,k},mouth,emotion,talk,cuffed,struggle}
   a.o.visible = st.visible !== false; if (!a.o.visible) return;
@@ -331,7 +352,7 @@ export function poseActor(a, t, st) {
     if (n === 'think') { arm('Right', 0.9 * k, 2.0 * k, 0.5 * k); rotW(a, 'Head', R, 0.08 * k); }
     if (n === 'scratch_head') { arm('Right', 1.25 * k, 2.4 * k, 0.35 * k); rotW(a, 'RightHand', F, Math.sin(t * 16) * 0.3 * k); rotW(a, 'Head', R, 0.1 * k); }
     if (n === 'adjust_glasses') arm('Right', 0.95 * k, 2.3 * k, 0.75 * k);
-    if (n === 'check_watch') { arm('Left', 0.7 * k, 1.6 * k, 0.85 * k); rotW(a, 'Head', R, 0.22 * k); }
+    if (n === 'check_watch') { arm('Left', 0.7 * k, 1.6 * k, 0.85 * k); rotW(a, 'Head', R, -0.22 * k); }
     if (n === 'twirl_mustache') { arm('Right', 0.85 * k, 2.2 * k, 0.65 * k); rotW(a, 'RightHand', F, Math.sin(t * 9) * 0.3 * k); }
     if (n === 'phone') { arm('Right', 0.5 * k, 2.3 * k, -0.2 * k); rotW(a, 'RightArm', F, -0.6 * k); }
     if (n === 'drink') arm('Right', 0.4 * k, 1.6 * k, 0.4 * k);
@@ -340,39 +361,61 @@ export function poseActor(a, t, st) {
     if (n === 'nod') rotW(a, 'Head', R, Math.sin(t * 7) * 0.1 * k);
     if (n === 'hands_up') { rotW(a, 'RightArm', F, -2.5 * k); rotW(a, 'LeftArm', F, 2.5 * k); rotW(a, 'RightForeArm', F, -0.25 * k); rotW(a, 'LeftForeArm', F, 0.25 * k); face = 'scared'; }
     if (n === 'salute') { arm('Right', 1.3 * k, 2.2 * k, 0.9 * k); rotW(a, 'RightArm', F, -0.5 * k); }
-    if (n === 'namaste') { arm('Right', 0.6 * k, 1.9 * k, 0.75 * k); arm('Left', 0.6 * k, 1.9 * k, 0.75 * k); rotW(a, 'Head', R, 0.12 * k); face = 'happy'; }
-    if (n === 'cry') { arm('Right', 0.9 * k, 2.2 * k, 0.6 * k); arm('Left', 0.9 * k, 2.2 * k, 0.6 * k); rotW(a, 'Head', R, (0.25 + Math.sin(t * 9) * 0.03) * k); rotW(a, 'Spine1', R, 0.12 * k); face = 'sad'; }
-    if (n === 'examine') { arm('Right', 1.0 * k, 1.5 * k, 0.35 * k); rotW(a, 'Spine1', R, 0.18 * k); rotW(a, 'Head', R, 0.15 * k); }
+    if (n === 'namaste') { arm('Right', 0.6 * k, 1.9 * k, 0.75 * k); arm('Left', 0.6 * k, 1.9 * k, 0.75 * k); rotW(a, 'Head', R, -0.12 * k); face = 'happy'; }
+    if (n === 'cry') { arm('Right', 0.9 * k, 2.2 * k, 0.6 * k); arm('Left', 0.9 * k, 2.2 * k, 0.6 * k); rotW(a, 'Head', R, -(0.25 + Math.sin(t * 9) * 0.03) * k); rotW(a, 'Spine1', R, -0.12 * k); face = 'sad'; }
+    if (n === 'examine') { arm('Right', 1.0 * k, 1.5 * k, 0.35 * k); rotW(a, 'Spine1', R, -0.18 * k); rotW(a, 'Head', R, -0.15 * k); }
     if (n === 'test_tube') { arm('Right', 1.05 * k, 1.75 * k, 0.3 * k); rotW(a, 'Head', R, -0.06 * k); }
     if (n === 'torch') arm('Right', 1.25 * k, 0.15 * k, 0.1 * k);
-    if (n === 'read' || n === 'file') { arm('Right', 0.75 * k, 1.25 * k, 0.55 * k); arm('Left', 0.75 * k, 1.25 * k, 0.55 * k); rotW(a, 'Head', R, 0.2 * k); }
-    if (n === 'write') { arm('Left', 0.7 * k, 1.3 * k, 0.6 * k); arm('Right', (0.75 + 0.06 * Math.sin(t * 11)) * k, 1.35 * k, (0.45 + 0.08 * Math.sin(t * 7)) * k); rotW(a, 'Head', R, 0.22 * k); }
+    if (n === 'read' || n === 'file') { arm('Right', 0.75 * k, 1.25 * k, 0.55 * k); arm('Left', 0.75 * k, 1.25 * k, 0.55 * k); rotW(a, 'Head', R, -0.2 * k); }
+    if (n === 'write') { arm('Left', 0.7 * k, 1.3 * k, 0.6 * k); arm('Right', (0.75 + 0.06 * Math.sin(t * 11)) * k, 1.35 * k, (0.45 + 0.08 * Math.sin(t * 7)) * k); rotW(a, 'Head', R, -0.22 * k); }
     if (n === 'gavel') { const h = Math.max(0, Math.sin(t * 9)); arm('Right', (0.9 + 0.5 * h) * k, (0.9 - 0.4 * h) * k, 0.3 * k); }
     if (n === 'grab') arm('Right', 1.35 * k, 0.1 * k, 0.35 * k);
-    if (n === 'cuff') { arm('Right', 0.95 * k, 0.9 * k, 0.55 * k); arm('Left', 0.95 * k, 0.9 * k, 0.55 * k); rotW(a, 'Spine1', R, 0.12 * k); }
+    if (n === 'cuff') { arm('Right', 0.95 * k, 0.9 * k, 0.55 * k); arm('Left', 0.95 * k, 0.9 * k, 0.55 * k); rotW(a, 'Spine1', R, -0.12 * k); }
     if (n === 'clap') { const c = Math.abs(Math.sin(t * 10)); arm('Right', 0.9 * k, 1.5 * k, (0.5 + 0.25 * c) * k); arm('Left', 0.9 * k, 1.5 * k, (0.5 + 0.25 * c) * k); face = 'happy'; }
-    if (n === 'cook') { arm('Right', 0.85 * k, 0.75 * k, 0.25 * k); arm('Left', (0.8 + 0.12 * Math.sin(t * 7)) * k, (1.2 + 0.15 * Math.cos(t * 7)) * k, (0.65 + 0.1 * Math.sin(t * 7)) * k); rotW(a, 'Head', R, 0.25 * k); }
-    if (n === 'chop') { arm('Left', 0.7 * k, 0.9 * k, 0.45 * k); const c = Math.abs(Math.sin(t * 8)); arm('Right', (0.8 + 0.35 * c) * k, (0.7 + 0.5 * c) * k, 0.3 * k); rotW(a, 'Head', R, 0.3 * k); rotW(a, 'Spine1', R, 0.1 * k); }
+    if (n === 'cook') { arm('Right', 0.85 * k, 0.75 * k, 0.25 * k); arm('Left', (0.8 + 0.12 * Math.sin(t * 7)) * k, (1.2 + 0.15 * Math.cos(t * 7)) * k, (0.65 + 0.1 * Math.sin(t * 7)) * k); rotW(a, 'Head', R, -0.25 * k); }
+    if (n === 'chop') { arm('Left', 0.7 * k, 0.9 * k, 0.45 * k); const c = Math.abs(Math.sin(t * 8)); arm('Right', (0.8 + 0.35 * c) * k, (0.7 + 0.5 * c) * k, 0.3 * k); rotW(a, 'Head', R, -0.3 * k); rotW(a, 'Spine1', R, -0.1 * k); }
     if (n === 'eat') { arm('Left', 0.75 * k, 1.1 * k, 0.5 * k); const c = (Math.sin(t * 3.2) + 1) / 2; arm('Right', (0.55 + 0.45 * c) * k, (1.0 + 1.1 * c) * k, (0.35 + 0.15 * c) * k); }
     if (n === 'serve') { arm('Right', 0.95 * k, 0.6 * k, 0.45 * k); arm('Left', 0.95 * k, 0.6 * k, 0.45 * k); }
-    if (n === 'sweep') { const c = Math.sin(t * 3.5); arm('Right', 0.55 * k, 0.4 * k, (0.35 + 0.35 * c) * k); arm('Left', 0.75 * k, 0.6 * k, (0.5 + 0.35 * c) * k); rotW(a, 'Spine1', R, 0.35 * k); rotW(a, 'Spine', R, 0.12 * k); rotW(a, 'Head', R, 0.2 * k); }
+    if (n === 'sweep') { const c = Math.sin(t * 3.5); arm('Right', 0.55 * k, 0.4 * k, (0.35 + 0.35 * c) * k); arm('Left', 0.75 * k, 0.6 * k, (0.5 + 0.35 * c) * k); rotW(a, 'Spine1', R, -0.35 * k); rotW(a, 'Spine', R, -0.12 * k); rotW(a, 'Head', R, -0.2 * k); }
     if (n === 'aarti') { const c = t * 2.4; arm('Right', (1.0 + 0.18 * Math.sin(c)) * k, (1.05 + 0.18 * Math.cos(c)) * k, (0.45 + 0.15 * Math.cos(c)) * k); arm('Left', 0.25 * k, 0.5 * k, 0); face = 'happy'; }
-    if (n === 'pray') { arm('Right', 0.6 * k, 1.95 * k, 0.78 * k); arm('Left', 0.6 * k, 1.95 * k, 0.78 * k); rotW(a, 'Head', R, 0.28 * k); rotW(a, 'Spine1', R, 0.12 * k); }
+    if (n === 'pray') { arm('Right', 0.6 * k, 1.95 * k, 0.78 * k); arm('Left', 0.6 * k, 1.95 * k, 0.78 * k); rotW(a, 'Head', R, -0.28 * k); rotW(a, 'Spine1', R, -0.12 * k); }
     if (n === 'dance') { const c = Math.sin(t * 6), d = Math.sin(t * 6 + Math.PI); rotW(a, 'RightArm', F, (-1.9 - 0.4 * c) * k); rotW(a, 'LeftArm', F, (1.9 + 0.4 * d) * k); rotW(a, 'RightForeArm', F, (-0.6 * c) * k); rotW(a, 'LeftForeArm', F, (0.6 * d) * k); rotW(a, 'Spine', UP, 0.25 * c * k); rotW(a, 'Hips', F, 0.08 * c * k); face = 'happy'; }
     if (n === 'knock') { const c = Math.max(0, Math.sin(t * 14)); arm('Right', (1.1 + 0.25 * c) * k, (1.6 - 0.5 * c) * k, 0.1 * k); }
-    if (n === 'shiver') { rotW(a, 'Spine1', UP, Math.sin(t * 31) * 0.06 * k); arm('Right', 0.5 * k, 1.9 * k, 0.9 * k); arm('Left', 0.5 * k, 1.9 * k, 0.9 * k); rotW(a, 'Head', R, 0.15 * k); face = 'scared'; }
-    if (n === 'type') { const c = Math.sin(t * 13); arm('Right', 0.7 * k, (0.75 + 0.06 * c) * k, 0.45 * k); arm('Left', 0.7 * k, (0.75 - 0.06 * c) * k, 0.45 * k); rotW(a, 'Head', R, 0.22 * k); }
-    if (n === 'hug') { arm('Right', 1.25 * k, 0.95 * k, 1.05 * k); arm('Left', 1.25 * k, 0.95 * k, 1.05 * k); rotW(a, 'Spine1', R, 0.1 * k); face = 'happy'; }
+    if (n === 'shiver') { rotW(a, 'Spine1', UP, Math.sin(t * 31) * 0.06 * k); arm('Right', 0.5 * k, 1.9 * k, 0.9 * k); arm('Left', 0.5 * k, 1.9 * k, 0.9 * k); rotW(a, 'Head', R, -0.15 * k); face = 'scared'; }
+    if (n === 'type') { const c = Math.sin(t * 13); arm('Right', 0.7 * k, (0.75 + 0.06 * c) * k, 0.45 * k); arm('Left', 0.7 * k, (0.75 - 0.06 * c) * k, 0.45 * k); rotW(a, 'Head', R, -0.22 * k); }
+    if (n === 'hug') { arm('Right', 1.25 * k, 0.95 * k, 1.05 * k); arm('Left', 1.25 * k, 0.95 * k, 1.05 * k); rotW(a, 'Spine1', R, -0.1 * k); face = 'happy'; }
     if (n === 'punch') { const c = Math.max(0, Math.sin(t * 9)), d = Math.max(0, Math.sin(t * 9 + Math.PI)); arm('Right', (0.9 + 0.55 * c) * k, (1.9 - 1.7 * c) * k, 0.25 * k); arm('Left', (0.9 + 0.55 * d) * k, (1.9 - 1.7 * d) * k, 0.25 * k); rotW(a, 'Spine', UP, 0.2 * (c - d) * k); face = 'angry'; }
-    if (n === 'push') { arm('Right', 1.35 * k, 0.15 * k, 0.15 * k); arm('Left', 1.35 * k, 0.15 * k, 0.15 * k); rotW(a, 'Spine1', R, 0.15 * k); face = 'angry'; }
+    if (n === 'push') { arm('Right', 1.35 * k, 0.15 * k, 0.15 * k); arm('Left', 1.35 * k, 0.15 * k, 0.15 * k); rotW(a, 'Spine1', R, -0.15 * k); face = 'angry'; }
     if (n === 'slap') { const c = Math.min(1, Math.max(0, (Math.sin(t * 5) + 0.2))); arm('Right', 1.3 * k, 0.3 * k, (-0.6 + 1.6 * c) * k); face = 'angry'; }
     if (n === 'give' || n === 'receive') arm('Right', 1.1 * k, 0.35 * k, 0.3 * k);
     if (n === 'handshake') { arm('Right', 1.0 * k, (0.4 + Math.sin(t * 12) * 0.08) * k, 0.3 * k); face = 'happy'; } /* v1.54.20 two-person moves */
+    if (n === 'ear_pull') { arm('Right', 1.85 * k, 0.25 * k, 0.5 * k); face = 'angry'; } if (n === 'ear_ouch') face = 'sad';
     if (n === 'shoulder_hand') { arm('Right', 1.45 * k, 0.25 * k, 0.25 * k); face = 'happy'; }
     if (n === 'pranam_feet') { arm('Right', 0.7 * k, 0.1 * k, 0.2 * k); rotW(a, 'Spine', R, -0.75 * k); rotW(a, 'Spine1', R, -0.5 * k); rotW(a, 'Spine2', R, -0.2 * k); a.o.position.y -= (a.hipY || 0.9) * 0.5 * k; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 1.55 * k); rotW(a, sd + 'Leg', R, -2.3 * k); rotW(a, sd + 'Foot', R, 0.6 * k); } /* v1.54.27 a deep squat, so the hand reaches the feet */ if (g.at) reachFace(a, 'Right', { at: g.at, hand: 'feet' }, k, new THREE.Quaternion(), F); face = 'happy'; } /* v1.54.26 bends forward, not back */
     if (n === 'bless') { if (g.at) { rotW(a, 'Spine', R, -0.2 * k); rotW(a, 'Spine1', R, -0.25 * k); } if (g.at) reachFace(a, 'Right', { at: g.at, hand: 'bless' }, k, new THREE.Quaternion(), F); else arm('Right', 1.6 * k, 0.6 * k, 0.2 * k); face = 'happy'; }
     if (n === 'hold_cheek') { arm('Right', 0.9 * k, 2.3 * k, 0.55 * k); rotW(a, 'Head', F, 0.18 * k); face = 'sad'; }
     const ph = g.ph ?? ((t * 0.7) % 1);
+    /* v1.76 the moves that only the flat characters had */
+    const squat = (d) => { const H = a.hipY || 0.9; a.o.position.y -= d * H * 0.36; for (const sd of ['Left', 'Right']) { rotW(a, sd + 'UpLeg', R, 1.35 * d); rotW(a, sd + 'Leg', R, -2.05 * d); rotW(a, sd + 'Foot', R, 0.7 * d); } };
+    if (n === 'pick_up' || n === 'put_down') { const d = sm(0, 0.38, ph) * (1 - sm(0.62, 0.95, ph)) * k; squat(d); rotW(a, 'Spine', R, -0.55 * d); rotW(a, 'Spine1', R, -0.35 * d); arm('Right', (0.35 + 0.75 * d) * k, (0.5 - 0.35 * d) * k, 0.1 * k); arm('Left', 0.45 * d, 0.6 * d, 0); }
+    if (n === 'knockback' || n === 'slip') { const fl = sm(0, 0.5, ph) * k; a.o.position.y += Math.sin(Math.PI * Math.min(1, ph)) * (n === 'slip' ? 0.16 : 0.3) * k; rotW(a, 'Hips', R, 0.75 * fl); rotW(a, 'RightArm', R, 1.5 * k); rotW(a, 'LeftArm', R, 1.7 * k); rotW(a, 'RightArm', F, -0.5 * k); rotW(a, 'LeftArm', F, 0.5 * k); rotW(a, 'RightUpLeg', R, 0.7 * fl); rotW(a, 'LeftUpLeg', R, 0.35 * fl); rotW(a, 'RightLeg', R, -0.4 * fl); rotW(a, 'LeftLeg', R, -0.7 * fl); face = 'shocked'; }
+    if (n === 'dust_off') { const b = Math.sin(t * 14) * 0.12; arm('Right', (0.5 + b) * k, 0.5 * k, 0.25 * k); arm('Left', (0.5 - b) * k, 0.5 * k, 0.25 * k); rotW(a, 'Spine1', R, -0.3 * k); rotW(a, 'Head', R, -0.15 * k); face = 'sad'; }
+    if (n === 'high_five') { arm('Right', 2.2 * k, 0.35 * k, 0.05 * k); face = 'happy'; }
+    if (n === 'look_around') { const q = Math.sin(t * 2.2); rotW(a, 'Neck', UP, 0.4 * q * k); rotW(a, 'Head', UP, 0.45 * q * k); rotW(a, 'Spine1', UP, 0.15 * q * k); }
+    if (n === 'cower') { squat(0.5 * k); arm('Right', 1.5 * k, 2.3 * k, 0.5 * k); arm('Left', 1.5 * k, 2.3 * k, 0.5 * k); rotW(a, 'Spine1', R, -0.35 * k); face = 'scared'; }
+    if (n === 'duck_in') { squat(0.4 * k); rotW(a, 'Spine1', R, -0.35 * k); }
+    if (n === 'hold_cup') arm('Right', 0.55 * k, 1.5 * k, 0.3 * k);
+    if (n === 'sip') { const q = sm(0.1, 0.35, ph) * (1 - sm(0.7, 0.95, ph)); arm('Right', (0.55 + 0.4 * q) * k, (1.5 + 0.75 * q) * k, (0.3 + 0.3 * q) * k); rotW(a, 'Head', R, 0.12 * q * k); }
+    if (n === 'scroll_phone') { arm('Right', 0.65 * k, 1.5 * k, 0.4 * k); rotW(a, 'Head', R, -0.25 * k); }
+    if (n === 'write_board') arm('Right', (1.55 + 0.12 * Math.sin(t * 5)) * k, (0.5 + 0.12 * Math.cos(t * 7)) * k, (0.1 + 0.15 * Math.sin(t * 3)) * k);
+    if (n === 'hold_hand') arm('Right', 0.35 * k, 0.25 * k, -0.1 * k);
+    if (n === 'hold_hand_b') arm('Left', 0.35 * k, 0.25 * k, -0.1 * k);
+    if (n === 'pickpocket') { arm('Right', 0.75 * k, 0.35 * k, 0.2 * k); rotW(a, 'Spine1', R, -0.15 * k); }
+    if (/^(door_open|doorbell|fan_on|fan_off|lights_on|lights_off|fridge_open|fridge_close)$/.test(n)) arm('Right', (1.35 + 0.1 * Math.sin(Math.PI * Math.min(1, ph))) * k, 0.3 * k, 0.05 * k);
+    if (n === 'tv_on' || n === 'tv_off') arm('Right', 0.95 * k, 0.75 * k, 0.2 * k);
+    if (/^(hat_on|hat_off|pallu_head|pallu_down)$/.test(n)) arm('Right', 1.35 * k, 2.2 * k, 0.45 * k);
+    if (n === 'dupatta_adjust') { arm('Right', 0.95 * k, 2.2 * k, 0.65 * k); rotW(a, 'Head', F, 0.08 * k); }
+    if (/^(lungi_fold|lungi_down|pallu_tuck)$/.test(n)) { arm('Right', 0.45 * k, 1.2 * k, 0.5 * k); arm('Left', 0.45 * k, 1.2 * k, 0.5 * k); rotW(a, 'Head', R, -0.2 * k); }
     if (n === 'kick') { // back-swing → strike at ph 0.3 → follow-through
       const back = ph < 0.2 ? Math.sin((ph / 0.2) * Math.PI / 2) : ph < 0.3 ? 1 - (ph - 0.2) / 0.1 : 0; const fwd = ph < 0.2 ? 0 : ph < 0.32 ? (ph - 0.2) / 0.12 : ph < 0.5 ? 1 - (ph - 0.32) / 0.18 : 0;
       rotW(a, 'RightUpLeg', R, (-0.75 * back + 1.45 * fwd) * k); rotW(a, 'RightLeg', R, (-1.2 * back - 0.15 * fwd) * k); rotW(a, 'Spine1', R, (0.08 * back - 0.18 * fwd) * k);
@@ -415,7 +458,7 @@ export function poseActor(a, t, st) {
     if (fg && !st.walk && !st.run && !st.lie && !st.ride && !st.swim && !((st.sit || 0) > 0.05) && mk < 0.5 && !(P_ && (P_.crouch || P_.kneel || P_.sit || P_.legs || P_.jump || P_.anim || P_.kick))) { const th = (fg > 0 ? fg * 0.16 : fg * 0.07) * (1 - mk);
       rotW(a, 'LeftUpLeg', F, th); rotW(a, 'RightUpLeg', F, -th); rotW(a, 'LeftFoot', F, -th); rotW(a, 'RightFoot', F, th); a.o.position.y -= (a.hipY || 0.9) * (1 - Math.cos(th)); }
     if (hg && !st.lie && !st.cuffed && mk < 0.5) { const th = hg * (hg > 0 ? 0.3 : 0.12) * (1 - mk), busy = g && g.k > 0.3; if (!busy && !(P_ && P_.armB) && !st.carryB) rotW(a, 'LeftArm', F, th); if (!busy && !(P_ && P_.armF) && !st.carryF) rotW(a, 'RightArm', F, -th); } }
-  const PZ = st.pose && st.pose.w > 0 ? st.pose : null; // editor pose
+  const PZ = st.pose && st.pose.w > 0 ? anim3Pose(st.pose, t) : null; // editor pose
   const RAISE = []; const FS = PZ ? { Right: FACE3[PZ.spotF] ? PZ.spotF : FACE3[PZ.hands] ? PZ.hands : null, Left: FACE3[PZ.hands] ? PZ.hands : null } : null; const hq0 = FS && (FS.Right || FS.Left) && a.bones.Head ? a.bones.Head.getWorldQuaternion(new THREE.Quaternion()) : null;
   if (PZ) { const w_ = PZ.w; const up = (arm) => ((arm.ang ?? 0) * Math.PI / 180) * w_; const bend = (arm) => (1 - Math.max(0.25, Math.min(1, arm.ext ?? 1))) * 1.9 * w_;
     const out = (arm) => arm.back || PZ.open || (arm.ext ?? 1) >= 0.75 || (st.floorSit && (arm.ang ?? 0) < 45); /* v1.54.23 floor sit: low arms rest by the knees, not at the chin */ /* v1.54.15 hands in front of the body (namaste, arms crossed, hands to the face) raise forwards and come in */
@@ -428,7 +471,7 @@ export function poseActor(a, t, st) {
     if (PZ.kneel) { const c_ = PZ.kneel * w_, H = a.hipY || 0.9; a.o.position.y -= c_ * H * 0.47; rotW(a, 'RightUpLeg', R, 1.45 * c_); rotW(a, 'RightLeg', R, -1.45 * c_); rotW(a, 'LeftUpLeg', R, -0.05 * c_); rotW(a, 'LeftLeg', R, -1.5 * c_); rotW(a, 'LeftFoot', R, -0.6 * c_); } /* v1.54.36 kneel in 3D: one foot planted in front, the other knee on the floor */
     for (const [side, o_] of RAISE) reachFace(a, side, o_, Math.min(1, w_), new THREE.Quaternion(), F);
     if (hq0) for (const side of ['Right', 'Left']) if (FS[side]) { const f3 = FACE3[FS[side]]; reachFace(a, side, Object.assign([...f3], { hand: FS[side] }), Math.min(1, w_), hq0, F); }
-    if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; }
+    if (PZ.jump) a.o.position.y += PZ.jump * 0.45 * w_; if (PZ.anim && !st.lie && !((st.sit || 0) > 0.3) && !st.floorSit) anim3Body(a, PZ.anim, t, w_, F, R, UP); else if (PZ.anim === 'laugh' || PZ.anim === 'shiver') anim3Body(a, PZ.anim, t, w_, F, R, UP); }
   const CARRY = { Right: st.carryF && !(PZ && PZ.w > 0.5 && PZ.armF) && !(g && g.k > 0.3) && !st.lie ? st.carryF : 0, Left: st.carryB && !(PZ && PZ.w > 0.5 && PZ.armB) && !st.lie ? st.carryB : 0 }; /* v1.54.26 a prop in the hand (3D): forearm up in front, fingers round it */
   for (const side of ['Right', 'Left']) if (CARRY[side]) reachFace(a, side, { raise: { th: ((CARRY[side] > 1 ? 80 : 45) * Math.PI) / 180, e: CARRY[side] > 1 ? 0.92 : 0.5, front: true }, hand: 'grip' }, 1, new THREE.Quaternion(), F);
   for (const b of a._fcAll || []) if (!b._lastQ || b.quaternion.equals(b._lastQ)) b.quaternion.copy(b._baseQ); /* fingers the clip does not move start from rest every frame (no pile-up) */

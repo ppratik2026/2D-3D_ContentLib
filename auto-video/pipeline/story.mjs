@@ -105,7 +105,7 @@ function normalizeOutline(o, totalSec) {
     let id = String(c.id || c.name || 'c' + i).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16) || 'c' + i; while (ids.has(id)) id += i; ids.add(id);
     const col = (v, d) => (HEX.test(String(v || '')) ? '#' + String(v).replace('#', '') : d);
     return { id, name: String(c.name || id), gender: c.gender === 'female' ? 'female' : 'male', age: ['child', 'young', 'adult', 'old'].includes(c.age) ? c.age : 'adult',
-      role: String(c.role || ''), model: String(c.model || ''), ...Object.fromEntries(['look', 'skin_color', 'hat', 'hat_color', 'castId', 'voice', 'size'].filter((k) => c[k]).map((k) => [k, String(c[k])])), top_color: col(c.top_color, ['#2f5d8a', '#b23a48', '#3f7d4e', '#7a4fa0', '#c98a2b'][i % 5]), bottom_color: col(c.bottom_color, '#2b2b30'), hair_color: col(c.hair_color, '#1c1612'), personality: String(c.personality || '') };
+      role: String(c.role || ''), model: String(c.model || ''), ...Object.fromEntries(['look', 'skin_color', 'hat', 'hat_color', 'castId', 'voice', 'size'].filter((k) => c[k]).map((k) => [k, String(c[k])])), top_color: col(c.top_color, ['#2f5d8a', '#b23a48', '#3f7d4e', '#7a4fa0', '#c98a2b'][i % 5]), bottom_color: col(c.bottom_color, '#2b2b30'), hair_color: col(c.hair_color, c.age === 'old' ? '#d9d9de' : '#1c1612'), personality: String(c.personality || '') };
   });
   const idList = o.characters.map((c) => c.id);
   o.scenes = (o.scenes || []).filter(Boolean).map((s) => ({
@@ -145,7 +145,7 @@ export function normalizeBeats(beats, chars, sc) {
       if (b.chaser_vehicle) a.chaser_vehicle = VEHICLES.includes(b.chaser_vehicle) ? b.chaser_vehicle : 'police_jeep';
       if (HEX.test(String(b.color || ''))) a.color = '#' + String(b.color).replace('#', '');
       if (b.place && MARKS[b.place]) a.place = b.place;
-      if (b.item) { const it = String(b.item).toLowerCase(); a.item = it === 'money' ? 'money' : /coffee|cup|tea|chai|glass|juice/.test(it) ? 'coffee' : it === 'laddu' ? 'laddu' : 'give'; }
+      if (b.item) { const it = String(b.item).toLowerCase(); a.item = it === 'money' ? 'money' : it === 'ear' ? 'ear' : /coffee|cup|tea|chai|glass|juice/.test(it) ? 'coffee' : it === 'laddu' ? 'laddu' : 'give'; }
       if (Array.isArray(b.items)) a.items = b.items.map((x) => String(x).slice(0, 40)).filter(Boolean).slice(0, 24); if (b.background) a.background = String(b.background); if (b.text) a.text = String(b.text).slice(0, 60);
       if (b.game) a.game = String(b.game); if (b.where) a.where = String(b.where); if (b.size) a.size = Number(b.size); if (b.small) a.small = true;
       if (Number(b.seconds)) a.seconds = Math.max(4, Math.min(20, Number(b.seconds)));

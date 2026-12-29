@@ -21,7 +21,7 @@ function Stage({ tl }) {
 const LOOK_CSS = {
   none: '', vivid: 'saturate(1.35) contrast(1.06)', film: 'contrast(1.07) saturate(0.92) sepia(0.1)',
   oldfilm: 'sepia(0.85) contrast(1.18) saturate(0.9)', noir: 'grayscale(1) contrast(1.35) brightness(0.95)',
-  dreamy: 'brightness(1.03) saturate(0.95) contrast(0.97)', horror: 'saturate(0.45) contrast(1.22) brightness(0.78)',
+  dreamy: 'brightness(1.03) saturate(0.95) contrast(0.97)', horror: 'saturate(0.55) contrast(1.08) brightness(0.97)',
 };
 function Grain({ frame, opacity }) {
   return <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0, opacity, mixBlendMode: 'overlay' }}>
@@ -36,7 +36,7 @@ function LookOverlay({ look, frame }) {
       {frame % 11 < 3 && <div style={{ position: 'absolute', top: 0, bottom: 0, left: x / 12.8 + '%', width: 2, background: 'rgba(255,255,255,0.35)' }} />}</>; }
   if (look === 'noir') return <>{v(0.55)}<Grain frame={frame} opacity={0.22} /></>;
   if (look === 'dreamy') return <><div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(255,230,240,0) 60%, rgba(255,225,235,0.28) 100%)' }} /><div style={{ position: 'absolute', inset: 0, background: 'rgba(255,190,160,0.05)', mixBlendMode: 'screen' }} /></>;
-  if (look === 'horror') return <>{v(0.75)}<div style={{ position: 'absolute', inset: 0, background: 'rgba(20,60,90,0.25)', mixBlendMode: 'multiply' }} /><Grain frame={frame} opacity={0.3} /></>;
+  if (look === 'horror') return <>{v(0.62)}<div style={{ position: 'absolute', inset: 0, background: 'rgba(20,60,90,0.16)', mixBlendMode: 'multiply' }} /><Grain frame={frame} opacity={0.3} /></>;
   if (look === 'vivid') return v(0.2);
   return null;
 }

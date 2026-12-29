@@ -11,6 +11,30 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.76.0 — Stories read right, fights and dances in every style
+
+**The script reader**
+- Much better at Hindi / Hinglish stage lines: 420 test lines ("thokar khaakar gir jaata hai", "dabe paon andar aata hai", "gulaati khaata hai" …) are checked before every release.
+- A line the app does not know is not guessed: the scene breakdown shows it as ❓ — choose who and which move, or remove the line. "Add & start" asks first when such lines are left.
+- The place comes from the scene heading ("gaon ki gali", "thana", "ghar"), not from a word somebody says.
+- Man / woman and police / old people are understood from the way they talk and their names; someone who acts but never speaks is in the scene too.
+
+**The moves**
+- Bean, Flat 2D and the 3D styles now play the same moves as the Stickman: punch, knockback, slip, pick up, throw, floor sitting, bhangra, thumka, disco.
+- Fights and falls: the whole flight stays inside the picture, the hitter steps back, nobody lies on the other one's feet.
+- A chase ends when somebody else speaks; people who leave together walk out together, so the picture is not empty.
+- No clouds inside a police station, court, jail or hospital; shop signs are not mirrored any more; pop subtitles do not leave one word alone.
+- 3D: somebody who falls stays on the free floor (not through a wall or a bin); sitting on the floor works; reading, sweeping, cooking, praying … now look down at the work, not up.
+- 3D night and the Horror look are lighter: people can be seen in a dark forest or room.
+- Bean people look different from each other (skin, hair, cap); police wear khaki with a cap.
+- Two-person moves: people look at each other, a third person makes room, a cup of tea / money / laddu is given as what it is, and pulling somebody's ear is a move of its own.
+
+**Sound**
+- Bhangra, thumka, garba and disco have their beat, a punch and a knockback have their hit (also with clean sound).
+
+**Self-check**
+- `npm run check` tests the script reader, the export settings, every window (Close / Back / Save / Export must be visible and clickable, also in a small window) and every move in Stickman, Bean and Flat 2D. The Windows app is only built when all of it passes.
+
 ## v1.75.0 — Smarter stories + fresh design
 
 **Smarter**

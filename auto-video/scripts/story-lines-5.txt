@@ -1,0 +1,7 @@
+# v1.76 "khaana" that is not food
+Chintu gulaati khaata hai = chintu:jump
+Golu kalabaazi maarta hai = golu:jump
+Golu thokar khaakar gir jaata hai = golu:slip
+Chintu chakkar khaakar gir jaata hai = chintu:faint
+Golu khaana khaata hai = golu:eat
+चिंटू गुलाटी खाता है = chintu:jump

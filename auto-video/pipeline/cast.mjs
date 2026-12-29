@@ -63,3 +63,10 @@ export function saveFromStory(story, { style, voices = {}, seriesId = null } = {
   }
   write(all); return out; // story id → cast id
 }
+
+// v1.76 Bean story made without looks: everybody gets an own colour / hair / cap, so two people are never the same white bean; police wear a khaki uniform and cap
+const BEAN_M = [{ skin_color: '#ecebdf', hair_style: 'bald' }, { skin_color: '#d8a878', hair_style: 'short', hair_color: '#1c1612' }, { skin_color: '#f1ede2', hat: 'beanie', hat_color: '#e2452f' }, { skin_color: '#c08a5e', hair_style: 'spiky', hair_color: '#3b2f2a' }, { skin_color: '#ecebdf', hat: 'cap', hat_color: '#3e5fa8' }, { skin_color: '#dcae80', hair_style: 'short', hair_color: '#7a4a2a' }];
+const BEAN_F = [{ skin_color: '#ecebdf', hair_style: 'long', hair_color: '#1c1612' }, { skin_color: '#d8a878', hair_style: 'bun', hair_color: '#3b2f2a' }, { skin_color: '#f1ede2', hair_style: 'ponytail', hair_color: '#7a4a2a' }, { skin_color: '#c08a5e', hair_style: 'long', hair_color: '#1c1612' }];
+export function beanLooks(chars) { let m = 0, f = 0; for (const c of chars || []) { if (c.id === 'narrator' || c.castId) continue; const r = `${c.role || ''} ${c.name || ''}`.toLowerCase(); const own = c.skin_color || c.hair_style || (c.hat && c.hat !== 'none') || c.bean_clothes || c.stick_clothes || (c.pet && c.pet !== 'none') || String(c.look || '').trim();
+    if (/police|inspector|constable|hawaldar|havaldar|daroga|\bthanedar|\bsho\b|\bacp\b|\bdcp\b/.test(r) && !c.bean_clothes && !c.stick_clothes) { Object.assign(c, { hat: 'cap', hat_color: '#8f6f3c', bean_clothes: 'clothes', top_color: '#c2a26b', bottom_color: '#a07f4a', shoes_color: '#3a2a1c' }); if (!c.skin_color && !own) c.skin_color = '#dcae80'; continue; }
+    if (own || c.age === 'old' || c.age === 'baby' || /inner|shadow|aatma|bhoot|ghost|chudail/.test(r)) continue; Object.assign(c, c.gender === 'female' ? BEAN_F[f++ % BEAN_F.length] : BEAN_M[m++ % BEAN_M.length]); } return chars; }

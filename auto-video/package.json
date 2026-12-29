@@ -1,12 +1,13 @@
 {
   "name": "auto-video",
-  "version": "1.75.0",
+  "version": "1.76.0",
   "private": true,
   "type": "module",
   "description": "Category -> Gemini story -> Hindi TTS -> Three.js + Remotion render -> final MP4. Free, CPU only.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "check-export": "node scripts/check-export.mjs",
+    "check": "node scripts/build.mjs && node scripts/check-story.mjs && node scripts/check-export.mjs && node scripts/check-app.mjs",
     "start": "node scripts/build.mjs && electron .",
     "setup": "node scripts/setup.mjs",
     "make": "node pipeline/run.mjs",
@@ -34,7 +35,8 @@
   "devDependencies": {
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8",
-    "esbuild": "^0.24.2"
+    "esbuild": "^0.24.2",
+    "playwright-core": "^1.66.1"
   },
   "main": "app/main.mjs",
   "productName": "Auto Video Studio",

@@ -55,7 +55,7 @@ export function makeASS(lines, st, W = 1280, H = 720) {
     const nar = l.char === 'narrator';
     let text = clean(st.lang === 'hindi' ? l.hindi || l.hinglish : st.lang === 'english' ? l.english || l.hinglish : l.hinglish || l.hindi);
     if (st.upper) text = text.toUpperCase();
-    if (st.pop && !nar) { const words = text.split(/\s+/).filter(Boolean); const wt = wordTimes(words, l); const hl = hex2ass(st.karaokeColor || '#ffd400'); const N = 4;
+    if (st.pop && !nar) { const words = text.split(/\s+/).filter(Boolean); const wt = wordTimes(words, l); const hl = hex2ass(st.karaokeColor || '#ffd400'); const N = words.length % 4 === 1 && words.length > 4 ? (words.length % 3 === 1 ? 5 : 3) : 4; /* v1.76 no single word left over */
       for (let c0 = 0; c0 < words.length; c0 += N) { const ch = words.slice(c0, c0 + N); ch.forEach((_, j) => { const i = c0 + j; const t0 = i === 0 ? l.start : wt[i][0]; const t1 = j === ch.length - 1 ? (c0 + N >= words.length ? l.end + 0.15 : wt[i][1]) : wt[i + 1][0];
         const body = ch.map((w, k) => (k === j ? `{\\c${hl}\\fscx118\\fscy118}${w}{\\r}` : w)).join(' '); out.push(`Dialogue: 0,${tc(t0)},${tc(Math.max(t0 + 0.05, t1))},${SN || 'Default'},,0,0,0,,${body}`); }); }
       continue; }

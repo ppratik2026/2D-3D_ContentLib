@@ -18,7 +18,7 @@ import { estimate, fmt } from './estimate.mjs';
 import { actorsFor, assignActors, listCharacters } from './library.mjs';
 import { listBackgrounds, pickBackground, seedProps, roomFromStory } from './backgrounds.mjs';
 import { weatherWords } from '../remotion/engine/chalkroom.js';
-import { getCast, toStoryChar, saveFromStory } from './cast.mjs';
+import { getCast, toStoryChar, saveFromStory, beanLooks } from './cast.mjs';
 import { seriesContext, addEpisode } from './series.mjs';
 import { makeStoryBackground } from './bgmake.mjs';
 import { buildPlan } from './review.mjs';
@@ -110,6 +110,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
       if (sc.weather === 'snow' && !/snow|hill|mountain|pahad|barf|himal/i.test([b.name, ...(b.tags || [])].join(' '))) (story.newBackgrounds ||= []).push('snowy mountain / hill scene with snow on the ground and roofs (for the snow scenes)');
       sc.background = b.id; used.set(b.id, (used.get(b.id) || 0) + 1); stageBgs[b.id] = b; if (!sc.time_of_day || sc.time_of_day === 'day') sc.time_of_day = b.time || sc.time_of_day; } }
   if (stageBgs) { const all = styleBgs(); for (const sc of story.scenes) for (const bt of sc.beats || []) if (bt.action === 'dream') { const b = all.find((x) => x.id === bt.background) || pickBackground(all, { place: bt.background || sc.location, text: String(bt.background || ''), used: new Map() }); if (b) { bt.background = b.id; stageBgs[b.id] = b; } } } /* the place seen inside a dream cloud */
+  if (style === 'bean2d' && !opts.restore) beanLooks(story.characters); /* v1.76 */
   fs.writeFileSync(path.join(work, 'story.json'), JSON.stringify(story, null, 2));
   if (opts.review && !opts.approved) { // Plan board: stop here so the user can check characters, backgrounds and props
     const plan = buildPlan(story, { backgrounds: stageBgs || {}, style }); fs.writeFileSync(path.join(work, 'plan.json'), JSON.stringify(plan, null, 2));

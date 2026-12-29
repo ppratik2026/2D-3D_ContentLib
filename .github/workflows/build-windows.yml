@@ -21,6 +21,12 @@ jobs:
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> $GITHUB_OUTPUT
           if gh release view "v$V" >/dev/null 2>&1; then echo "publish=no" >> $GITHUB_OUTPUT; else echo "publish=yes" >> $GITHUB_OUTPUT; fi
+      - name: Self-check (story reader, export settings, every window and every move) - a problem stops the release
+        run: |
+          node scripts/build.mjs
+          node scripts/check-story.mjs
+          node scripts/check-export.mjs
+          node scripts/check-app.mjs
       - name: Build and publish release
         if: steps.ver.outputs.publish == 'yes'
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
