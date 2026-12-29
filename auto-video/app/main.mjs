@@ -77,6 +77,7 @@ function saveAi(a) { const s = readSettings(); s.ai = a; writeSettings(s); }
 
 // ---------- team licence (Supabase): 1 key = 1 PC, admin can block / log out; shared data packs ----------
 const team = await import('./team.mjs'); team.setIdFile(path.join(STATE, 'device-id.json'));
+if (app.isPackaged) delete process.env.AVS_TEST_VOICE; // self-check only
 const NO_LICENSE = !app.isPackaged && process.env.AVS_NO_LICENSE === '1'; // developer runs only
 let LIC = { ok: NO_LICENSE, name: NO_LICENSE ? 'Developer' : '', msg: '', offline: false, pack: 0 };
 const sendAll = (ch, v) => { for (const w of BrowserWindow.getAllWindows()) if (w.__ui) w.webContents.send(ch, v); };

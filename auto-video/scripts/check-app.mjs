@@ -4,7 +4,7 @@
 //   editor  — makes a tiny video, opens the studio and uses every option of the ✨ Finishing panel
 //   moves   — plays every move of the check card in Stickman, Bean and Flat 2D: no error, no broken number, the head stays in the picture
 //   3d      — five 3D rooms (home, kitchen, front door, street, office) with an old man and a child: whoever talks is in the picture
-//             editor and 3d need voices / 3D people: CHECK_DATA=<the data folder of an app that has them>
+//             editor uses a test tone as the voice; for real voices / 3D people: CHECK_DATA=<the data folder of an app that has them>
 // Needs playwright or playwright-core (npm i --no-save playwright-core) and "npm run build" first.
 import fs from 'fs';
 import os from 'os';
@@ -17,7 +17,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'vm-selfcheck-')); process.en
 if (process.env.CHECK_DATA) for (const d of ['voices', 'bin', 'assets', 'characters']) { const from = path.join(process.env.CHECK_DATA, d); if (fs.existsSync(from)) { fs.mkdirSync(path.join(data, 'data'), { recursive: true }); fs.symlinkSync(from, path.join(data, 'data', d)); } } /* the editor part needs voices: CHECK_DATA = the data folder of an app that has them */
 let bad = 0, good = 0; const ok = (c, m) => { if (c) good++; else { bad++; console.log('  ✘ ' + m); } return c; };
 
-const app = await pw._electron.launch({ executablePath: req('electron'), args: ['.', '--no-sandbox', '--disable-gpu-sandbox', '--user-data-dir=' + path.join(data, 'profile')], env: { ...process.env, AUTOVIDEO_DATA: data, AVS_NO_LICENSE: '1' }, timeout: 90000 });
+const app = await pw._electron.launch({ executablePath: req('electron'), args: ['.', '--no-sandbox', '--disable-gpu-sandbox', '--user-data-dir=' + path.join(data, 'profile')], env: { ...process.env, AUTOVIDEO_DATA: data, AVS_NO_LICENSE: '1', ...(process.env.CHECK_DATA ? {} : { AVS_TEST_VOICE: '1' }) }, timeout: 90000 });
 const errs = [];
 try {
   let page = null; for (let i = 0; i < 90 && !page; i++) { for (const w of app.windows()) if (/ui\/index\.html/.test(w.url())) page = w; if (!page) await new Promise((r) => setTimeout(r, 500)); }

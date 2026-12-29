@@ -62,9 +62,13 @@ export const availableVoices = (lang = 'hi') => (lang === 'en' ? VOICE_LIB_EN.fi
   : VOICE_LIB.filter((v) => (v.engine === 'piper' ? hasPiper(v.base) : hasKokoro() && hasPiper('hi_IN-pratham-medium'))));
 export const allVoices = () => [...availableVoices('hi'), ...availableVoices('en')];
 
+// self-check only (scripts/check-app.mjs, never in the installed app): a speech-like tone, for a PC with no voices, e.g. the release build
+const testVoice = () => process.env.AVS_TEST_VOICE === '1';
+const toneLine = (text) => { const R = 24000, n = Math.round(R * Math.max(0.8, String(text || '').length * 0.065)); const f = new Float32Array(n + 3600); for (let i = 0; i < n; i++) { const t = i / R; let v = 0; for (let k = 1; k < 8; k++) v += Math.sin(2 * Math.PI * 150 * k * t) / k; f[i] = v * 0.12 * Math.abs(Math.sin(Math.PI * 4 * t)); } return f; };
+
 // characters → voice preset ids (pinned voice wins; otherwise best gender/age match not used yet)
 export function castVoices(characters, pinned = {}, lang = 'hi') {
-  const pool = availableVoices(lang); if (!pool.length) throw new Error(lang === 'en' ? 'No English voice found. Settings → Download English voices.' : 'No voice found. Open Settings → Re-check models / voices.');
+  const pool = testVoice() ? (lang === 'en' ? VOICE_LIB_EN : VOICE_LIB) : availableVoices(lang); if (!pool.length) throw new Error(lang === 'en' ? 'No English voice found. Settings → Download English voices.' : 'No voice found. Open Settings → Re-check models / voices.');
   const used = new Map(); const out = {};
   for (const c of characters) { const v = pool.find((x) => x.id === pinned[c.id]); if (v) { out[c.id] = v.id; used.set(v.id, (used.get(v.id) || 0) + 1); } }
   for (const c of characters) {
@@ -144,6 +148,7 @@ export async function speakAll(lines, voices, outDir, onLog = () => {}, onProgre
   const lib = Object.fromEntries([...VOICE_LIB, ...VOICE_LIB_EN].map((v) => [v.id, v]));
   for (const l of lines) { l.file = path.join(outDir, `line_${String(l.id).padStart(4, '0')}.wav`); fs.rmSync(l.file, { force: true }); const vid = voices[l.char]; l.voice = /^el:/.test(vid || '') ? { id: vid, engine: 'eleven', base: vid.slice(3), pitch: 1, speed: 1, lang: 'en' } : lib[vid] || VOICE_LIB[0]; l.say = l.voice.lang === 'en' ? (l.english || l.hinglish || l.hindi) : l.hindi; if (l.rec && fs.existsSync(l.rec)) { l.voice = { id: 'rec', engine: 'rec', pitch: 1, speed: 1 }; fs.copyFileSync(l.rec, l.file); } } /* v1.27: a line with your own recorded voice uses that file */
   for (const l of lines) { const pk = kinds.pets?.[l.char]; if (pk && l.voice.engine !== 'rec') l.voice = { ...l.voice, engine: 'pet', pet: pk, pitch: 1, speed: 1 }; } /* v1.54.55 */
+  if (testVoice()) for (const l of lines) if (l.voice.engine !== 'rec' && l.voice.engine !== 'pet') { l.voice = { ...l.voice, engine: 'test' }; writeWav(l.file, [toneLine(l.say)], 24000); }
   // v1.54.8 Kokoro cannot start on this PC → those lines use a Piper voice instead of failing
   if (lines.some((l) => l.voice.engine === 'kokoro')) { try { await kokoroReady(); } catch (e) { onLog('⚠ ' + e.message + ' Using Piper voices for now.');
     for (const l of lines) if (l.voice.engine === 'kokoro') l.voice = { ...l.voice, engine: 'piper', base: l.voice.lang === 'en' ? EN_PHON : 'hi_IN-pratham-medium' }; } }
