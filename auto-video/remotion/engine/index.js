@@ -11,9 +11,10 @@ export { loadActorKit, createActor, poseActor, headPos } from './actors.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const sm = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 const SEATED_DEFAULT = new Set(['cafe', 'home', 'office', 'police', 'classroom', 'park']);
-const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
+const LOC_BOUNDS = { cafe: [5.6, 4.6], home: [5.1, 4.1], kitchen: [4.3, 4.1], office: [5.6, 4.6], police: [5.6, 4.6], classroom: [5.6, 4.6] };
 
 import { storyEvents } from './storyev.js';
+import { fitMarks } from './marks.js';
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
 import { emphAt, talkKind, startle } from './acting.js';
@@ -84,8 +85,8 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
   for (const ch of tl.story.characters) {
     if (ch.hidden || ch.id === 'narrator') continue;
     const cast = (tl.cast && tl.cast[ch.id]) || { file: 'assets/AvatarSample_C.vrm', type: 'vrm' };
-    try { actors[ch.id] = await createActor(akit, scene, ch, cast, { simpleMat: perf.simpleMat ? kit.grad : null, toon: kit.toon ? kit.grad : null }); }
-    catch (e) { console.warn('Actor failed, using fallback:', e.message); actors[ch.id] = await createActor(akit, scene, ch, ch.gender === 'female' ? { file: 'assets/AvatarSample_A.vrm', type: 'vrm' } : { file: 'assets/AvatarSample_C.vrm', type: 'vrm' }, { simpleMat: perf.simpleMat ? kit.grad : null }); }
+    try { actors[ch.id] = await createActor(akit, scene, ch, cast, { old: tl.edits?.finish?.old3 !== false, simpleMat: perf.simpleMat ? kit.grad : null, toon: kit.toon ? kit.grad : null }); }
+    catch (e) { console.warn('Actor failed, using fallback:', e.message); actors[ch.id] = await createActor(akit, scene, ch, ch.gender === 'female' ? { file: 'assets/AvatarSample_A.vrm', type: 'vrm' } : { file: 'assets/AvatarSample_C.vrm', type: 'vrm' }, { old: tl.edits?.finish?.old3 !== false, simpleMat: perf.simpleMat ? kit.grad : null }); }
   }
   const MV = await setupMoves({ tl, actors, url, scene, castOf: (id) => tl.cast?.[id] }); /* v1.47 moves library */
   // props
@@ -186,6 +187,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
   };
   function light(sc) {
     const S = sets[sc.location]; const L = TOD[sc.time_of_day] || TOD.day;
+    if (!S._win) { S._win = []; S.group.traverse((o) => { const m = o.material; if (o.isMesh && m && m.emissive && m.emissive.getHex() === 0x99bbcc && !S._win.some((w) => w.m === m)) S._win.push({ m, c: m.color.clone(), e: m.emissiveIntensity }); }); } for (const w of S._win) { const nt = L === TOD.night; w.m.color.copy(w.c); if (nt) w.m.color.multiply(new THREE.Color(0x26315e)); w.m.emissiveIntensity = nt ? 0.02 : w.e; } /* v1.77 at night it is dark outside the window */
     for (const k in sets) sets[k].group.visible = k === sc.location;
     if (S.indoor) { sun.color.set(L === TOD.night ? 0x8899cc : 0xfff1dc); sun.intensity = L === TOD.night ? 0.8 : 1.4; sun.position.set(-3, 6, 3); sun.target.position.set(0, 0, -1);
       hemi.color.set(0xfff2e0); hemi.groundColor.set(0x6b5440); hemi.intensity = L === TOD.night ? 0.62 : 0.85; amb.intensity = L === TOD.night ? 0.32 : 0.25;
@@ -269,10 +271,17 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
       if (shot.type === 'reverse_tracking') { return { pos: clampP(hs.clone().addScaledVector(F, lerp3(1.6, 2.4, K)).add(V3(0, -0.05, 0))), look: hs.clone().add(V3(0, -0.12, 0)), fov: 40 }; }
       void dt; }
     return camOld(sc, shot, t, st); }
+  /* v1.77 wide shots in 3D: as near as the people allow (whole bodies, everybody who is in the shot from its start to its end), not one fixed far place */
+  const wfC = new Map();
+  function wideFrame(sc, shot, t) { const a = Math.max(sc.start, shot.t0 ?? sc.start), b = Math.min(sc.end, shot.t1 ?? sc.end) - 0.05; let t0 = a, t1 = b; if (shot.t0 == null) { const N = tl.shots || []; for (const s of N) { if (s.t1 <= t + 1e-6 && s.t1 > t0) t0 = s.t1; if (s.t0 > t && s.t0 < t1) t1 = s.t0; } }
+    const key = sc.index + '|' + t0.toFixed(2) + '|' + t1.toFixed(2) + '|' + (live ? JSON.stringify([tl.edits?.walks, tl.edits?.acts, tl.edits?.evMoves]) : ''); let r = wfC.get(key); if (r !== undefined) return r; const S = sets[sc.location]; const V = S.wide.look.clone().sub(S.wide.pos); V.y = 0; V.normalize(); const X = V3(-V.z, 0, V.x); let x0 = 1e9, x1 = -1e9, zn = 1e9, n = 0;
+    const O = S.wide.pos; for (const pass of [0, 1]) { if (n) break; for (let i = 0; i <= 6; i++) { const q = t0 + ((t1 - t0) * i) / 6; for (const id of sc.cast) { if (!actors[id]) continue; const s = bodyState(sc, id, q); if (!s.visible || (!pass && (s.walk || s.run))) continue; /* the place where they stop counts, not the way there */ const dx = s.pos.clone().sub(O), px = dx.dot(X), pz = dx.dot(V); if (S.entrance.pos.distanceTo(s.pos) < 1.1 && !(s.sit > 0)) continue; /* still in the doorway */ x0 = Math.min(x0, px); x1 = Math.max(x1, px); zn = Math.min(zn, pz); n++; } } }
+    if (!n) r = null; else { const f = 42, tv = Math.tan((f * Math.PI) / 360), th = tv * (width / height); const dist = Math.max((x1 - x0) / 2 / th + 0.55 / th, 1.12 / tv); const cx = (x0 + x1) / 2; const zc = zn - dist; if (zc < -0.4) { r = null; } else { const at = O.clone().addScaledVector(X, cx).addScaledVector(V, zc); r = { pos: V3(at.x, Math.min(O.y, 1.5), at.z), look: V3(at.x + V.x * dist, 0.98, at.z + V.z * dist), fov: f }; } }
+    if (wfC.size > 400) wfC.clear(); wfC.set(key, r); return r; }
   function camOld(sc, shot, t, st) {
     const S = sets[sc.location]; const vis = Object.keys(st).filter((id) => st[id].visible);
     let pos, look, fov = 50;
-    const wide = () => { const d = Math.sin(t * 0.15) * 0.25; pos = S.wide.pos.clone().add(V3(d, 0, 0)); look = S.wide.look.clone(); fov = 50; };
+    const wide = () => { const d = Math.sin(t * 0.15) * 0.25; pos = S.wide.pos.clone().add(V3(d, 0, 0)); look = S.wide.look.clone(); fov = 50; const K = Math.max(0, Math.min(1.3, Number(tl.edits?.finish?.near3 ?? 1))); const fr = K > 0 && !tl._forceWide && wideFrame(sc, shot, t); if (fr) { const k = Math.min(1, K); const p2 = fr.pos.clone().add(V3(d * 0.4, 0, 0)); if (K > 1) p2.lerp(fr.look, (K - 1) * 0.6); pos.lerp(p2, k); look.lerp(fr.look, k); fov += (fr.fov - fov) * k; } };
     const H = (id) => headPos(actors[id]);
     if (shot.type === 'wide' || !shot.char || !vis.includes(shot.char) || vis.length === 0) wide();
     else {
@@ -325,7 +334,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
       const others = Object.keys(st).filter((x) => x !== id && st[x].visible);
       const lookId = line && line.char !== id && st[line.char]?.visible ? line.char : lastLine && lastLine.char !== id && st[lastLine.char]?.visible ? lastLine.char : others[0];
       s.look = lookId ? headPos(actors[lookId]).clone() : null;
-      if (speaking) { const f = Math.floor((t - line.start) * 30); s.mouth = line.mouth[f] || 0; s.vw = line.vw?.[f] || 0; s.vr = line.vr?.[f] || 0; s.emph = emphAt(line, t); s.tk = talkKind(line, t); if (/surprised|scared|shocked/.test(line.emotion || '')) s.startle = startle(t - line.start); s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
+      if (speaking) { const f = Math.floor((t - line.start) * 30) + 1; /* v1.77 the lips lead the sound by one frame (measured: the picture was 0–1 frame late) */ s.mouth = line.mouth[f] || 0; s.vw = line.vw?.[f] || 0; s.vr = line.vr?.[f] || 0; s.emph = emphAt(line, t); s.tk = talkKind(line, t); if (/surprised|scared|shocked/.test(line.emotion || '')) s.startle = startle(t - line.start); s.talk = s.walk ? 0 : 0.5 * sm(line.start, line.start + 0.3, t) * (1 - sm(line.end - 0.3, line.end, t)); s.emotion = line.emotion; }
       else if (lastLine && lastLine.char === id && t - lastLine.end < 2) s.emotion = lastLine.emotion;
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop();
       { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) s.moves = ml; }
@@ -349,7 +358,7 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
     for (const id of Object.keys(st)) { const a = actors[id]; if (!a?.o.visible || !st[id].visible) continue; const p = st[id].pos; const dx = camera.position.x - p.x, dz = camera.position.z - p.z; if (Math.hypot(dx, dz) < 0.5 && camera.position.y < 2.2) a.o.visible = false; }
     drawHolds(sc, t, st);
     if (LITE && ++liteN % 4 === 0) renderer.shadowMap.needsUpdate = true;
-    toView(camera); if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
+    toView(camera); if (tl.edits?.finish?.marksIn !== false) fitMarks(Object.values(actors), camera); if (outline) outline.render(scene, camera); else renderer.render(scene, camera);
   }
   let LITE = false, liteN = 0;
   function poseHandles(id) { const a = actors[id]; if (!a || !a.o.visible) return null; const bone = (n, v) => (a.vrm ? a.vrm.humanoid.getRawBoneNode(v) : a.bones[n]); const wp = (o) => { if (!o) return null; o.updateWorldMatrix(true, false); return V3().setFromMatrixPosition(o.matrixWorld); };

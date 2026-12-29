@@ -1,5 +1,6 @@
 // Timeline editor (before the render): live preview, drag people, walks, seats, background zoom / swap,
 // camera per moment, dialogue text + mute, music / effects / voice levels, your own music. Then "Render video".
+import { finishHtml, bindFinish } from './finishkit.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`; };
@@ -71,7 +72,7 @@ window.addEventListener('av:movesready', () => frame());
 const snapOf = () => JSON.stringify({ edits: ED.tl.edits || {}, mix: ED.tl.mix || {}, chars: ED.tl.story.characters, bgs: ED.tl.scenes.map((s) => s.background) });
 function pushUndo() { const now = snapOf(); if (ED.last && ED.last !== now) { (ED.undo ||= []).push(ED.last); if (ED.undo.length > 100) ED.undo.shift(); ED.redo = []; } ED.last = now; }
 function restore(json) { const o = JSON.parse(json); const before = snapOf(); const b0 = JSON.parse(before); ED.tl.edits = o.edits; ED.tl.mix = o.mix; ED.tl.story.characters = o.chars; ED.tl.scenes.forEach((s, i) => (s.background = o.bgs[i]));
-  if (JSON.stringify(b0.mix) !== JSON.stringify(o.mix)) ED.audioDirty = true; ED.last = json; ED.dirty = true; window.AVEditor.invalidate(); ED.sel = null;
+  if (JSON.stringify(b0.mix) !== JSON.stringify(o.mix) || JSON.stringify(b0.edits.finish) !== JSON.stringify(o.edits.finish)) ED.audioDirty = true; ED.last = json; ED.dirty = true; window.AVEditor.invalidate(); ED.sel = null;
   if (JSON.stringify(b0.chars) !== JSON.stringify(o.chars) || b0.bgs.join() !== o.bgs.join()) reload(); else frame(); drawAll(); }
 function undo() { if (!ED?.undo?.length) { $('#edMsg').textContent = 'Nothing to undo'; return; } (ED.redo ||= []).push(snapOf()); restore(ED.undo.pop()); $('#edMsg').textContent = `↶ Undone (${ED.undo.length} more)`; }
 function redo() { if (!ED?.redo?.length) { $('#edMsg').textContent = 'Nothing to redo'; return; } (ED.undo ||= []).push(snapOf()); restore(ED.redo.pop()); $('#edMsg').textContent = '↷ Redone'; }
@@ -249,7 +250,7 @@ async function cutRange(t0, t1) { t0 = Math.max(0, t0); t1 = Math.min(ED.tl.dura
   const shift = (j) => { const nj = map(j); return nj == null || !N[nj] ? null : old[j].end - old[j].start - (N[nj].end - N[nj].start); };
   const absMove = (t) => { const j = old.findIndex((s) => t >= s.start - 0.001 && t < s.end); if (j < 0) return t; const nj = map(j); if (nj == null || !N[nj]) return null; const [a, b] = part(j); const d = shift(j) || 0; let rel = t - old[j].start; if (b > a && t >= a && t <= b) return null; if (b > a && t > b) rel -= d; return N[nj].start + Math.max(0, rel); };
   for (const k of ['acts', 'faces', 'walks', 'poses', 'texts', 'holds', 'shows', 'props']) { const L = E_[k]; if (!L) continue; E_[k] = L.map((o) => { const nj = map(o.scene); if (nj == null) return null; if (k === 'props') return { ...o, scene: nj }; const a = old[o.scene].start + (Number(o.at) || 0); const m = absMove(a); if (m == null) return null; return { ...o, scene: nj, at: +Math.max(0, m - N[nj].start).toFixed(2) }; }).filter(Boolean); }
-  for (const k of ['pos', 'layer', 'ambient', 'grade', 'looks', 'bg', 'bgV', 'bgTall', 'posV', 'vcam', 'trans', 'pos3d', 'overlap', 'fore', 'stairs', 'groupGap', 'talkFace']) { const O = E_[k]; if (!O) continue; const out = {}; for (const [j, v] of Object.entries(O)) { const nj = map(+j); if (nj != null) out[nj] = v; } E_[k] = out; }
+  for (const k of ['pos', 'layer', 'ambient', 'grade', 'looks', 'bg', 'bgV', 'bgTall', 'posV', 'vcam', 'trans', 'pos3d', 'overlap', 'fore', 'stairs', 'groupGap', 'talkFace', 'light']) { const O = E_[k]; if (!O) continue; const out = {}; for (const [j, v] of Object.entries(O)) { const nj = map(+j); if (nj != null) out[nj] = v; } E_[k] = out; }
   for (const k of Object.values(T01K)) if (E_[k]) E_[k] = E_[k].map((c) => { let a = absMove(c.t0), b = absMove(c.t1 - 0.01); if (a == null && b == null) return null; if (a == null) a = absMove(t1 + 0.001) ?? b; if (b == null) b = absMove(t0 - 0.001) ?? a; return b - a < 0.2 ? null : { ...c, t0: +a.toFixed(2), t1: +(b + 0.01).toFixed(2) }; }).filter(Boolean);
   if (E_.markers) E_.markers = E_.markers.map((m) => { const a = absMove(m.t); return a == null ? null : { ...m, t: +a.toFixed(2) }; }).filter(Boolean);
   if (E_.splits) E_.splits = E_.splits.map((m) => { const a = absMove(m.t); return a == null ? null : { ...m, t: +a.toFixed(2) }; }).filter(Boolean);
@@ -353,7 +354,7 @@ async function sceneOp(op, i, extra = {}) { const S0 = ED.tl.scenes; const n0 = 
   const r = await revoiceSafe(t_); if (!r) return; const N = r.tl.scenes; const E_ = r.tl.edits || {};
   const absMove = (t) => { const j = old.findIndex((s) => t >= s.start - 0.001 && t < s.end); if (j < 0) return t; const nj = map(j); if (nj == null || !N[nj]) return null; return N[nj].start + (t - old[j].start); };
   for (const k of ['acts', 'faces', 'walks', 'poses', 'texts', 'holds', 'shows', 'props']) { const L = E_[k] || []; const out = []; for (const o of L) { const nj = map(o.scene); if (nj == null) continue; out.push({ ...o, scene: nj }); if (op === 'dup' && o.scene === i) { const c = JSON.parse(JSON.stringify(o)); delete c.line; c.scene = i + 1; out.push(c); } } if (L.length) E_[k] = out; }
-  for (const k of ['pos', 'layer', 'ambient', 'grade', 'looks', 'bg', 'bgV', 'bgTall', 'posV', 'vcam', 'trans', 'pos3d', 'overlap', 'fore', 'stairs', 'groupGap', 'talkFace']) { const O = E_[k]; if (!O) continue; const out = {}; for (const [j, v] of Object.entries(O)) { const nj = map(+j); if (nj != null) out[nj] = v; if (op === 'dup' && +j === i) out[i + 1] = JSON.parse(JSON.stringify(v)); } E_[k] = out; }
+  for (const k of ['pos', 'layer', 'ambient', 'grade', 'looks', 'bg', 'bgV', 'bgTall', 'posV', 'vcam', 'trans', 'pos3d', 'overlap', 'fore', 'stairs', 'groupGap', 'talkFace', 'light']) { const O = E_[k]; if (!O) continue; const out = {}; for (const [j, v] of Object.entries(O)) { const nj = map(+j); if (nj != null) out[nj] = v; if (op === 'dup' && +j === i) out[i + 1] = JSON.parse(JSON.stringify(v)); } E_[k] = out; }
   if (E_.hideEvents) E_.hideEvents = E_.hideEvents.map((x) => { const [a, b] = x.split('|'); const nj = map(+a); return nj == null ? null : nj + '|' + b; }).filter(Boolean);
   for (const k of ['evMoves', 'soloEnter']) if (E_[k]) { const out = {}; for (const [x, v] of Object.entries(E_[k])) { const [a, b] = x.split('|'); const nj = map(+a); if (nj == null) continue; out[nj + '|' + b] = v && typeof v === 'object' ? { ...v, scene: nj } : v; } E_[k] = out; } /* v1.54.44 */
   for (const k of ['cams', 'subs', 'music', 'vfx']) if (E_[k]) E_[k] = E_[k].map((c) => { const a = absMove(c.t0); if (a == null) return null; const e0 = c.t1 >= oldDur - 0.05 ? r.tl.duration : c.t1 >= old[old.length - 1].end - 0.05 ? N[N.length - 1].end : (absMove(c.t1 - 0.001) ?? NaN) + 0.001; const b = (op === 'add' || op === 'addBefore' || op === 'refresh') && e0 > a + 0.05 ? e0 : a + (c.t1 - c.t0); return { ...c, t0: +a.toFixed(2), t1: +b.toFixed(2) }; }).filter(Boolean); /* v1.54.6 a clip that runs across the new scene (music for the whole video…) gets longer instead of ending early */ /* v1.54.5 subtitles, music clips and effects move with their scene too */
@@ -526,8 +527,9 @@ function drawSide() { if (!ED) return; const side = $('#edSide'); const ae = doc
   drawSide0();
   const nt = $('#nlText'); if (nt && ED.nlDraft) { if (ED.nlDraft.text && !nt.value) { nt.value = ED.nlDraft.text; nt.closest('details') && (nt.closest('details').open = true); } const w = $('#nlWho'); if (w && ED.nlDraft.who && [...w.options].some((o) => o.value === ED.nlDraft.who)) w.value = ED.nlDraft.who; const em = $('#nlEmo'); if (em && ED.nlDraft.emo && [...em.options].some((o) => o.value === ED.nlDraft.emo)) em.value = ED.nlDraft.emo; }
   if (foc && foc.sel === ED.sel) { const el = document.getElementById(foc.id); if (el && side.contains(el)) { if (el.value !== foc.v) el.value = foc.v; el.focus(); try { el.setSelectionRange(foc.a, foc.b); } catch {} } } }
-function drawSide0() { const tabs = `<div class="chips edtabs">${[['edit', '✏️ Edit'], ...(window.AVShell ? [] : [['pal', '🧰 Palette']]), ['doc', '🩺 Doctor']].map(([k, v]) => `<span class="chip${ED.tab === k ? ' on' : ''}" data-tab="${k}">${v}</span>`).join('')}</div>`;
+function drawSide0() { const tabs = `<div class="chips edtabs">${[['edit', '✏️ Edit'], ['fin', '✨ Finishing'], ...(window.AVShell ? [] : [['pal', '🧰 Palette']]), ['doc', '🩺 Doctor']].map(([k, v]) => `<span class="chip${ED.tab === k ? ' on' : ''}" data-tab="${k}">${v}</span>`).join('')}</div>`;
   if (ED.tab === 'pal') { $('#edSide').innerHTML = tabs + palette(); bindPalette(); return; }
+  if (ED.tab === 'fin') { const X = finX(); $('#edSide').innerHTML = tabs + finishHtml(X); bindFinish(X, $('#edSide')); return; }
   if (ED.tab === 'doc') { $('#edSide').innerHTML = tabs + doctorHtml(); bindDoctor(); return; }
   const sc = sceneAt(ED.t); const [kind, idx] = (ED.sel || '').split(':'); let h = '';
   if (kind === 'act' || kind === 'face') { const o = kind === 'act' ? ed().acts[+idx] : ed().faces[+idx]; const people = visChars(ED.tl.scenes[o.scene]);
@@ -1234,11 +1236,13 @@ $('#edSave').onclick = async () => { await api.call('editor:save', { id: ED.id, 
 $('#edClose').onclick = async () => { if (ED?.playing) play(); if (ED) await api.call('editor:save', { id: ED.id, tl: strip() }); $('#edModal').hidden = true; };
 /* v1.57 check screen before export: what the export will use, and how much comes from the cache */
 async function exportNow() { $('#exChk').hidden = true; if (ED.audioDirty) await remix(); const q = await api.call('editor:render', { id: ED.id, tl: strip() }); $('#edModal').hidden = true; window.AVRenderQueue?.(q); }
+const finLine = (E_) => { const f = E_.finish || {}; const l = f.loud ?? -14; return [l === 0 ? 'sound as it is' : `sound at ${l} LUFS${l === -14 ? ' (YouTube)' : ''}`, f.room > 0 ? 'room sound' : 'no room sound', f.steps > 0 ? 'footsteps' : 'no footsteps', f.qc === false ? 'MP4 not checked' : 'MP4 is checked after the export'].join(', '); };
 async function exportCheck() { const tl = ED.tl, E_ = tl.edits || {}; const R = E_.render || {}; const fmt = (s) => { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`; };
   const subsOff = E_.subsOn === false || (E_.subsOn !== true && tl.subStyle?.off); const shape = R.vertical ? (R.shape === '9:16' ? '9:16 (vertical) + 16:9' : '16:9 + 9:16') : '16:9 (horizontal)';
   const CS = window.AVEditor.CAM_STYLES || {}; const nMine = (E_.cams || []).length; const dur = tl.duration || tl.durationInFrames / 30;
   const rows = [['💬 Subtitles', subsOff ? 'Off — no words on the video, Shorts or 9:16' : 'On', subsOff ? '' : 'turn off in the Subtitles step'],
     ['🎥 Auto camera', E_.autoCam === false ? 'Off — wide view only' + (nMine ? ` + your ${nMine} camera block${nMine > 1 ? 's' : ''}` : '') : 'On — ' + (CS[E_.camStyle || 'auto'] || 'as made') + ((E_.hideShots || []).length ? `, ${E_.hideShots.length} shot(s) removed` : ''), ''],
+    ['✨ Finishing', finLine(E_), 'change it in the ✨ Finishing tab'],
     ['📐 Shape', shape, R.vertical ? '9:16 uses your 9:16 background and window path' : ''],
     ['⏱ Length', fmt(dur) + (dur <= 180 ? ' — fits YouTube Shorts (3 min or less)' : ''), ''],
     ['🎞 Quality', `${R.fps60 ? '60' : '30'} fps${R.aa ? ', smooth edges' : ''}${R.mblur ? ', motion blur' : ''}`, '']];
@@ -1285,6 +1289,7 @@ function bindPalette(root = $('#edSide')) { root.querySelectorAll('[data-turnq]'
   root.querySelectorAll('.pal:not([data-turnq])').forEach((c) => { c.ondragstart = (e) => e.dataTransfer.setData('text/plain', c.dataset.it); c.onclick = () => addItem(JSON.parse(c.dataset.it), ED.t); }); }
 
 // ---------- 🩺 Video Doctor ----------
+const finX = () => ({ ED, ed, changed, drawSide, drawTracks, drawAudio, sceneAt, chName, is3D, play, remix, seek, frame, reload, bgmOn, check: checkVideo, msg: (m) => { $('#edMsg').textContent = m; } }); /* v1.77 */
 function doctorHtml() { const L = ED.issues; return `<div class="small muted">Checks every second of the video for common problems. Each problem has <b>Go</b> (jump there) and <b>Fix</b>.</div>
   <div class="btns"><button id="docRun" class="primary">Check the video</button>${L?.length ? '<button id="docAll" class="ghost">Fix all</button>' : ''}</div>
   ${L == null ? '' : L.length ? `<div class="doclist">${L.map((x, i) => `<div class="docit${x.fixed ? ' fixed' : ''}"><div><b>${esc(x.title)}</b><div class="small muted">${fmt(x.t)} · scene ${x.scene + 1} · ${esc(x.text)}</div></div><div class="btns"><button class="ghost small-btn" data-go="${i}">Go</button>${x.fixed ? '✓' : `<button class="primary small-btn" data-fix="${i}">Fix</button>`}</div></div>`).join('')}</div>` : '<div class="ok">✓ No problems found.</div>'}`; }

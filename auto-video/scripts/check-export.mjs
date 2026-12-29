@@ -32,8 +32,19 @@ console.log('Re-render only changed parts');
   const diff = (t) => keys(t).map((k, i) => (k === k0[i] ? '.' : 'X')).join('');
   { const t = clone(tl); t.edits.grade = { 1: { preset: 'warm' } }; ok(diff(t) === '.X', 'colour of the last scene changed → only the last part is drawn again'); }
   { const t = clone(tl); t.edits.subsOn = false; t.edits.music = { vol: 0.2 }; ok(diff(t) === '..', 'subtitles / music changed → no part is drawn again (they are added after)'); }
+  { const t = clone(tl); t.edits.finish = { room: 1, steps: 1 }; const k1 = keys(t); const u = clone(t); Object.assign(u.edits.finish, { loud: -18, room: 0, lip: 60, level: false, qc: false }); ok(keys(u).join() === k1.join(), 'Finishing: sound settings changed → no part is drawn again'); u.edits.finish.dark = 0.5; ok(keys(u).every((k, i) => k !== k1[i]), 'Finishing: how dark / faces / near changed → drawn again'); }
+  { const t = clone(tl); t.edits.light = { 1: 'dark' }; ok(diff(t) === '.X', 'Lights off in the last scene → only that part is drawn again'); }
   { const t = clone(tl); t.edits.camStyle = 'calm'; ok(diff(t) === 'XX', 'camera style changed → every part is drawn again'); }
   { const t = clone(tl); t.lines[1].text = 'Hi there'; ok(diff(t)[0] === '.', 'a line in the last scene changed → the first part is kept'); } }
+
+console.log('Sound level and the check of the finished MP4');
+{ const { checkMp4 } = await import('../pipeline/qc.mjs'); const { toLoudness, lufs } = await import('../pipeline/loudness.mjs'); const ff0 = (await import('ffmpeg-static')).default; const d0 = fs.mkdtempSync(path.join(os.tmpdir(), 'vm-qc-'));
+  { const SR = 24000, x = new Float32Array(SR * 6); for (let i = 0; i < x.length; i++) x[i] = 0.03 * Math.sin(i / 12) * (Math.sin(i / 9000) > 0 ? 1 : 0.4); const a = lufs(x, SR); toLoudness(x, SR, -14); const b = lufs(x, SR); ok(a < -25 && Math.abs(b + 14) < 0.6 && x.every((v) => Math.abs(v) <= 0.95), `quiet sound ${a.toFixed(1)} → ${b.toFixed(1)} LUFS, nothing clips`); }
+  try { const mk = (name, v, a) => spawnSync(ff0, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', v, '-f', 'lavfi', '-i', a, '-t', '12', '-c:v', 'libx264', '-c:a', 'aac', name], { cwd: d0 }); const T = { duration: 12, scenes: [{ index: 0, start: 0, end: 12 }], edits: {} };
+    mk('good.mp4', 'testsrc2=s=320x180:d=12', 'sine=f=440:d=12,volume=2.4'); mk('bad.mp4', "color=c=0x909090:s=320x180:d=12,drawbox=c=black:t=fill:enable='between(t,4,8)'", "sine=f=440:d=12,volume=enable='between(t,2,6)':volume=0,volume=0.1");
+    const g = await checkMp4({ ffmpegPath: ff0, file: path.join(d0, 'good.mp4'), tl: T, heads: [{ t: 2, char: 'a', x: 0.5, y: 0.4 }] }); ok(g.issues.length === 0, `a good video has no findings (${g.lufs} LUFS${g.issues.length ? ': ' + g.issues.map((i) => i.kind) : ''})`);
+    const b = await checkMp4({ ffmpegPath: ff0, file: path.join(d0, 'bad.mp4'), tl: T, heads: [{ t: 2, char: 'a', x: 0.5, y: -0.1 }] }); const k = new Set(b.issues.map((i) => i.kind)); ok(['quiet', 'silence', 'black', 'head'].every((q) => k.has(q)), `a bad video: low sound, silence, black picture and a cut head are found (${[...k].join(', ')})`);
+  } finally { fs.rmSync(d0, { recursive: true, force: true }); } }
 
 console.log('Subtitles off stays off in 9:16 and Shorts');
 const ff = (await import('ffmpeg-static')).default; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vm-check-'));

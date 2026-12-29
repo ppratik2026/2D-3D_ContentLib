@@ -73,6 +73,7 @@ function lib0() {
       + `<div class="lsub" style="margin-top:10px"><b>⭐ My poses and moves</b></div><div id="libPal"></div>`;
   } else if (S.cat === 'make') {
     h = head('⬇ Make the video', 'Last checks, then export.')
+      + `<button class="bigbtn" data-act="finish"><span>✨</span><div><b>Finishing</b><small>loudness, room sound, light, faces, lips — or let the app do it</small></div></button>`
       + `<button class="bigbtn" data-act="doctor"><span>🩺</span><div><b>Check the video</b><small>overlaps, people outside the picture, long shots…</small></div></button>`
       + `<button class="bigbtn" data-act="prevscene"><span>🎞</span><div><b>Preview this scene as MP4</b><small>real video with sound</small></div></button>`
       + `<button class="bigbtn" data-act="life"><span>⚙️</span><div><b>Quality</b><small>60 fps, smooth edges, motion blur (in Life &amp; motion)</small></div></button>`
@@ -251,6 +252,7 @@ $('#edLib').addEventListener('click', async (e) => {
   else if (k === 'subson') { const ed_ = (E.tl.edits ||= {}); ed_.subsOn = ed_.subsOn === false ? undefined : false; x.changed(); x.drawAll(); lib(); msg(ed_.subsOn === false ? '🚫 Subtitles off for this video' : '✅ Subtitles on'); }
   else if (k === 'blur') { const L = ((E.tl.edits ||= {}).life ||= {}); L.dof = (L.dof ?? 1) ? 0 : 1; x.changed(); window.AVEditor.invalidate?.(); x.frame(); lib(); msg(L.dof ? '🔍 Background blur on close shots: ON' : '🔍 Background blur: OFF — backgrounds stay sharp'); }
   else if (k === 'trans') { const sc2 = E.tl.scenes[Math.max(1, sc.index)] || E.tl.scenes[1]; if (!sc2) msg('There is only one scene.'); else { E.sel = 'trans:' + sc2.index; E.tab = 'edit'; x.drawAll(); } }
+  else if (k === 'finish') { E.tab = 'fin'; x.drawSide(); $('#edSide').scrollTop = 0; }
   else if (k === 'life') $('#edLife')?.click();
   else if (k === 'scene') { E.sel = null; E.tab = 'edit'; x.drawAll(); $('#edSide').scrollTop = 0; msg('Scene settings are on the right →'); }
   else if (k === 'copyplaces') { const nx = E.tl.scenes[sc.index + 1]; if (!nx) msg('There is no next scene.'); else x.copyPlaces(sc, [nx]); }
@@ -273,7 +275,7 @@ function dressBtns(E, sc) { const C = window.AVChalk || {}; const D = C.DECOR ||
     <div class="small" style="margin:10px 0 4px"><b>👥 Chalk crowd in the back</b> <span class="muted">drawn in chalk, they clap / dance / walk</span></div><div style="display:flex;flex-wrap:wrap;gap:4px">${[['none', 'None'], ...Object.entries(F)].map(([k, l]) => chip('data-folk', k, l, f === k)).join('')}</div>
     <div class="small" style="margin:10px 0 4px"><b>🌦 Weather & time</b> <span class="muted">rain in the windows of a built room, over the sky outside; evening = orange sky</span></div><div style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(C.WEATHER || {}).map(([k, l]) => chip('data-wx', k, l, (sc.weather || 'none') === k)).join('')} ${chip('data-eve', sc.time_of_day === 'evening' ? 'day' : 'evening', '🌇 Evening', sc.time_of_day === 'evening')}</div>`; }
 function roomBtns(E, cur) { const b = cur && (E.backgrounds || []).find((x) => x.id === cur); return `<button class="bigbtn" data-roomb="new"><span>🧱</span><div><b>Build a chalk room</b><small>wall colour, window, door, sofa, TV, almari… drag them — seats are set by themselves (no AI)</small></div></button>` + (b?.builder ? `<button class="bigbtn" data-roomb="edit"><span>✏️</span><div><b>Edit this room</b><small>move / add / remove things in "${esc(b.name || b.id)}"</small></div></button>` : ''); }
-function stepSide() { const x = X(); const E = x?.ED; if (!E) return; const k = STEPS[S.step][0]; if (k === 'bgs' || k === 'chars') { E.sel = null; E.tab = 'edit'; x.drawSide(); } if (k === 'make') { E.tab = 'doc'; x.drawSide(); } }
+function stepSide() { const x = X(); const E = x?.ED; if (!E) return; const k = STEPS[S.step][0]; if (k === 'bgs' || k === 'chars') { E.sel = null; E.tab = 'edit'; x.drawSide(); } if (k === 'make') { E.tab = 'fin'; x.drawSide(); } }
 
 // ---------- floating menu on a person ----------
 function closeFloat() { $('#edFloat')?.remove(); }

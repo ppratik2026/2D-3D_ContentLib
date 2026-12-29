@@ -301,15 +301,16 @@ def floor_tiles(p, y0, col, line, wood=False):
         for i in range(14): p.line([(i * 0.08 - 0.05, 1.0), (0.1 + i * 0.065, y0)], line, 5)
         for yy in [y0 + (1 - y0) * 0.35, y0 + (1 - y0) * 0.7]: p.line([(0, yy), (1, yy)], line, 5)
 
-def window(p, x0, y0, x1, y1, sky='#bfe6f5', night=False, frame='#ffffff'):
+def window(p, x0, y0, x1, y1, sky='#bfe6f5', night=False, frame='#ffffff', cloud=True):
     p.rect(x0, y0, x1, y1, '#1c2440' if night else sky)
     if night: p.circ(x0 + (x1 - x0) * 0.7, y0 + (y1 - y0) * 0.3, 0.025, '#fff3b0', ol=False)
-    else: p.cloud(x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35, 0.45)
+    elif cloud: p.cloud(x0 + (x1 - x0) * 0.35, y0 + (y1 - y0) * 0.35, 0.45)
     p.line([((x0 + x1) / 2, y0), ((x0 + x1) / 2, y1)], frame, 14); p.line([(x0, (y0 + y1) / 2), (x1, (y0 + y1) / 2)], frame, 14); p.rect(x0, y0, x1, y1, None, ow=9)
 
+NT = False  # night copy: dark sky in the windows / outside
 def home_in():
     p = Pic('#f3dcc2'); p.rect(-0.01, 0.6, 1.01, 0.62, '#c99a6e', ol=False)
-    window(p, 0.08, 0.14, 0.3, 0.44); p.rect(0.05, 0.1, 0.08, 0.5, '#d9534f'); p.rect(0.3, 0.1, 0.33, 0.5, '#d9534f'); p.rect(0.04, 0.09, 0.34, 0.11, '#8a5a3c')
+    window(p, 0.08, 0.14, 0.3, 0.44, sky='#27315c' if NT else '#bfe6f5', night=NT); p.rect(0.05, 0.1, 0.08, 0.5, '#d9534f'); p.rect(0.3, 0.1, 0.33, 0.5, '#d9534f'); p.rect(0.04, 0.09, 0.34, 0.11, '#8a5a3c')
     # door
     p.rect(0.86, 0.22, 0.97, 0.8, '#8a5a3c'); p.rect(0.875, 0.25, 0.955, 0.5, '#9b6b4b', r=0.008, ol=False); p.rect(0.875, 0.53, 0.955, 0.77, '#9b6b4b', r=0.008, ol=False); p.circ(0.95, 0.53, 0.008, '#e8b923')
     # family photo + clock + TV
@@ -322,7 +323,7 @@ def home_in():
     plant(p, 0.62, 0.8, 1.1)
     floor_tiles(p, 0.84, '#e6d2b5', (210, 190, 160, 255)); p.ell(0.18, 0.88, 0.72, 0.98, '#d9a441', ol=False); p.ell(0.22, 0.9, 0.68, 0.96, '#e8b923', ol=False)
     p.rect(0.12, 0.6, 0.54, 0.8, None, r=0.03)
-    p.save('bg_flat_home', {'name': 'Flat: home living room', 'place': 'house_inside', 'time': 'day', 'indoor': True, 'tags': ['flat', 'home', 'house', 'ghar', 'living room', 'family'], 'groundNear': 0.97, 'groundFar': 0.86, 'heightNear': 0.62,
+    p.save('bg_flat_home' + ('_night' if NT else ''), {'name': 'Flat: home living room' + (' (night)' if NT else ''), 'twin': 'bg_flat_home' + ('' if NT else '_night'), 'place': 'house_inside', 'time': 'night' if NT else 'day', 'indoor': True, 'tags': ['flat', 'home', 'house', 'ghar', 'living room', 'family'], 'groundNear': 0.97, 'groundFar': 0.86, 'heightNear': 0.62,
         'seats': [{'type': 'seat', 'x': 0.25, 'y': 0.9}, {'type': 'seat', 'x': 0.41, 'y': 0.9}, {'type': 'door', 'x': 0.915, 'y': 0.86}]})
 
 def hut(p, x, y, w, h, wall='#e8c48f', roof='#c9a15a'):
@@ -531,8 +532,44 @@ def aangan():
     p.save('bg_flat_aangan', {'name': 'Flat: village house aangan (courtyard, charpai, chulha)', 'place': 'village_house_out', 'time': 'day', 'indoor': False, 'tags': ['flat', 'village', 'gaon', 'aangan', 'courtyard', 'ghar', 'charpai', 'stickman'], 'groundNear': 0.97, 'groundFar': 0.78, 'heightNear': 0.6,
         'seats': [{'type': 'seat', 'x': 0.43, 'y': 0.86}, {'type': 'seat', 'x': 0.55, 'y': 0.86}, {'type': 'door', 'x': 0.14, 'y': 0.76}]})
 
-ALL = [cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital, village_lane, khet, aangan]
+def kitchen():
+    p = Pic('#dcebdf'); p.rect(-0.01, 0.42, 1.01, 0.62, '#f6f1e4', ol=False)
+    for i in range(27): p.line([(i / 26, 0.42), (i / 26, 0.62)], '#d9d2bf', 4)
+    for y in (0.47, 0.52, 0.57): p.line([(0, y), (1, y)], '#d9d2bf', 4)
+    window(p, 0.42, 0.12, 0.6, 0.37, sky='#27315c' if NT else '#bfe6f5', night=NT); p.rect(0.4, 0.09, 0.62, 0.115, '#8a5a3c')
+    p.rect(0.06, 0.12, 0.34, 0.34, '#c98a55', r=0.006); [p.rect(0.07 + i * 0.09, 0.14, 0.15 + i * 0.09, 0.32, '#d99c66', r=0.006, ow=5) for i in range(3)]; [p.circ(0.143 + i * 0.09, 0.29, 0.007, '#f3e2b8', ow=4) for i in range(3)]
+    p.rect(0.66, 0.29, 0.84, 0.305, '#8a5a3c'); [(p.rect(0.672 + i * 0.033, 0.225, 0.696 + i * 0.033, 0.29, c, r=0.006, ow=5), p.rect(0.671 + i * 0.033, 0.212, 0.697 + i * 0.033, 0.228, '#b8bcc0', ow=4)) for i, c in enumerate(['#d9534f', '#e8b923', '#4fa37f', '#5aa5c9', '#d98a4f'])]
+    for i, r in enumerate([0.028, 0.034, 0.024]): p.line([(0.69 + i * 0.05, 0.305), (0.69 + i * 0.05, 0.35)], w=5); p.circ(0.69 + i * 0.05, 0.375, r, '#c9ced1', ow=5)
+    p.rect(0.87, 0.2, 0.985, 0.82, '#a9c8dc', r=0.015); p.line([(0.87, 0.42), (0.985, 0.42)]); p.rect(0.882, 0.33, 0.888, 0.4, '#5d6570', ow=3); p.rect(0.882, 0.45, 0.888, 0.55, '#5d6570', ow=3); p.rect(0.92, 0.27, 0.945, 0.3, '#e8b923', ow=4); p.rect(0.95, 0.24, 0.968, 0.27, '#d9534f', ow=4)
+    floor_tiles(p, 0.84, '#e9dcc6', (214, 198, 172, 255))
+    p.rect(0.03, 0.62, 0.84, 0.84, '#c98a55'); p.rect(0.02, 0.6, 0.85, 0.635, '#5b6068', r=0.006); [p.rect(0.045 + i * 0.133, 0.66, 0.165 + i * 0.133, 0.815, '#d99c66', r=0.006, ow=5) for i in range(6)]; [p.circ(0.152 + i * 0.133, 0.735, 0.008, '#f3e2b8', ow=4) for i in range(6)]
+    p.rect(0.16, 0.565, 0.32, 0.6, '#d5d9dc', r=0.006); [p.rect(x, 0.553, x + 0.05, 0.567, '#2b2b3a', ol=False) for x in (0.175, 0.255)]; p.poly([(0.17, 0.5), (0.235, 0.5), (0.225, 0.553), (0.18, 0.553)], '#4a4e57'); p.line([(0.235, 0.512), (0.275, 0.505)], w=12); p.rect(0.255, 0.49, 0.305, 0.553, '#c9ced1', r=0.006); p.rect(0.252, 0.478, 0.308, 0.492, '#b8bcc0', ow=5)
+    p.rect(0.46, 0.585, 0.6, 0.6, '#9aa1a8', ow=5); p.line([(0.53, 0.585), (0.53, 0.5), (0.56, 0.5), (0.56, 0.52)], '#7d848c', 14)
+    p.rect(0.66, 0.588, 0.76, 0.6, '#e3bd86', ow=5); p.circ(0.69, 0.57, 0.018, '#d9432f', ow=5); p.circ(0.715, 0.572, 0.016, '#d9432f', ow=5); p.ell(0.728, 0.565, 0.756, 0.588, '#5fae4a', ow=5)
+    p.save('bg_flat_kitchen' + ('_night' if NT else ''), {'name': 'Flat: home kitchen' + (' (night)' if NT else ''), 'twin': 'bg_flat_kitchen' + ('' if NT else '_night'), 'place': 'house_inside', 'time': 'night' if NT else 'day', 'indoor': True, 'tags': ['flat', 'kitchen', 'rasoi', 'cook', 'khaana'], 'groundNear': 0.97, 'groundFar': 0.875, 'heightNear': 0.62,
+        'seats': [{'type': 'stove', 'x': 0.35, 'y': 0.905, 'face': -1}]})
+
+def doorstep():
+    p = Pic('#1f2850' if NT else '#bfe3f2'); p.circ(0.9, 0.13, 0.045, '#f3efd8' if NT else '#ffd75e')
+    if not NT: p.cloud(0.78, 0.12, 0.8)
+    tree(p, 0.93, 0.78, 1.7)
+    p.rect(-0.01, 0.12, 0.82, 0.84, '#eccf9d'); p.poly([(-0.02, 0.13), (-0.02, 0.04), (0.86, 0.04), (0.88, 0.13)], '#c0583b'); [p.line([(x / 20, 0.04), (x / 20 + 0.004, 0.13)], '#a34630', 5) for x in range(0, 18)]
+    for x, y in [(0.05, 0.24), (0.3, 0.2), (0.76, 0.3), (0.08, 0.7), (0.33, 0.62), (0.74, 0.66)]: p.line([(x, y), (x + 0.03, y)], '#cfae78', 7); p.line([(x + 0.015, y + 0.02), (x + 0.045, y + 0.02)], '#cfae78', 7)
+    window(p, 0.1, 0.28, 0.29, 0.55, sky='#ffe2a3', cloud=False); [p.line([(0.1 + i * 0.038, 0.28), (0.1 + i * 0.038, 0.55)], w=6) for i in range(1, 5)]; p.rect(0.085, 0.55, 0.305, 0.575, '#b87a4a'); [p.circ(0.12 + i * 0.03, 0.545, 0.016, c, ow=4) for i, c in enumerate(['#d9432f', '#f0a93b', '#d9432f', '#e86a92', '#f0a93b', '#d9432f'])]
+    p.rect(0.47, 0.22, 0.67, 0.84, '#f3e6cc'); p.rect(0.485, 0.245, 0.655, 0.84, '#8a5a3c'); p.line([(0.57, 0.245), (0.57, 0.84)])
+    for x in (0.497, 0.582): p.rect(x, 0.28, x + 0.061, 0.5, '#9b6b4b', r=0.008, ow=5); p.rect(x, 0.55, x + 0.061, 0.79, '#9b6b4b', r=0.008, ow=5)
+    p.circ(0.56, 0.53, 0.011, '#e8b923', ow=4); p.circ(0.58, 0.53, 0.011, '#e8b923', ow=4); [p.poly([(0.485 + i * 0.0243, 0.245), (0.509 + i * 0.0243, 0.245), (0.497 + i * 0.0243, 0.285)], ['#e8912d', '#4fa14f'][i % 2], ow=4) for i in range(7)]
+    p.rect(0.7, 0.42, 0.72, 0.46, '#ffffff', r=0.004, ow=4); p.circ(0.71, 0.44, 0.007, '#d9432f', ow=3); p.rect(0.695, 0.25, 0.725, 0.31, '#ffd98a', r=0.006, ow=5); p.rect(0.69, 0.235, 0.73, 0.252, '#4a4e57', ow=4)
+    p.rect(-0.01, 0.84, 1.01, 1.01, '#d8c39c', ol=False); p.line([(0, 0.84), (1, 0.84)]); p.rect(0.42, 0.83, 0.72, 0.87, '#c9bba3'); p.rect(0.39, 0.87, 0.75, 0.905, '#b9aa90'); plant(p, 0.42, 0.86, 1.1); plant(p, 0.745, 0.86, 1.1); [bush(p, x, 0.85, 0.9) for x in (0.04, 0.33, 0.86)]
+    
+    if NT:
+        lay = Image.new('RGBA', (W, H), (18, 26, 74, 118)); d = ImageDraw.Draw(lay); d.rectangle([p.X(0.1), p.Y(0.28), p.X(0.29), p.Y(0.55)], fill=(0, 0, 0, 0)); d.rectangle([p.X(0.695), p.Y(0.25), p.X(0.725), p.Y(0.31)], fill=(0, 0, 0, 0)); p.im.alpha_composite(lay); p.glow(0.71, 0.3, 0.2, '#ffd98a', 60)
+    p.save('bg_flat_doorstep' + ('_night' if NT else ''), {'name': 'Flat: outside the front door' + (' (night)' if NT else ''), 'twin': 'bg_flat_doorstep' + ('' if NT else '_night'), 'place': 'house_out', 'time': 'night' if NT else 'day', 'indoor': False, 'tags': ['flat', 'doorstep', 'darwaza', 'door', 'gate', 'bahar'], 'groundNear': 0.97, 'groundFar': 0.885, 'heightNear': 0.62, 'seats': [{'type': 'doorside', 'x': 0.47, 'y': 0.925, 'face': 1}]})
+
+ALL = [kitchen, doorstep, cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital, village_lane, khet, aangan]
 only = sys.argv[2:]
 for f in ALL:
-    if not only or f.__name__ in only: f(); print('ok', f.__name__)
+    if not only or f.__name__ in only:
+        f(); print('ok', f.__name__)
+        if f in (kitchen, doorstep, home_in): NT = True; f(); NT = False; print('ok night')
 

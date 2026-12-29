@@ -1,0 +1,28 @@
+{
+  "id": "bg_flat_doorstep_night",
+  "file": "backgrounds/bg_flat_doorstep_night/image.jpg",
+  "name": "Flat: outside the front door (night)",
+  "twin": "bg_flat_doorstep",
+  "place": "house_out",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "doorstep",
+    "darwaza",
+    "door",
+    "gate",
+    "bahar"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.885,
+  "heightNear": 0.62,
+  "seats": [
+    {
+      "type": "doorside",
+      "x": 0.47,
+      "y": 0.925,
+      "face": 1
+    }
+  ]
+}

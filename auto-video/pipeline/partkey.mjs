@@ -9,6 +9,7 @@ import { transIn } from '../remotion/engine/camfx.js';
 const MARGIN = 0.4; // seconds: lines, shots and camera moves this close to a part are counted in it too (a transition cover is 0.35 s)
 const NO_PICTURE = new Set(['mix', 'voicesMap', 'voiceDir', 'subsPreset']); // sound / subtitles: added after the pictures
 const NO_PICTURE_EDITS = new Set(['music', 'mix', 'subs', 'subsOn']);
+const NO_PICTURE_FINISH = new Set(['loud', 'level', 'room', 'steps', 'lip', 'qc']); // v1.77 Finishing: sound settings do not change the pictures
 const num = (v) => v !== null && v !== '' && v !== undefined && Number.isFinite(+v);
 
 // parts: one per scene; short scenes are joined until a part is at least minSec long; nothing is longer than maxF frames
@@ -45,7 +46,7 @@ export function partSnapshot(tl, a, b, fps) {
     if (NO_PICTURE.has(k)) continue;
     if (k === 'scenes') snap.scenes = S.filter((s, i) => scIdx.has(idx(s, i)));
     else if (k === 'lines') snap.lines = (v || []).filter((l) => (num(l.scene) && scIdx.has(+l.scene)) || (+l.start < t1 && +l.end > t0)).map((l) => { const { file, ...r } = l; return r; });
-    else if (k === 'edits') { const e = {}; for (const [ek, ev] of Object.entries(v || {})) if (!NO_PICTURE_EDITS.has(ek)) { const f = filt(ev, scIdx, t0, t1); if (f && typeof f === 'object' && !Object.keys(f).length) continue; /* an empty edit is the same as none */ e[ek] = f; } snap.edits = e; }
+    else if (k === 'edits') { const e = {}; for (const [ek, ev] of Object.entries(v || {})) if (!NO_PICTURE_EDITS.has(ek)) { const f = ek === 'finish' && ev ? Object.fromEntries(Object.entries(ev).filter(([q]) => !NO_PICTURE_FINISH.has(q))) : filt(ev, scIdx, t0, t1); if (f && typeof f === 'object' && !Object.keys(f).length) continue; /* an empty edit is the same as none */ e[ek] = f; } snap.edits = e; }
     else snap[k] = filt(v, scIdx, t0, t1);
   }
   snap.__range = [a, b];

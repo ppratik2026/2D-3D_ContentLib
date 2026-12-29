@@ -83,6 +83,8 @@ export const LOCATIONS = {
   street:  'city street at the front of a small café/shop, road and footpath',
   cafe:    'inside a cosy café: round table with two chairs, counter',
   home:    'living room of a house: sofa, TV, rug, window, lamp',
+  kitchen: 'home kitchen: stove, counter, fridge, shelves (for every cooking scene)',
+  doorstep: 'outside the closed front door of a house: porch, door, window (for knocking / arriving)',
   office:  'office: desks with computers, chairs, whiteboard',
   park:    'public park: grass, trees, a bench, a path, lamp posts',
   police:  'police station room: desk, chairs, evidence board, cabinets',

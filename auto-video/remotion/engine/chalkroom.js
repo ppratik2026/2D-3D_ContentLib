@@ -243,7 +243,7 @@ export function liveRoom(L, baseImg, w = 1280, h = 720) {
 // events: the scene's story actions ({ kind: 'gesture', name, t0, t1 }); the switch is pressed a little after the gesture starts
 export const ROOM_ACTS = ['tv_on', 'tv_off', 'lights_off', 'lights_on', 'fan_on', 'fan_off', 'fridge_open', 'fridge_close'];
 // v1.54.61 a story action done AT a thing in the room: the person walks there first (only if the room has that thing)
-export const PROP_PLACE = { fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
+export const PROP_PLACE = { knock: 'doorside', fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
 export const pressAt = (e) => e.t0 + Math.min(0.55, (e.t1 - e.t0) * 0.45);
 export function roomSwitches(L, events) { const items = L?.items || []; const S = { tv: [], lights: [], fan: [], fridge: [], stove: [] }; const init = { tv: items.some((it) => it.k === 'tv' && it.on) ? 1 : 0, lights: 1, fan: items.some((it) => it.k === 'fan') && !items.some((it) => it.k === 'fan' && it.on === false) ? 1 : 0 };
   for (const e of events || []) { if (e.kind !== 'gesture') continue; if (e.name === 'fridge_open') { S.fridge.push([pressAt(e), 1]); if (!(events || []).some((x) => x.name === 'fridge_close' && x.t0 > e.t0)) S.fridge.push([e.t1 + 0.6, 0]); continue; } if (e.name === 'fridge_close') { S.fridge.push([pressAt(e), 0]); continue; }

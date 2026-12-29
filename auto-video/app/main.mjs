@@ -1,5 +1,6 @@
 // Auto Video Studio — Electron main process.
 // Data lives in Documents\AutoVideo (Videos\, data\ for models/voices/characters, settings.json, queue.json).
+import { qcLine } from '../pipeline/qc.mjs';
 import { app, BrowserWindow, ipcMain, protocol, net, dialog, shell, safeStorage, powerSaveBlocker } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -155,7 +156,7 @@ async function pump() {
   const s = readSettings();
   try {
     const chain = job.opts.storyJson || job.opts.demo ? [] : job.opts.testChain || await buildChain(job.opts.storyAI); /* testChain: dev tests only */
-    const r = await trackLive(job.id, makeVideo({ ...job.opts, id: job.id, chain, ffmpegPath, renderer: s.renderer, concurrency: s.concurrency, renderFn: s.renderer === 'remotion' ? null : segmentedRender },
+    const r = await trackLive(job.id, makeVideo({ ...job.opts, id: job.id, chain, ffmpegPath, renderer: s.renderer, concurrency: s.concurrency, renderFn: s.renderer === 'remotion' ? null : segmentedRender, headsFn: s.renderer === 'remotion' ? null : async ({ tl, times, out, signal }) => (await chromeRender({ tl, out, heads: times, signal, onProgress: () => {} }))?.heads || [] },
       (e) => { Object.assign(job, { step: e.step, msg: e.msg, elapsed: e.elapsed }); if (e.progress != null) job.progress = e.progress; if (e.eta != null) job.eta = e.eta; if (e.estimate) job.estimate = e.estimate; if (e.title) job.title = e.title; if (e.duration) job.duration = e.duration;
         if (e.stage && job.stages[e.stage.name]) { const i = STAGES.indexOf(e.stage.name); STAGES.forEach((k, j) => { if (j < i) job.stages[k].state = 'done'; });
           Object.assign(job.stages[e.stage.name], { state: e.stage.total && e.stage.done >= e.stage.total ? 'done' : 'active', done: e.stage.done, total: e.stage.total, label: e.stage.label }); }
@@ -166,7 +167,7 @@ async function pump() {
     if (r.edit) { Object.assign(job, { status: 'edit', title: r.story.title, msg: 'Ready to edit — open the editor', progress: 0 }); job.stages.story.state = job.stages.voice.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     if (r.review) { Object.assign(job, { status: 'review', plan: r.plan, story: r.story, title: r.story.title, msg: 'Plan ready — check characters, backgrounds and props', progress: 0 }); job.stages.story.state = 'done'; running = null; abort = null; broadcast(true); pump(); return; }
     STAGES.forEach((k) => (job.stages[k].state = 'done'));
-    Object.assign(job, { status: 'done', folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
+    Object.assign(job, { status: 'done', qc: r.qc ? { line: qcLine(r.qc), n: r.qc.issues.length } : null, folder: r.folder, file: r.file, title: r.story.title, progress: 1, finished: Date.now(), elapsed: (Date.now() - job.started) / 1000 });
     try { const T = JSON.parse(fs.readFileSync(path.join(r.folder, 'timeline.json'), 'utf8')); if (T.edits?.render?.vertical) { const only = T.edits.render.shape === '9:16'; job.status = 'running'; job.msg = 'Making the 9:16 video…'; broadcast(true); let lastB = 0; const vr = await verticalOrCopy(r.folder, (p, label) => { job.progress = p; job.msg = `${label || 'Making the 9:16 video'} ${Math.round(p * 100)}%`; if (Date.now() - lastB > 1000) { lastB = Date.now(); broadcast(); } }); job.status = 'done'; job.progress = 1;
       try { fs.writeFileSync(path.join(r.folder, 'shape.json'), JSON.stringify({ shape: only ? '9:16' : 'both' })); } catch {} if (typeof vr === 'string') putVertTop(r.folder, vr); if (only && typeof vr === 'string') { job.file16 = job.file; job.file = path.join(r.folder, 'final_9x16.mp4'); job.msg = 'Done — ▯ 9:16 video'; } else job.msg = 'Done — ▭ 16:9 + ▯ 9:16 videos'; } } catch (e) { job.msg = '⚠ 9:16 copy failed: ' + String(e.message || e).slice(0, 160); } /* v1.54.62 16:9 and 9:16 from one render */
   } catch (e) {
@@ -190,7 +191,7 @@ ipcMain.on('render:progress', (e, f, n, secs) => sessions.get(e.sender.id)?.prog
 ipcMain.on('render:done', (e, info) => sessions.get(e.sender.id)?.done(info));
 ipcMain.on('render:note', (e, m) => sessions.get(e.sender.id)?.note(m));
 ipcMain.on('render:fail', (e, msg) => sessions.get(e.sender.id)?.fail(msg));
-function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null, soft = false, vert = null }) {
+function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal, only = null, range = null, track = null, heads = null, soft = false, vert = null }) {
   return new Promise((resolve, reject) => {
     /* v1.54.63 watchdog: the hidden page must report something at least every 2 minutes (5 while loading); otherwise it is stopped with a clear reason instead of hanging for ever */
     let doing = 'opening the render page', lastFrame = null, beat = Date.now(), loaded = false; const dog = setInterval(() => { const lim = loaded ? 120e3 : 300e3; if (Date.now() - beat > lim) { const er = new Error(`Render stuck: nothing happened for ${Math.round(lim / 60e3)} min while ${doing}${lastFrame != null ? ' (frame ' + lastFrame + ')' : ''}`); er.stuck = true; end(er); } }, 5000);
@@ -201,12 +202,12 @@ function chromeRender({ tl, mixFile, out, onProgress, onSave = () => {}, signal,
     win.webContents.on('render-process-gone', (_e, d) => end(new Error('Renderer crashed: ' + d.reason)));
     win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) console.log('[render]', msg); });
     sessions.set(id, {
-      ready: () => { beat = Date.now(); doing = 'starting'; win.webContents.send('render:job', { tl, only, range, track, soft, vert }); },
+      ready: () => { beat = Date.now(); doing = 'starting'; win.webContents.send('render:job', { tl, only, range, track, heads, soft, vert }); },
       note: (m) => { beat = Date.now(); doing = String(m).slice(0, 120); },
       chunk: (pos, data) => { const b = Buffer.from(data.buffer || data, data.byteOffset || 0, data.byteLength); fs.writeSync(fd, b, 0, b.length, pos); },
       progress: (f, n, secs) => { beat = Date.now(); loaded = true; doing = 'drawing the frames'; lastFrame = (range ? range[0] : 0) + f; onProgress(f / n, f, secs); },
       fail: (msg) => { const er = new Error(msg); er.stuck = /ENCODER_STUCK/.test(msg); end(er); },
-      done: async (info) => { beat = Date.now(); loaded = true; doing = 'saving'; if (only || track) { if (track) fs.rmSync(tmp, { force: true }); return end(null, info); } try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
+      done: async (info) => { beat = Date.now(); loaded = true; doing = 'saving'; if (only || track || heads) { if (track || heads) fs.rmSync(tmp, { force: true }); return end(null, info); } try { fs.closeSync(fd); } catch {} if (!mixFile) { fs.renameSync(tmp, out); return end(null, info); } /* a part without sound */ onSave();
         try { await ffmpeg(['-y', '-i', tmp, '-i', mixFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]); fs.rmSync(tmp, { force: true }); end(null, info); }
         catch (e) { end(e); } },
     });
@@ -270,7 +271,7 @@ function libraryList() {
     let story = {}; try { story = JSON.parse(fs.readFileSync(path.join(OUTPUT, d, 'story.json'), 'utf8')); } catch {}
     const st = fs.statSync(path.join(OUTPUT, d, 'final.mp4'));
     let vert = null, shape = '16:9'; try { const sd = path.join(OUTPUT, d, 'shorts'); const vf = fs.existsSync(sd) ? fs.readdirSync(sd).find((f) => /^vertical_full.*\.mp4$/.test(f)) : null; if (vf) { vert = `av://videos/${encodeURIComponent(d)}/shorts/${encodeURIComponent(vf)}`; shape = 'both'; try { shape = JSON.parse(fs.readFileSync(path.join(OUTPUT, d, 'shape.json'), 'utf8')).shape || shape; } catch {} } } catch {} /* v1.54.65 the 9:16 copy of the whole video */
-    return { vertical: vert, shape, dir: d, title: story.title || d, category: story.category, created: st.mtimeMs, sizeMB: +(st.size / 1e6).toFixed(1), video: `av://videos/${encodeURIComponent(d)}/final.mp4` };
+    let qc = null; try { const q = JSON.parse(fs.readFileSync(path.join(OUTPUT, d, 'check.json'), 'utf8')); qc = { line: qcLine(q), n: q.issues.length }; } catch {} return { qc, vertical: vert, shape, dir: d, title: story.title || d, category: story.category, created: st.mtimeMs, sizeMB: +(st.size / 1e6).toFixed(1), video: `av://videos/${encodeURIComponent(d)}/final.mp4` };
   }).sort((a, b) => b.created - a.created);
 }
 // "Paste from Gemini app" for Prompt Studio: the prompt goes to the window, the user pastes Gemini's answer back
@@ -325,7 +326,7 @@ async function reeditFrom(src, story, tl, subsJ) { story = JSON.parse(JSON.strin
     const bo = tl.buildOpts || {}; const category = bo.category || story.category || (path.basename(src).match(/^\d{4}(?:-\d\d){5}_([a-z]+)/) || [])[1] || 'drama';
     story.title = String(story.title || 'My film').replace(/( \(edit \d+\))?$/, (m) => ` (edit ${(+(m.match(/\d+/) || [1])[0]) + 1})`);
     return H['queue:add']({ manualStory: story, category, minutes: Math.max(0.5, Math.round((tl.duration || 60) / 6) / 10), count: 1, style: bo.style || 'flat2d', look: bo.look || 'auto', subs: bo.subs || 'auto', subsOn: subsJ ? !subsJ.style?.off : undefined, language: bo.language || tl.bubbleLang || 'hinglish', edit: true, review: false, start: true,
-      restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src) } });}
+      restore: { edits: tl.edits || null, mix, cast: tl.cast || null, voicesMap: tl.voicesMap || null, from: path.basename(src), qc: (() => { try { return JSON.parse(fs.readFileSync(path.join(src, 'check.json'), 'utf8')); } catch { return null; } })() } });}
 const H = {
   options: () => ({ categories: CATEGORIES, moods: MUSIC_MOODS, styles: Object.fromEntries(Object.entries(STYLES).filter(([k]) => k !== 'stick2d2')) /* v1.56.2 one Stickman style; old stick2d2 projects still render */, looks: LOOKS, subs: SUBTITLE_STYLES, englishReady: englishReady() }),
   'story:cast': async (o, e) => { const chain = await buildChain(o.storyAI); if (!chain.length) return { ok: false, msg: 'Add a story AI key in Settings → Story AI first.' };
@@ -340,7 +341,7 @@ const H = {
     const work = edWork(id); const tl = JSON.parse(fs.readFileSync(path.join(work, 'edit_timeline.json'), 'utf8')); const style = j.opts.style; const tag = style === 'bean2d' ? 'bean' : (style === 'flat2d' || style === 'stick2d' || style === 'stick2d2') ? 'flat' : null;
     { const lib = new Map(castLib.listCast().map((c) => [c.id, c])); for (const c of tl.story.characters) { const sv = c.castId && lib.get(c.castId); if (!sv) continue; if (sv.look_style) c.look_style = sv.look_style; else delete c.look_style; } } /* v1.54.3 "Always a Bean" set in the library shows in videos made before */
     const all = bgs.listBackgrounds().map((b) => ({ ...b, url: 'av://data/' + b.file.split('/').map(encodeURIComponent).join('/'), tag: (b.tags || []).includes('bean') ? 'bean' : (b.tags || []).includes('flat') ? 'flat' : null }));
-    return { tl, audio: `av://data/jobs/${encodeURIComponent(id)}/mix.wav?${Date.now()}`, backgrounds: all.filter((b) => b.tag === tag).concat(all.filter((b) => b.tag !== tag)), moods: MUSIC_MOODS, mood: CATEGORIES[j.opts.category]?.mood || 'drama' }; },
+    return { tl, qc: j.opts.restore?.qc || null, audio: `av://data/jobs/${encodeURIComponent(id)}/mix.wav?${Date.now()}`, backgrounds: all.filter((b) => b.tag === tag).concat(all.filter((b) => b.tag !== tag)), moods: MUSIC_MOODS, mood: CATEGORIES[j.opts.category]?.mood || 'drama' }; },
   'editor:save': (o) => { edSave(o.id, o.tl); if (o.snap) edSnap(o.id, o.tl, o.force); return true; },
   'editor:history': (id) => { const d = path.join(edWork(id), 'history'); if (!fs.existsSync(d)) return []; return fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort().reverse().map((f) => { try { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); return { file: f, when: j.when, n: j.n || 0 }; } catch { return null; } }).filter(Boolean); },
   'editor:snapGet': (o) => { const f = path.join(edWork(o.id), 'history', path.basename(String(o.file))); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; },

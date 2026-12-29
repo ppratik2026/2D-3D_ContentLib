@@ -1,3 +1,4 @@
+import { lufs, toLoudness } from './loudness.mjs';
 import fs from 'fs';
 import path from 'path';
 // Step 4: background music (by category mood), ambience (by location), sound effects and dialogue,
@@ -86,8 +87,8 @@ function ambience(loc, tod, dur) {
   const w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = noise();
   if (loc === 'street') { lowpass(w, 0.02); for (let i = 0; i < n; i++) o[i] = w[i] * 3; for (let t = 1 + rnd() * 3; t < dur; t += 5 + rnd() * 6) { const car = new Float32Array(Math.floor(3 * SR)); for (let i = 0; i < car.length; i++) car[i] = noise() * Math.sin(Math.PI * i / car.length); lowpass(car, 0.05); add(o, car, t, 2.2); } }
   else if (loc === 'cafe' || loc === 'office' || loc === 'classroom' || loc === 'police') { const a = lowpass(Float32Array.from(w), 0.09), b = lowpass(Float32Array.from(w), 0.012); for (let i = 0; i < n; i++) o[i] = (a[i] - b[i]) * (loc === 'cafe' ? 2.2 : 1.2) * (0.7 + 0.3 * Math.sin(i / SR * 0.4)); if (loc === 'cafe') for (let t = 2 + rnd() * 4; t < dur; t += 4 + rnd() * 6) add(o, tone(2200 + rnd() * 900, 0.4, { type: 'bell', decay: 12 }), t, 0.05); }
-  else if (loc === 'home') { lowpass(w, 0.01); for (let i = 0; i < n; i++) o[i] = w[i] * 0.8; for (let t = 0; t < dur; t += 1) add(o, tone(1800, 0.03, { decay: 80 }), t, 0.02); }
-  else if (loc === 'park' || loc === 'forest') { lowpass(w, 0.03); for (let i = 0; i < n; i++) o[i] = w[i] * 1.6 * (0.6 + 0.4 * Math.sin(i / SR * 0.25));
+  else if (loc === 'home' || loc === 'kitchen') { lowpass(w, 0.01); for (let i = 0; i < n; i++) o[i] = w[i] * 0.8; for (let t = 0; t < dur; t += 1) add(o, tone(1800, 0.03, { decay: 80 }), t, 0.02); }
+  else if (loc === 'park' || loc === 'forest' || loc === 'doorstep') { lowpass(w, 0.03); for (let i = 0; i < n; i++) o[i] = w[i] * 1.6 * (0.6 + 0.4 * Math.sin(i / SR * 0.25));
     if (tod === 'night') { for (let t = 0; t < dur; t += 0.9 + rnd() * 0.5) for (let k = 0; k < 3; k++) add(o, tone(4300, 0.05, { decay: 40 }), t + k * 0.07, 0.02); }
     else for (let t = 1; t < dur; t += 2 + rnd() * 4) for (let k = 0; k < 3; k++) add(o, tone(2600 + rnd() * 1800, 0.12, { decay: 25 }), t + k * 0.13, 0.03); }
   else if (loc === 'alley') { lowpass(w, 0.008); for (let i = 0; i < n; i++) o[i] = w[i] * 2.5; for (let t = 3; t < dur; t += 6 + rnd() * 8) add(o, tone(900, 0.25, { decay: 15 }), t, 0.03); }
@@ -102,7 +103,7 @@ function owl() { const o = new Float32Array(Math.floor(1.6 * SR)); for (const [s
 function heartbeat() { const o = new Float32Array(Math.floor(1.6 * SR)); for (const s of [0, 0.28, 0.8, 1.08]) add(o, tone(55, 0.25, { attack: 0.005, decay: 18, harm: 0.8 }), s, 0.9); return o; }
 function crickets(dur) { const o = new Float32Array(Math.ceil(dur * SR)); for (let t = 0; t < dur; t += 0.7 + rnd() * 0.5) for (let k = 0; k < 4; k++) add(o, tone(4300 + rnd() * 300, 0.04, { decay: 50 }), t + k * 0.06, 0.03); return o; }
 function birds(dur) { const o = new Float32Array(Math.ceil(dur * SR)); for (let t = 1; t < dur; t += 2 + rnd() * 4) for (let k = 0; k < 3; k++) add(o, tone(2600 + rnd() * 1800, 0.12, { decay: 25 }), t + k * 0.13, 0.03); return o; }
-const PLACE_AMB = { village_street: 'village', village_house_out: 'village', field: 'village', temple: 'village', river: 'village', forest: 'forest', haunted: 'haunted', graveyard: 'haunted', road_night: 'haunted',
+const PLACE_AMB = { house_out: 'village', kitchen: 'home', village_street: 'village', village_house_out: 'village', field: 'village', temple: 'village', river: 'village', forest: 'forest', haunted: 'haunted', graveyard: 'haunted', road_night: 'haunted',
   market: 'street', city_street: 'street', railway: 'street', house_inside: 'home', rich_house: 'home', police: 'office', office: 'office', school: 'office', hospital: 'office', cafe: 'cafe', palace: 'office',
   jail: 'haunted', court: 'office', lab: 'office', bank: 'office', restaurant: 'cafe', hotel: 'home', shop: 'street', highway: 'street', lane: 'street', bus_stand: 'street', college: 'office', village_inside: 'home' };
 function stageAmbience(kind, night, dur) {
@@ -224,7 +225,7 @@ function popSnd() { const n = Math.floor(0.12 * SR), o = new Float32Array(n); fo
 // tl.mix (timeline editor): { voice, music, sfx: volumes 0..1.5 (0 = mute), mutedLines: [line ids], lineVol: {id: v}, mood, musicWav: file, musicFrom, sceneMusic: {i: wav or "none"}, sfxList: [{t, gen or file, vol}] }
 export function mixAll(tl, mood, outFile) {
   const dur = tl.duration, n = Math.ceil(dur * SR), mix = new Float32Array(n); const MX = tl.mix || {}; const vol = (k) => (MX[k] == null ? 1 : Math.max(0, Math.min(1.5, Number(MX[k]))));
-  if (MX.mood) mood = MX.mood;
+  if (MX.mood) mood = MX.mood; const FIN = tl.edits?.finish || {}; const LIP = Math.max(-0.3, Math.min(0.3, (Number(FIN.lip) || 0) / 1000)); /* v1.77 the Finishing panel */
   // dialogue + duck curve
   const duck = new Float32Array(n).fill(1);
   for (const l of tl.lines) {
@@ -232,7 +233,8 @@ export function mixAll(tl, mood, outFile) {
     const ratio = w.rate / SR; const s = new Float32Array(Math.floor(w.samples.length / ratio));
     for (let i = 0; i < s.length; i++) s[i] = w.samples[Math.floor(i * ratio)];
     if ((MX.mutedLines || []).includes(l.id)) continue;
-    add(mix, s, l.start, 0.95 * vol('voice') * (MX.lineVol?.[l.id] ?? 1));
+    const even = FIN.level === false ? 1 : (() => { const L = lufs(s, SR); return Number.isFinite(L) ? Math.max(0.4, Math.min(4, Math.pow(10, (-20 - L) / 20))) : 1; })(); /* v1.77 every voice equally loud */
+    add(mix, s, l.start + LIP, 0.95 * even * vol('voice') * (MX.lineVol?.[l.id] ?? 1));
     const a = Math.floor((l.start - 0.25) * SR), b = Math.floor((l.end + 0.35) * SR);
     for (let i = Math.max(0, a); i < Math.min(n, b); i++) duck[i] = 0.32;
   }
@@ -345,7 +347,7 @@ export function mixAll(tl, mood, outFile) {
   const GEN = { door: () => door(), knock: () => knockSnd(), thud: () => thud(), whoosh: () => whoosh(), sting: () => sting(), slap: () => slapSnd(), boom: () => boom(), bark: () => bark(), meow: () => meow(), cheer: () => cheer(3), clank: () => clank(), gavel: () => gavel(), click: () => metalClick(), screech: () => screech(), brake: () => brake(), cardoor: () => carDoor(true), heartbeat: () => heartbeat(), step: () => step(), thunder: () => thunder(), bell: () => templeBell(2), boing: () => boing(), dhandhan: () => dhanDhan(), laugh: () => laughTrack(2.4), ding: () => ding(), crickets: () => scale(crickets(3), 0.45), wahwah: () => wahWah(), tadaa: () => scale(tadaa(), 0.8), pop: () => popSnd(), alarm: (d) => alarmSnd(d || 4), hum: (d) => humSnd(d || 6), paper: () => paperSnd(), hit: () => tenseHit(), scratch: () => scratchSnd(), slide: () => slideWhistle(true), slidedown: () => slideWhistle(false) };
   for (const c of tl.cues || []) if (c.kind === 'gen' && GEN[c.name]) add(mix, GEN[c.name](c.dur), c.t, c.gain || 0.85); // [SFX: …] from the script
   for (const x of MX.sfxList || []) { let buf = null; if (x.gen && GEN[x.gen]) buf = GEN[x.gen](); else if (x.file) { try { const w = readWav(x.file); const r = w.rate / SR; buf = new Float32Array(Math.floor(w.samples.length / r)); for (let i = 0; i < buf.length; i++) buf[i] = w.samples[Math.floor(i * r)]; } catch {} } if (buf) add(mix, buf, x.t, 0.8 * (Number(x.vol) || 1)); }
-  for (const sc of tl.scenes) { const place = tl.backgrounds?.[sc.background]?.place; const a = place ? stageAmbience(PLACE_AMB[place] || 'street', sc.time_of_day === 'night', sc.end - sc.start + 0.6) : ambience(sc.location, sc.time_of_day, sc.end - sc.start + 0.6); for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] *= 0.18 * Math.min(1, t / 0.6, (a.length / SR - t) / 0.6); } add(mix, a, sc.start - 0.3); }
+  const roomTone = (g) => { for (const sc of tl.scenes) { const place = tl.backgrounds?.[sc.background]?.place; const a = place ? stageAmbience(PLACE_AMB[place] || 'street', sc.time_of_day === 'night', sc.end - sc.start + 0.6) : ambience(sc.location, sc.time_of_day, sc.end - sc.start + 0.6); for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] *= 0.18 * g * Math.min(1, t / 0.6, (a.length / SR - t) / 0.6); } add(mix, a, sc.start - 0.3); } }; if (!clean) roomTone(1);
   // v1.31 footsteps for the editor's own walks (timed by walking style), volume from Life & motion
   const FOOT = Math.max(0, Number(tl.edits?.life?.foot ?? 1)); { const GAP = { sneak: [0.75, 0.35], march: [0.42, 1.4], angry: [0.42, 1.4], tired: [0.62, 0.8], skip: [0.36, 1], happy: [0.45, 1], robot: [0.5, 1.2], brisk: [0.4, 1.1], stroll: [0.6, 0.8], limp: [0.7, 1] };
     if (FOOT > 0) for (const w of tl.edits?.walks || []) { const sc = tl.scenes[w.scene]; if (!sc) continue; const t0 = sc.start + (Number(w.at) || 0), t1 = t0 + Math.max(0.4, Number(w.dur) || 2); const [g, v] = w.run ? [0.3, 1.3] : GAP[w.style] || [0.52, 1]; for (let t = t0 + 0.1; t < t1 - 0.05; t += g) add(mix, step(), t, 0.32 * v * FOOT); } }
@@ -392,8 +394,11 @@ export function mixAll(tl, mood, outFile) {
   }
   if (clean) { mix.set(pre); for (const c of tl.cues || []) if (c.kind === 'gen' && GEN[c.name]) add(mix, GEN[c.name](c.dur), c.t, c.gain || 0.85);
     for (const x of MX.sfxList || []) { let buf = null; if (x.gen && GEN[x.gen]) buf = GEN[x.gen](); else if (x.file) { try { const w = readWav(x.file); const r = w.rate / SR; buf = new Float32Array(Math.floor(w.samples.length / r)); for (let i = 0; i < buf.length; i++) buf[i] = w.samples[Math.floor(i * r)]; } catch {} } if (buf) add(mix, buf, x.t, 0.8 * (Number(x.vol) || 1)); } }
+  /* v1.77 Finishing panel: a soft room / street sound and footsteps also with clean sound, so no part of the video is dead silent */
+  if (clean) { const RT = Math.max(0, Math.min(2, Number(FIN.room) || 0)), ST = Math.max(0, Math.min(2, Number(FIN.steps) || 0)); if (RT > 0) { roomTone(RT * 0.8); const h = new Float32Array(n); let y = 0; for (let i = 0; i < n; i++) { y += 0.02 * (noise() - y); h[i] = y; } add(mix, h, 0, 0.035 * RT); }
+    if (ST > 0) for (const c of tl.cues || []) { const gap = { walk: 0.52, run: 0.3, chase_foot: 0.16 }[c.kind]; if (gap) for (let t = c.t; t < c.t1; t += gap) add(mix, step(), t, (c.kind === 'walk' ? 0.34 : 0.45) * ST); if (c.kind === 'door' && !/^(street|park|forest|alley)$/.test(c.location || '')) add(mix, door(), c.t, 0.35 * ST); } }
   if (base) for (let i = 0; i < n; i++) mix[i] = base[i] + (mix[i] - base[i]) * fvol;
-  let m = 1e-6; for (const v of mix) m = Math.max(m, Math.abs(v)); const g = Math.min(1, 0.9 / m); for (let i = 0; i < n; i++) mix[i] *= g;
+  let m = 1e-6; for (const v of mix) m = Math.max(m, Math.abs(v)); const LD = FIN.loud == null ? -14 : Number(FIN.loud); /* -14 = YouTube, 0 = as it is */ if (LD < 0) toLoudness(mix, SR, LD); else { const g = Math.min(1, 0.9 / m); for (let i = 0; i < n; i++) mix[i] *= g; }
   writeWav(outFile, [mix], SR);
 }
 

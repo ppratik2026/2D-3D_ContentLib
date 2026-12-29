@@ -8,6 +8,7 @@ import { CATEGORIES, STYLES, LOOKS, SUBTITLE_STYLES } from './config.mjs';
 import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
 import { castVoices, speakAll, voiceKinds } from './tts.mjs';
+import { senseScenes } from './scenesense.mjs';
 import { writeWav } from './wav.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
 import { adaptStory, keepCast } from './story.mjs';
@@ -86,6 +87,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
       actors: actorsFor(style).map((a) => ({ id: a.id, gender: a.gender, age: a.age, tags: a.tags })), onLog: (m) => step('story', m), onProgress: (d, n, label) => stage('story', d, n, label) });
   }
   check();
+  if (!opts.approved && !opts.demo && !opts.manualStory && opts.sense !== false) { try { senseScenes(story, { stage: isStage, bean: style === 'bean2d', backgrounds: isStage ? listBackgrounds().filter((b) => !b.tall) : [], log: (m) => step('story', m) }); } catch (e) { step('story', '⚠ ' + e.message); } } /* v1.77 dark / outside the door / kitchen */
   story.category = category;
   const actorStyle = isStage ? 'toon' : style;
   const cast = assignActors(story.characters, actorStyle);
@@ -144,6 +146,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   if (tl.story?.sceneProps?.length && !opts.restore) { seedProps(); tl.edits = { ...(tl.edits || {}), props: [...(tl.edits?.props || []), ...tl.story.sceneProps.map(({ auto, ...p }) => p)] }; step('voice', `Scene objects from the script: ${[...new Set(tl.story.sceneProps.map((p) => p.name))].join(', ')}`); } /* v1.54.32 */
   if (story?.tallBy && opts.shape === '9:16') { const T = {}; for (const [i, id] of Object.entries(story.tallBy)) { const sc = tl.scenes[+i]; if (sc) T[sc.index ?? +i] = id; } tl.edits = { ...(tl.edits || {}), bgTall: { ...(tl.edits?.bgTall || {}), ...T } }; step('voice', `Tall 9:16 pictures in ${Object.keys(T).length} scene(s)`); }
   if (opts.shape === 'both' || opts.shape === '9:16') tl.edits = { ...(tl.edits || {}), render: { ...(tl.edits?.render || {}), vertical: true, shape: opts.shape } }; /* v1.54.65 the video shape chosen when the story was made: 16:9, 9:16 or both */
+  if (!opts.restore) tl.edits = { ...(tl.edits || {}), finish: { room: 1, steps: 1, ...(tl.edits?.finish || {}) } }; /* v1.77 new videos: soft room sound + footsteps (✨ Finishing in the editor changes it) */
   if (opts.autoCamOff) tl.edits = { ...(tl.edits || {}), autoCam: false }; /* v1.53 Make it yourself: no automatic zooms — only the camera you add */
   tl.mix = { ...(tl.mix || {}), bgOn: opts.bgMusic === 'auto' || opts.bgMusic === 'lib' || !!opts.musicLib }; /* v1.50 no background music unless you chose it */
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }
@@ -180,6 +183,9 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   await applySubs({ ffmpegPath: opts.ffmpegPath || (await import('ffmpeg-static')).default, folder: work, lines: linesFromTimeline(clean), style: subStyle, W: WIDTH, H: HEIGHT, duration: clean.duration,
     onProgress: (p) => stage('save', Math.round(p * 100), 100, `Adding subtitles ${Math.round(p * 100)}%`) });
   if (opts.brand) { stage('save', 0, 100, 'Adding your logo / intro / outro'); try { await applyBrand({ ffmpegPath: opts.ffmpegPath || (await import('ffmpeg-static')).default, file: path.join(work, 'final.mp4'), brand: opts.brand, duration: clean.duration, onProgress: (p) => stage('save', Math.round(p * 100), 100, `Branding ${Math.round(p * 100)}%`) }); fs.writeFileSync(path.join(work, 'brand.json'), JSON.stringify(opts.brand)); } catch (e) { step('save', '⚠ Branding skipped: ' + e.message.slice(0, 200)); } }
+  let qc = null; if (clean.edits?.finish?.qc !== false) { try { stage('save', 99, 100, 'Checking the finished video'); const { checkMp4, headTimes, qcLine } = await import('./qc.mjs'); let heads = []; const times = headTimes(clean);
+    if (opts.headsFn && times.length) { try { heads = await opts.headsFn({ tl: clean, times, out: path.join(work, 'heads.mp4'), signal }); } catch (e) { console.warn('head check:', e.message); } }
+    qc = await checkMp4({ ffmpegPath: opts.ffmpegPath || (await import('ffmpeg-static')).default, file: path.join(work, 'final.mp4'), tl: clean, heads, names: Object.fromEntries((story.characters || []).map((c) => [c.id, c.name])) }); fs.writeFileSync(path.join(work, 'check.json'), JSON.stringify(qc, null, 2)); step('save', qcLine(qc)); } catch (e) { step('save', '⚠ The finished video could not be checked: ' + String(e.message || e).slice(0, 160)); } check(); } /* v1.77 */
   stage('save', 1, 1, 'Saved');
   fs.rmSync(pubDir, { recursive: true, force: true }); fs.rmSync(path.join(work, 'voice'), { recursive: true, force: true }); fs.rmSync(path.join(work, 'render_ready.json'), { force: true }); fs.rmSync(path.join(work, 'edit_timeline.json'), { force: true });
   // final folder: Videos/<date>_<category>_<title>/
@@ -191,7 +197,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   const file = path.join(final, 'final.mp4');
   try { const castMap = saveFromStory(story, { style, voices, seriesId: opts.seriesId || null }); if (opts.seriesId) { addEpisode(opts.seriesId, { story, castMap, folder: final }); step('done', `Saved as episode ${series.episode} of "${series.title}"`); } } catch (e) { step('done', '⚠ Could not save the characters / series: ' + e.message); }
   step('done', `Done in ${fmt((Date.now() - T.start) / 1000)}`, { file, folder: final, duration: clean.duration, title: story.title });
-  return { id, file, folder: final, story, duration: clean.duration };
+  return { id, file, folder: final, story, duration: clean.duration, qc };
   }
 }
 

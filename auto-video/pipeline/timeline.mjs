@@ -12,7 +12,7 @@ const GESTURE = ['wave', 'nod', 'laugh', 'point', 'think', 'shock', 'drink', 'ph
 // v1.75 whole-body moves a story can ask for by name; they play as poses and the next action of that person waits for them
 const POSE_ACT = { bhangra: ['dance_bhangra', 5], thumka: ['dance_thumka', 4], disco: ['dance_disco', 5], sit_floor: ['sit_knees_up', 5], sit_floor_sad: ['sit_sad_floor', 5] };
 // v1.54.61 actions done AT a thing in the room: the person first walks there (dropped in finalize if the room has no such thing)
-const PROP_PLACE = { fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
+const PROP_PLACE = { knock: 'doorside', fridge_open: 'fridge', fridge_close: 'fridge', cook: 'stove', chop: 'stove', doorbell: 'door', write_board: 'board' };
 const LONG = { punch: 0.9, kick: 0.9, pick_up: 1.8, throw: 1.4, fridge_open: 2.2, fridge_close: 1.4, doorbell: 2.2, write_board: 4, tv_on: 1.4, tv_off: 1.4, lights_off: 1.4, lights_on: 1.4, fan_on: 1.4, fan_off: 1.4, scroll_phone: 4, sip: 3.4, drink: 3.4, hold_cup: 3, cower: 3, put_down: 1.2, cook: 5, chop: 4, eat: 4, sweep: 4, aarti: 4, dance: 5, type: 4, pray: 3, umbrella: 8, pichkari: 5, sparkler: 6, diya: 5, gulal: 4 };
 const VEH = ['car', 'taxi', 'police_jeep', 'ambulance', 'auto', 'van', 'suv', 'sports', 'ev', 'bus', 'truck', 'erickshaw', 'bike', 'scooter', 'cycle', 'horse', 'boat', 'train', 'helicopter', 'plane'];
 const ANIMALS = ['dog', 'cow', 'horse', 'goat', 'cat', 'elephant', 'birds', 'monkey', 'tiger'];
@@ -79,6 +79,7 @@ export function buildTimeline(story, opts) { MVC = null;
         events.push({ kind: 'pose', char: b.char, preset: ps, dur: d, act: true }); /* v1.76 in the 3D sets too */
       } else if (b.type === 'text') { events.push({ kind: 'text', text: String(b.text || ''), sub: b.sub ? String(b.sub) : '', style: String(b.style || 'caption'), dur: Math.max(1, Math.min(15, Number(b.seconds) || 3)) });
       } else if (b.type === 'sfx') { events.push({ kind: 'sfx', gen: String(b.sound || ''), ...(b.dur ? { dur: Number(b.dur) } : {}), ...(b.gain ? { gain: Number(b.gain) } : {}) });
+      } else if (b.type === 'action' && b.action === 'light_state') { events.push({ kind: 'light', on: !!b.on, d: 0 }); /* v1.77 */
       } else if (b.type === 'black') { events.push({ kind: 'black', d: Math.max(1, Math.min(6, Number(b.seconds) || 2.5)) });
       } else if (b.action in DUR) {
         let act = b.action;
@@ -107,7 +108,7 @@ export function buildTimeline(story, opts) { MVC = null;
       }
     }
     tag_();
-    scenes.push({ ...(sc.transition ? { trans: String(sc.transition) } : {}), ...(sc.standing?.length ? { standing: sc.standing } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, ...(sc.decor && /^(diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi)$/i.test(sc.decor) ? { decor: String(sc.decor).toLowerCase() } : {}), summary: sc.summary, initial, cast: all, start, _events: events });
+    scenes.push({ ...(sc.light ? { light: sc.light } : {}), ...(sc.transition ? { trans: String(sc.transition) } : {}), ...(sc.standing?.length ? { standing: sc.standing } : {}), index: si, location: sc.location, background: sc.background || '', weather: sc.weather || 'none', time_of_day: sc.time_of_day, ...(sc.decor && /^(diwali|holi|birthday|wedding|navratri|ganesh|eid|christmas|rakhi)$/i.test(sc.decor) ? { decor: String(sc.decor).toLowerCase() } : {}), summary: sc.summary, initial, cast: all, start, _events: events });
   });
   return { story, style, look, subs, scenes, lines, shots, cues, vehicles, animals, crowdMax, _tStart: t };
 }

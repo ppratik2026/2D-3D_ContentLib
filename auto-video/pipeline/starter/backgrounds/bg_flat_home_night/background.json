@@ -1,0 +1,38 @@
+{
+  "id": "bg_flat_home_night",
+  "file": "backgrounds/bg_flat_home_night/image.jpg",
+  "name": "Flat: home living room (night)",
+  "twin": "bg_flat_home",
+  "place": "house_inside",
+  "time": "night",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "home",
+    "house",
+    "ghar",
+    "living room",
+    "family"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.86,
+  "heightNear": 0.62,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.25,
+      "y": 0.9
+    },
+    {
+      "type": "seat",
+      "x": 0.41,
+      "y": 0.9
+    },
+    {
+      "type": "door",
+      "x": 0.915,
+      "y": 0.86
+    }
+  ],
+  "rev": 2
+}

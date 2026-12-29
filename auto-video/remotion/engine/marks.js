@@ -23,6 +23,15 @@ function tex(kind) {
 }
 function sprite(kind) { const m = new THREE.SpriteMaterial({ map: tex(kind), transparent: true, depthTest: false, depthWrite: false }); m.userData.outlineParameters = { visible: false }; const s = new THREE.Sprite(m); s.renderOrder = 999; return s; }
 
+// v1.77 the stickers stay inside the picture: in a close-up the "?" over the head was cut by the top edge — it comes down beside the face instead
+const _w = new THREE.Vector3(), _e = new THREE.Vector3(), _h = new THREE.Vector3();
+export function fitMarks(actors, cam) { cam.updateMatrixWorld(true); for (const a of actors) { const M = a?._marks; if (!M || !M.g.visible || !M.head) continue; let on = true; for (let p = M.g; p; p = p.parent) if (!p.visible) { on = false; break; } if (!on) continue;
+    let ready = false; for (const k in M.s) { if (k === 'tears' || k === 'sweat' || k === 'gloom' || k === 'shock') continue; for (const s of M.s[k]) { if (!s.visible) continue; if (!ready) { M.g.updateWorldMatrix(true, true); ready = true; }
+        const hs = Math.abs(s.scale.y) * 0.5; s.getWorldPosition(_w); const c = _w.clone().project(cam); if (Math.abs(c.z) > 1) continue; _e.set(0, hs, 0).transformDirection(cam.matrixWorld); const up = _e.multiplyScalar(hs * M.g.getWorldScale(_h).y); const hy = Math.abs(_w.clone().add(up).project(cam).y - c.y), hx = hy * (cam.projectionMatrix.elements[0] / cam.projectionMatrix.elements[5]);
+        const lim = 0.955; let dy = Math.min(0, lim - (c.y + hy)); let dx = 0; const hc = _h.set(M.head.x, M.head.y, M.head.z).applyMatrix4(M.g.matrixWorld).project(cam); if (Math.abs(hc.x) > 1.02) { s.visible = false; continue; } /* its person is outside the picture: no lonely sticker at the edge */ const u = hy / Math.max(1e-4, s.scale.y * 0.5) * M.R, ux = u * (hx / hy); /* the head's radius on the picture */
+        if (dy < 0) { const below = c.y + dy - hy < hc.y + u * 1.05; if (below && Math.abs(c.x - hc.x) < ux * 1.15 + hx) { const sd = Math.sign(c.x - hc.x) || 1; dx = hc.x + sd * (ux * 1.15 + hx) - c.x; } }
+        let nx = c.x + dx; if (Math.abs(nx) + hx > lim) { const other = 2 * hc.x - nx; nx = dx && Math.abs(other) + hx <= lim ? other : Math.max(-lim + hx, Math.min(lim - hx, nx)); dx = nx - c.x; } if (!dx && !dy) continue;
+        const p = new THREE.Vector3(c.x + dx, c.y + dy, c.z).unproject(cam); s.position.copy(M.g.worldToLocal(p)); s.updateMatrixWorld(true); } } } }
 // a: the actor; parent: the group the stickers live in; head: head centre in parent space; R: head radius in parent space;
 // fwd: +1 / -1 which way the face looks along parent x (0 = towards the camera); skip: kinds the character draws itself
 export function setMarks(a, parent, kinds, head, R, t, fwd = 0, skip = []) {
@@ -31,7 +40,7 @@ export function setMarks(a, parent, kinds, head, R, t, fwd = 0, skip = []) {
   for (const [k, list] of Object.entries(M.s)) if (!want.includes(k)) list.forEach((s, i) => { if (!(k === 'sparkle' && i >= 2 && want.includes('orbit'))) s.visible = false; });
   if (!want.includes('orbit') && want.includes('sparkle')) (M.s.sparkle || []).forEach((s, i) => { if (i >= 2) s.visible = false; });
   const pop = (M.pop ||= {}); for (const k of Object.keys(pop)) if (!want.includes(k) || t < pop[k]) delete pop[k]; for (const k of want) pop[k] ??= t; /* v1.54.53 a sticker pops in (grows past its size and settles) */
-  if (!want.length) return;
+  M.head = head; M.R = R; if (!want.length) return;
   M.g.updateWorldMatrix(true, false); const ws = new THREE.Vector3(); M.g.getWorldScale(ws); const sx = Math.sign(ws.x) || 1;
   const put = (k, i, x, y, size, op = 1, z = 0) => { const L = (M.s[k] ||= []); while (L.length <= i) { const s = sprite(k); L.push(s); M.g.add(s); } const s = L[i]; s.visible = op > 0.02; s.material.opacity = op; s.position.set(head.x + x, head.y + y, head.z + 0.05 + z); const d_ = t - (pop[k] ?? -9), pk = d_ < 0.35 ? Math.max(0.05, 1 + Math.sin(d_ * 18) * Math.exp(-d_ * 9) * 0.5 - Math.max(0, 0.12 - d_) * 6) : 1; s.scale.set(size * sx * pk, size * pk, 1); };
   const side = fwd || 1;

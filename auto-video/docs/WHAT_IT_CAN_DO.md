@@ -11,6 +11,17 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.77.0 — ✨ Finishing: sounds and looks finished, all in one panel
+
+Studio → **✨ Finishing** (tab on the right; also in the Export step). Everything can be changed and taken back with Ctrl+Z.
+
+- **🪄 Do it for me** — checks the whole video, repairs what it can, switches the recommended settings on. **↺ Recommended** puts the normal settings back.
+- **🔊 Sound** — YouTube loudness (−14 LUFS; softer, extra loud or as it is), every voice equally loud, soft room sound so it is never completely silent, soft footsteps and doors, background music with its volume, *Listen from here*.
+- **💡 Light & place** — each scene: from the story, bright, low light, lights off. "Dark until the light is switched on" is read from the words. How dark is dark. New places: **kitchen** and **outside the front door** (2D pictures with night copies, and 3D rooms). Somebody who knocks now stands outside first.
+- **🧍 People & camera** — 2D: faces stay visible in a hug. 3D: wide shots come nearer, old people get white hair, a beard (men) and a small stoop. "?" and "!" stay inside the picture in close-ups. At night it is dark outside the window.
+- **👄 Lips & voice** — matched by itself; a slider moves the voice up to 0.3 s if your speaker is late.
+- **✅ Check** — after every export the finished MP4 is checked by itself: low sound, silence, black or very dark picture, head cut off. The result is shown in the queue and in My videos; *Edit again → ✨ Finishing → Check* has a **Fix** button for each finding.
+
 ## v1.76.0 — Stories read right, fights and dances in every style
 
 **The script reader**

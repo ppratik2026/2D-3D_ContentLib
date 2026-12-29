@@ -7,7 +7,7 @@ const FONT = '"Poppins","Noto Sans","Noto Sans Devanagari","Nirmala UI","Mangal"
 const LOOK_FILTER = {
   none: 'none', vivid: 'saturate(1.35) contrast(1.06)', film: 'contrast(1.07) saturate(0.92) sepia(0.1)',
   oldfilm: 'sepia(0.85) contrast(1.18) saturate(0.9)', noir: 'grayscale(1) contrast(1.35) brightness(0.95)',
-  dreamy: 'brightness(1.03) saturate(0.95) contrast(0.97)', horror: 'saturate(0.45) contrast(1.22) brightness(0.78)',
+  dreamy: 'brightness(1.03) saturate(0.95) contrast(0.97)', horror: 'saturate(0.55) contrast(1.08) brightness(0.97)',
 };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const lerpk = (t, a, b) => clamp((t - a) / (b - a));
@@ -30,6 +30,11 @@ export function gradeOfLook(look) { const s = String(look || '').toLowerCase(); 
   return p ? { preset: p, amount: 0.85 } : null; }
 const lineGrade = (tl, sc, t) => { if (sc.index == null) return null; const L = tl.lines || []; for (let i = 0; i < L.length; i++) { const l = L[i]; if (l.scene !== sc.index || !l.look) continue; const nx = L.slice(i + 1).find((x) => x.scene === sc.index); if (t >= l.start - 0.2 && t < (nx ? nx.start - 0.2 : sc.end ?? 1e9)) return gradeOfLook(l.look); } return null; };
 export const SUBPREV = { on: false }; // the editor shows the subtitles in its preview (the export burns them in afterwards)
+// v1.77 the light of the scene: sc.light = 'dark' / 'dim' (from the words, or chosen in the editor); "puts the light on / off" changes it on the spot. 0 = bright, 1 = dark
+const LIGHTS = { normal: 0, dim: 0.5, dark: 1 };
+export function darkAt(tl, sc, t) { if (!sc || sc.index == null) return 0; const own = !!tl.backgrounds?.[sc.background]?.builder; const set = tl.edits?.light?.[sc.index]; let v = LIGHTS[set || sc.light] || 0, from = v, at = -1e9; if ((set || sc.light) === 'normal') return 0;
+  for (const e of sc.events || []) { const g = e.kind === 'gesture' && (e.name === 'lights_on' || e.name === 'lights_off'); if (!g && e.kind !== 'light') continue; const x = g ? e.t0 + Math.min(0.55, (e.t1 - e.t0) * 0.45) : e.t0; if (x > t) continue; const to = g ? (e.name === 'lights_on' ? 0 : own ? v : 1) : e.on ? 0 : 1; if (x >= at) { from = v; v = to; at = x; } }
+  const k = clamp((t - at) / 0.18); return (from + (v - from) * k) * clamp(Number(tl.edits?.finish?.dark ?? 0.8)); }
 export function makeComposer(W, H) {
   const grains = Array.from({ length: 6 }, (_, k) => { const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const x = c.getContext('2d'); const d = x.createImageData(c.width, c.height);
     let s = 1234 + k * 777; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = (s / 2147483647) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c; });
@@ -286,6 +291,7 @@ export function makeComposer(W, H) {
     if (VX.f) f = (f === 'none' ? '' : f) + VX.f; ctx.filter = f || 'none'; if (VX.z !== 1 || VX.dx || VX.dy) { ctx.translate(W / 2 + VX.dx, H / 2 + VX.dy); ctx.scale(VX.z, VX.z); ctx.translate(-W / 2, -H / 2); } if (sh_?.type === 'mirror') { ctx.translate(W, 0); ctx.scale(-1, 1); }
     if (tf?.kind === 'whip') ctx.translate((tf.before ? -1 : 1) * W * 0.45 * tf.k, 0); if (tf?.kind === 'zoom') { const z = 1 + (tf.before ? 0.7 : 0.45) * tf.k; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
     const roll = rollAt(tl, t); if (roll) { const z = Math.cos(Math.abs(roll)) + (W / H) * Math.sin(Math.abs(roll)); ctx.translate(W / 2 + dx, H / 2 + dy); ctx.rotate(roll); ctx.scale(z * zoomPad, z * zoomPad); ctx.drawImage(src, -W / 2, -H / 2, W, H); } else ctx.drawImage(src, dx - (W * (zoomPad - 1)) / 2, dy - (H * (zoomPad - 1)) / 2, W * zoomPad, H * zoomPad); ctx.restore();
+    { const dk = darkAt(tl, sc, t); if (dk > 0.01) { const m = (c) => Math.round(255 - (255 - c) * dk); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${m(46)},${m(58)},${m(112)})`; ctx.fillRect(0, 0, W, H); ctx.restore(); vignette(ctx, 0.45 * dk); } }
     if (GR) { if (Number(GR.vignette) > 0) vignette(ctx, Math.min(0.9, Number(GR.vignette) * 0.45)); if (Number(GR.grain) > 0) grain(ctx, frame, Math.min(0.5, Number(GR.grain) * 0.12)); }
     const bR = tl.backgrounds?.[sc.background]?.builder; const inRoom = !!(bR && !bR.out); const wx = inRoom && ['rain', 'storm', 'snow', 'fog'].includes(sc.weather) ? 'none' : sc.weather || 'none'; /* v1.54.60 inside a built chalk room the weather is only in its windows */
     if (wx === 'rain' || wx === 'storm') { ctx.fillStyle = 'rgba(20,30,60,0.18)'; ctx.fillRect(0, 0, W, H); rain(ctx, frame, wx === 'storm' ? 320 : 200, wx === 'storm' ? 0.45 : 0.32); }
@@ -300,7 +306,7 @@ export function makeComposer(W, H) {
       if (frame % 11 < 3) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect((frame * 397) % W, 0, 2, H); } }
     if (look === 'noir') { vignette(ctx, 0.55); grain(ctx, frame, 0.22); }
     if (look === 'dreamy') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H); g.addColorStop(0, 'rgba(255,230,240,0)'); g.addColorStop(1, 'rgba(255,225,235,0.28)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (look === 'horror') { vignette(ctx, 0.75); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.25)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.3); }
+    if (look === 'horror') { vignette(ctx, 0.62); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(20,60,90,0.16)'; ctx.fillRect(0, 0, W, H); ctx.restore(); grain(ctx, frame, 0.18); }
     if (look === 'vivid') vignette(ctx, 0.2);
     for (const b of tl.blacks || []) if (t >= b.t0 && t < b.t1) { ctx.save(); ctx.globalAlpha = Math.min(1, (t - b.t0) / 0.12, b.toEnd ? 1 : (b.t1 - t) / 0.3); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     shotLook(ctx, tl, t, frame); { const tf2 = transFx(tl, t); if (tf2?.kind === 'glitch') glitch(ctx, tf2.k, frame); if (tf2?.kind === 'zoom' || tf2?.kind === 'whip') { ctx.save(); ctx.globalAlpha = 0.25 * tf2.k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); } }

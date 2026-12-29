@@ -73,6 +73,27 @@ export function buildSet(name, kit) {
     S.lamps.push(b.lamp(-2.0, 2.4, -2.8), b.lamp(2.2, 2.4, 0.2));
     slot(-0.7, -1.9, 0, [-0.55, -2.55, 0]); slot(0.7, -1.9, 0, [0.55, -2.55, 0]); slot(1.7, -0.6, -Math.PI / 2, [2.25, -1.2, -Math.PI / 2]); slot(-1.8, 0.2, Math.PI * 0.7);
     S.entrance = { pos: V3(5.0, 0, 1.6), yaw: -Math.PI / 2 }; S.wide = { pos: V3(-0.3, 1.65, 3.0), look: V3(0, 0.8, -1.6) };
+  } else if (name === 'kitchen') { // v1.77 cooking: a counter with the stove in front, everything else on the back wall
+    b.room(9, 9, 3.1, M({ map: T.tiles(), color: 0xe6ddcf }), [M({ color: 0xcfe0d6 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 })]);
+    const wood = M({ color: 0x8a5a3a }), top = M({ color: 0x3a3d42 }), steel = M({ color: 0xc4c9cc, metalness: 0.8, roughness: 0.35 }), knob = M({ color: 0xd8c08a });
+    b.box(4.6, 0.86, 0.6, wood, -0.6, 0.43, -4.15); b.box(4.7, 0.05, 0.66, top, -0.6, 0.885, -4.13); for (let i = 0; i < 4; i++) { b.box(1.05, 0.7, 0.02, M({ color: 0x9c6a46 }), -2.3 + i * 1.13, 0.43, -3.84); b.box(0.16, 0.025, 0.03, knob, -2.3 + i * 1.13, 0.68, -3.82); }
+    b.plane(4.7, 0.75, M({ map: T.tiles(), color: 0xffffff }), -0.6, 1.3, -4.47); b.box(1.9, 0.75, 0.34, wood, -2.0, 2.15, -4.3); b.box(1.6, 0.04, 0.3, wood, 1.0, 1.95, -4.3);
+    for (const [x, c] of [[0.45, 0xd9534f], [0.75, 0xe8b923], [1.05, 0x4fa37f], [1.35, 0x5aa5c9], [1.62, 0xd98a4f]]) { b.cyl(0.1, 0.1, 0.24, M({ color: c }), x, 2.09, -4.3, 14); b.cyl(0.105, 0.105, 0.04, steel, x, 2.23, -4.3, 14); }
+    b.box(0.6, 0.12, 0.4, steel, -1.9, 0.9, -4.1); b.cyl(0.02, 0.02, 0.3, steel, -1.9, 1.08, -4.3, 8); for (const x of [-0.6, -0.25]) b.cyl(0.13, 0.1, 0.16, steel, x, 0.99, -4.1, 16);
+    b.box(0.85, 1.9, 0.75, M({ color: 0xb8c8d6, roughness: 0.4 }), 2.5, 0.95, -4.05); b.box(0.86, 0.015, 0.02, top, 2.5, 1.3, -3.67); for (const y of [0.95, 1.55]) b.box(0.03, 0.3, 0.05, steel, 2.18, y, -3.66);
+    b.plane(1.2, 1.0, M({ map: T.window(), emissive: 0x99bbcc, emissiveIntensity: 0.25 }), 3.75, 1.8, -4.49);
+    b.box(2.2, 0.78, 0.62, wood, 0, 0.39, -0.75); b.box(2.3, 0.05, 0.7, top, 0, 0.805, -0.75); b.box(0.75, 0.07, 0.42, steel, -0.45, 0.86, -0.75); for (const x of [-0.63, -0.27]) b.cyl(0.09, 0.09, 0.02, M({ color: 0x1c1c1c }), x, 0.905, -0.75, 14);
+    b.cyl(0.17, 0.11, 0.09, M({ color: 0x2a2c30, metalness: 0.5 }), -0.63, 0.96, -0.75, 20); b.box(0.42, 0.03, 0.28, M({ color: 0xd9b27c }), 0.5, 0.845, -0.72); for (const [x, c] of [[0.42, 0xd9432f], [0.55, 0x5fae4a], [0.62, 0xd9432f]]) b.cyl(0.035, 0.035, 0.05, M({ color: c }), x, 0.88, -0.7, 10);
+    S.lamps.push(b.lamp(0, 2.5, -1.0), b.lamp(-2.2, 2.5, -2.8)); slot(-0.45, -1.4, 0); slot(0.55, -1.4, 0); slot(1.75, -0.9, -Math.PI * 0.3); slot(-1.75, -0.9, Math.PI * 0.3);
+    S.entrance = { pos: V3(4.2, 0, 0.6), yaw: -Math.PI / 2 }; S.wide = { pos: V3(0.2, 1.6, 2.35), look: V3(0, 1.0, -1.6) };
+  } else if (name === 'doorstep') { // v1.77 outside the front door: a knock is heard (and seen) from outside
+    S.indoor = false; S.sky = 0x8fb7da; b.plane(80, 60, M({ color: 0x9c8c72 }), 0, 0, 8, -Math.PI / 2); const wall = M({ color: 0xd9b98c }), wood = M({ color: 0x5e3a22 }), trim = M({ color: 0xeadfc8 });
+    b.box(9, 4.4, 0.3, wall, 0, 2.2, -2.2); b.box(9.4, 0.25, 1.0, M({ color: 0x9c4a34 }), 0, 4.45, -1.95); b.box(3.0, 0.14, 1.5, M({ map: T.tiles(), color: 0xcdbfa6 }), 0.9, 0.07, -1.35);
+    b.box(1.35, 2.45, 0.1, trim, 0.9, 1.3, -2.02); b.box(1.12, 2.3, 0.08, wood, 0.9, 1.26, -1.96); for (const y of [0.75, 1.75]) for (const x of [0.64, 1.16]) b.box(0.4, 0.75, 0.03, M({ color: 0x7a4e30 }), x, y, -1.91); b.cyl(0.035, 0.035, 0.08, M({ color: 0xd8b85a, metalness: 0.8, roughness: 0.3 }), 0.5, 1.2, -1.88, 12);
+    b.box(1.5, 1.25, 0.06, trim, -1.7, 1.75, -2.03); b.plane(1.3, 1.05, M({ map: T.window(), emissive: 0xffc070, emissiveIntensity: 0.35 }), -1.7, 1.75, -1.99); for (const x of [-2.05, -1.7, -1.35]) b.box(0.03, 1.05, 0.03, wood, x, 1.75, -1.96);
+    b.plant(-0.35, -1.65); b.plant(2.25, -1.6); b.plant(-3.0, -1.6); b.tree(-6.4, -1.0, 1.1); b.tree(6.6, -0.6, 1.2); b.box(0.16, 0.26, 0.16, M({ color: 0x2b2d30 }), 1.85, 2.35, -1.95); S.lamps.push(b.lamp(1.85, 2.3, -1.7, 0xffd9a0));
+    slot(0.75, -1.15, Math.PI * 0.86); slot(-0.15, -0.75, Math.PI * 0.72); slot(1.75, -0.7, -Math.PI * 0.8); slot(-1.0, -0.4, Math.PI * 0.6);
+    S.entrance = { pos: V3(-5, 0, 0.8), yaw: Math.PI / 2 }; S.wide = { pos: V3(-1.5, 1.55, 2.3), look: V3(0.45, 1.15, -1.7) };
   } else if (name === 'office' || name === 'police') {
     const police = name === 'police';
     b.room(12, 10, 3.2, M({ map: T.tiles(), color: police ? 0x9aa4ad : 0xcfc8bd }), [M({ color: police ? 0x8c9aa3 : 0xdfe6ea }), M({ color: 0xd9dde0 }), M({ color: 0xd9dde0 }), M({ color: 0xd9dde0 })]);

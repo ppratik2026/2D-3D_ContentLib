@@ -2,6 +2,7 @@
   "id": "bg_flat_home",
   "file": "backgrounds/bg_flat_home/image.jpg",
   "name": "Flat: home living room",
+  "twin": "bg_flat_home_night",
   "place": "house_inside",
   "time": "day",
   "indoor": true,

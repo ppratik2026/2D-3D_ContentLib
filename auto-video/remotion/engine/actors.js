@@ -120,11 +120,11 @@ export async function createActor(kit, scene, ch, cast, opts = {}) {
   if (cast.type === 'vrm') {
     const g = await kit.loader.loadAsync(kit.url(cast.file)); const vrm = g.userData.vrm; if (!vrm) throw new Error('Not a valid VRM: ' + cast.file);
     VRMUtils.rotateVRM0(vrm); a.vrm = vrm; a.o = vrm.scene; scene.add(a.o);
-    a.o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; tintVRM(m, ch); if (opts.simpleMat) simplify(m, opts.simpleMat); } });
+    a.o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; tintVRM(m, ch, opts.old !== false); if (opts.simpleMat) simplify(m, opts.simpleMat); } });
     for (const [k, v] of Object.entries(VRM_MAP)) { const n = vrm.humanoid.getNormalizedBoneNode(v); if (n) a.bones[k] = n; }
     a.hipRest = a.bones.Hips.position.clone(); vrm.update(0); a.o.updateMatrixWorld(true);
     { const S = {}, P = {}; for (const [k, n] of Object.entries(a.bones)) { S[k] = n.getWorldQuaternion(new THREE.Quaternion()); P[k] = n.parent.getWorldQuaternion(new THREE.Quaternion()); } a._vsnap = { S, P, facing: restFacing(a.o, a.bones) }; } /* v1.47 library moves: rest of the normalized bones */
-    const hy = vrm.humanoid.getRawBoneNode('head').getWorldPosition(V3()).y; a.o.scale.setScalar(height / (hy + 0.11));
+    const hy = vrm.humanoid.getRawBoneNode('head').getWorldPosition(V3()).y; a.o.scale.setScalar(height / (hy + 0.11)); a._oq0 = a.o.getWorldQuaternion(new THREE.Quaternion()); if (ch.age === 'old' && ch.gender !== 'female' && opts.old !== false) { try { oldFace(a, ch, opts.simpleMat); } catch (e) { console.warn('old face', e.message); } } a.oldBody = ch.age === 'old' && opts.old !== false;
     a.mix = new THREE.AnimationMixer(a.o);
     a.actions = Object.fromEntries(['Walk', 'Run', 'Idle'].map((n) => [n.toLowerCase(), a.mix.clipAction(retargetVRM(kit, kit.clip(n), vrm))]));
   } else {
@@ -197,15 +197,29 @@ function recolorTex(map) { // grey + lift the cloth texture so the story colour 
   for (let i = 0; i < p.length; i += 4) { const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / mx; const v = 255 * (0.45 + 0.55 * l); p[i] = p[i + 1] = p[i + 2] = v; }
   x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = map.flipY; t.colorSpace = map.colorSpace; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.channel = map.channel; return t;
 }
-function tintVRM(m, ch) {
+function tintVRM(m, ch, oldOn) {
   const ms = Array.isArray(m.material) ? m.material : [m.material];
   for (const mat of ms) { const n = mat.name || '';
-    const isTop = /Tops|huku/i.test(n), isBottom = /Bottoms/i.test(n), isHair = /HAIR/i.test(n);
-    const c = isTop ? ch.top_color : isBottom ? ch.bottom_color : isHair ? (ch.age === 'old' ? '#c8c8c8' : ch.hair_color) : null;
+    const isTop = /Tops|huku/i.test(n), isBottom = /Bottoms/i.test(n), isHair = /HAIR|brow/i.test(n), old = oldOn && ch.age === 'old';
+    const c = isTop ? ch.top_color : isBottom ? ch.bottom_color : isHair ? (old ? '#eeece6' : ch.age === 'old' ? '#c8c8c8' : /brow/i.test(n) ? null : ch.hair_color) : null;
     if (!c || !mat.color) continue;
-    if (isTop || isBottom) { const map = mat.map || mat.uniforms?.map?.value; const nt = recolorTex(map); if (nt !== map) { mat.map = nt; if (mat.uniforms?.map) mat.uniforms.map.value = nt; if (mat.shadeMultiplyTexture !== undefined) mat.shadeMultiplyTexture = nt; } }
+    if (isTop || isBottom || (isHair && old)) { const map = mat.map || mat.uniforms?.map?.value; const nt = recolorTex(map); if (nt !== map) { mat.map = nt; if (mat.uniforms?.map) mat.uniforms.map.value = nt; if (mat.shadeMultiplyTexture !== undefined) mat.shadeMultiplyTexture = nt; } }
     const k = col(c); if (isHair) k.lerp(col('#ffffff'), 0.25);
     mat.color.copy(k); if (mat.shadeColorFactor) mat.shadeColorFactor.copy(k).multiplyScalar(0.55); mat.needsUpdate = true; }
+}
+// v1.77 an old man looks old: white beard, moustache and eyebrows on the VRM face (built from the size of that face)
+function oldFace(a, ch, simpleMat) {
+  const head = a.vrm.humanoid.getRawBoneNode('head'); if (!head) return; a.o.updateMatrixWorld(true); const B = new THREE.Box3(); const v = V3(); let any = false;
+  a.o.traverse((m) => { if (!m.isMesh || !m.geometry?.attributes?.position) return; const ms = Array.isArray(m.material) ? m.material : [m.material]; if (!ms.some((x) => /Face.*SKIN|Face_00|FaceMouth|_Face/i.test(x.name || ''))) return; const p = m.geometry.attributes.position, ix = m.geometry.index; const n = ix ? ix.count : p.count; for (let i = 0; i < n; i += 3) { m.getVertexPosition(ix ? ix.getX(i) : i, v); m.localToWorld(v); B.expandByPoint(v); any = true; } });
+  if (!any || B.isEmpty()) return; const s = B.getSize(V3()), c = B.getCenter(V3()); const f = a._vsnap.facing.clone().applyQuaternion(a.o.getWorldQuaternion(new THREE.Quaternion()).multiply(a._oq0.clone().invert())); const turned = Math.abs(f.x) > Math.abs(f.z); const w = turned ? s.z : s.x, dep = turned ? s.x : s.z; const h = Math.min(s.y, w * 1.25); const chin = B.min.y;
+  const white = new THREE.Color('#ece9e2'); const mat = simpleMat ? new THREE.MeshToonMaterial({ color: white, gradientMap: simpleMat }) : new THREE.MeshStandardMaterial({ color: white, roughness: 0.9 }); const g = new THREE.Group(); a.o.parent.add(g); g.position.set(c.x, chin, c.z); g.rotation.y = Math.atan2(f.x, f.z); g.updateMatrixWorld(true);
+  const add = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; m.frustumCulled = false; g.add(m); return m; };
+  { const nu = 20, nv = 10, P = [], I = []; const Zf = dep / 2; /* beard: a shell under the mouth from ear to ear, down to a soft point */
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = (i / nu) * 2 - 1, q = j / nv; const side = Math.abs(u); const topY = h * (0.17 + 0.2 * Math.pow(side, 2.2)); const botY = -h * 0.42 * (1 - Math.pow(side, 1.7)) + h * 0.12 * side; const y = topY + (botY - topY) * q; const bulge = Math.sin(Math.PI * Math.min(1, q * 1.15 + 0.1)); const ang = u * 1.28; const rx = w * (0.47 - 0.16 * q * q) , rz = Zf * (1.0 - 0.1 * q) + h * 0.075 * bulge * (1 - side * 0.6); const wav = 1 + 0.03 * Math.sin(i * 2.1 + j * 0.6);
+      P.push(Math.sin(ang) * rx * wav, y, Math.cos(ang) * rz * wav); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = j * (nu + 1) + i; I.push(p, p + nu + 1, p + 1, p + 1, p + nu + 1, p + nu + 2); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals(); mat.side = THREE.DoubleSide; add(geo, 0, 0, 0); }
+  for (const sd of [-1, 1]) { const mu = add(new THREE.SphereGeometry(1, 14, 10), sd * w * 0.1, h * 0.265, dep * 0.485, sd * -0.32); mu.scale.set(w * 0.125, h * 0.035, dep * 0.06); }
+  g.updateMatrixWorld(true); head.attach(g); a.oldFace = g;
 }
 function tintGLB(m, ch) { // only for models with clearly named outfit meshes (e.g. Ready Player Me); custom models keep their look
   const mats = Array.isArray(m.material) ? m.material : [m.material]; const n = m.name;
@@ -344,7 +358,7 @@ export function poseActor(a, t, st) {
   const AC = (a._act ||= actingOf(a.ch)); const em = st.talk ? st.emph || 0 : 0; /* v1.54.16 personality + acting while speaking */
   if (st.talk && !a.talkAct && mk < 0.99) { const k = st.talk * (1 - mk), gm = AC.gest, sp = AC.speed; arm('Right', (0.3 + 0.12 * Math.sin(t * 3.1 * sp) * gm + 0.25 * em * gm) * k, (0.8 + 0.3 * Math.sin(t * 5.3 * sp) * gm) * k, 0.15 * k);
     const tk = st.tk; if (tk && tk.k > 0 && !st.gesture) { const q = tk.k * k; if (tk.kind === 'point') arm('Right', 0.9 * q, -0.6 * q, 0); else if (tk.kind === 'chest') arm('Right', 0.1 * q, 1.0 * q, 0.55 * q); else { arm('Right', 0.35 * q, 0.2 * q, -0.2 * q); arm('Left', 0.6 * q, 0.9 * q, -0.2 * q); } } }
-  if (mk < 0.5) { if (st.slopeLean) rotW(a, 'Spine1', R, st.slopeLean); /* v1.70 leaning into stairs / a slope */ if (AC.hunch && !(st.sit > 0.5)) rotW(a, 'Spine1', R, AC.hunch * 1.1); if (AC.lean) rotW(a, 'Spine1', R, AC.lean * 1.2); if (st.startle) { rotW(a, 'Spine1', R, -0.22 * st.startle); arm('Right', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); arm('Left', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); } }
+  if (mk < 0.5) { if (a.oldBody && !st.lie) { rotW(a, 'Spine1', R, -0.16); rotW(a, 'Head', R, 0.13); } /* v1.77 old people stoop a little */ if (st.slopeLean) rotW(a, 'Spine1', R, st.slopeLean); /* v1.70 leaning into stairs / a slope */ if (AC.hunch && !(st.sit > 0.5)) rotW(a, 'Spine1', R, AC.hunch * 1.1); if (AC.lean) rotW(a, 'Spine1', R, AC.lean * 1.2); if (st.startle) { rotW(a, 'Spine1', R, -0.22 * st.startle); arm('Right', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); arm('Left', 0.5 * st.startle, 1.2 * st.startle, -0.2 * st.startle); } }
   const g = st.gesture; let face = st.emotion || 'neutral';
   for (const g of [st.gesture, st.gesture2]) { if (!g || !(g.k > 0.001)) continue; const k = g.k, n = g.name; /* v1.69.4 two back-to-back moves blend: each one by its own weight */
     if (n === 'wave') { rotW(a, 'RightArm', F, -2.2 * k); rotW(a, 'RightForeArm', F, (-0.3 + 0.4 * Math.sin(t * 12)) * k); face = 'happy'; }

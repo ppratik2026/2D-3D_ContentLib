@@ -1,0 +1,33 @@
+{
+  "id": "bg_chalk_doorstep_night",
+  "file": "backgrounds/bg_chalk_doorstep_night/image.jpg",
+  "name": "Chalk doodle: outside the front door — night",
+  "twin": "bg_chalk_doorstep",
+  "place": "house_out",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "house",
+    "ghar",
+    "door",
+    "darwaza",
+    "doorstep",
+    "bahar",
+    "outside",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.552,
+      "y": 0.88
+    }
+  ]
+}

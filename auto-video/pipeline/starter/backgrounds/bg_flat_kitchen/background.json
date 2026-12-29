@@ -1,0 +1,27 @@
+{
+  "id": "bg_flat_kitchen",
+  "file": "backgrounds/bg_flat_kitchen/image.jpg",
+  "name": "Flat: home kitchen",
+  "twin": "bg_flat_kitchen_night",
+  "place": "house_inside",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "kitchen",
+    "rasoi",
+    "cook",
+    "khaana"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.875,
+  "heightNear": 0.62,
+  "seats": [
+    {
+      "type": "stove",
+      "x": 0.35,
+      "y": 0.905,
+      "face": -1
+    }
+  ]
+}

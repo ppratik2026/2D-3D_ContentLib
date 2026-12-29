@@ -2,7 +2,7 @@
 // timeline editor with everything (dialogue, actions, poses, camera, text, props, music…). No AI needed.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const LOC = [['street', 'Street'], ['cafe', 'Cafe'], ['home', 'Home (living room)'], ['office', 'Office'], ['park', 'Park'], ['police', 'Police station'], ['alley', 'Back alley'], ['forest', 'Forest'], ['classroom', 'Classroom']];
+const LOC = [['street', 'Street'], ['cafe', 'Cafe'], ['home', 'Home (living room)'], ['kitchen', 'Kitchen'], ['doorstep', 'Outside the front door'], ['office', 'Office'], ['park', 'Park'], ['police', 'Police station'], ['alley', 'Back alley'], ['forest', 'Forest'], ['classroom', 'Classroom']];
 const TIMES = [['morning', '🌅 Morning'], ['day', '☀️ Day'], ['evening', '🌇 Evening'], ['night', '🌙 Night']];
 let MS = { title: '', style: 'flat2d', language: 'hinglish', category: 'drama', scenes: [] }, BG = [], PEOPLE = [], pendingJob = null;
 const D2 = ['flat2d', 'bean2d', 'cartoon2d', 'stick2d', 'stick2d2']; const is2D = () => D2.includes(MS.style);
