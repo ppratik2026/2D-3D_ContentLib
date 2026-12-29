@@ -11,6 +11,11 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.3 — cleaner close-ups
+
+- **Smooth background blur:** on close shots of the 2D styles the background is now softly blurred. Before, thin chalk lines showed up as many stripes. It is also lighter for the computer.
+- **Dialogue box above the head:** Bean style, 16:9: the words stay on one line, so the box no longer covers the hair and forehead on close shots.
+
 ## v1.80.2 — ✏️ Edit again opens the video exactly as you finished it
 
 - **Edit again:** a finished video (16:9, 9:16 or both) opens with the same backgrounds, 9:16 pictures, people, clothes, titles and timing. Before, it was built again from the first story and lost what you had changed.

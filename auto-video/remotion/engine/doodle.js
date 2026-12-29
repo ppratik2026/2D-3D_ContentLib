@@ -11,9 +11,9 @@ const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a 
 function wrap(x, text, maxW) { const words = String(text).split(/\s+/); const lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines.slice(0, 3); }
 
 // speech bubble (dark rounded box, white handwritten text) — or red floating text for the inner voice
-export function makeBubble(text, { red = false } = {}) {
+export function makeBubble(text, { red = false, maxW = 1100 } = {}) {
   const cv = document.createElement('canvas'); const x = cv.getContext('2d'); const fs = 64; x.font = `700 ${fs}px ${FONT}`;
-  const lines = wrap(x, text, 1100); const w = Math.max(...lines.map((l) => x.measureText(l).width)) + 80, h = lines.length * fs * 1.25 + 50; cv.width = Math.ceil(w); cv.height = Math.ceil(h);
+  const lines = wrap(x, text, maxW); const w = Math.max(...lines.map((l) => x.measureText(l).width)) + 80, h = lines.length * fs * 1.25 + 50; cv.width = Math.ceil(w); cv.height = Math.ceil(h);
   x.font = `700 ${fs}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
   if (!red) { x.fillStyle = 'rgba(16,16,20,0.92)'; rr(x, 4, 4, cv.width - 8, cv.height - 8, 34); x.fill(); x.fillStyle = '#f4f4f0'; }
   else { x.shadowColor = 'rgba(255,60,40,0.8)'; x.shadowBlur = 18; x.fillStyle = '#ff6a4a'; }
