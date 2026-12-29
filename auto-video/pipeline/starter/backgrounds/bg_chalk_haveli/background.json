@@ -1,0 +1,35 @@
+{
+  "id": "bg_chalk_haveli",
+  "file": "backgrounds/bg_chalk_haveli/image.jpg",
+  "name": "Chalk doodle: old haveli inside",
+  "twin": "bg_chalk_haveli_night",
+  "place": "haveli_inside",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "haveli",
+    "bhootiya",
+    "khandar",
+    "cobweb"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.13,
+      "y": 0.88,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.22,
+      "y": 0.88,
+      "face": -1
+    }
+  ]
+}

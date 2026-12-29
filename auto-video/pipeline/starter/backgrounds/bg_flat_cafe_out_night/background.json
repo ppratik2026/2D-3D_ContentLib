@@ -1,0 +1,27 @@
+{
+  "id": "bg_flat_cafe_out_night",
+  "file": "backgrounds/bg_flat_cafe_out_night/image.jpg",
+  "name": "Flat: cafe outside (night)",
+  "place": "cafe",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "cafe",
+    "coffee",
+    "street",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.95,
+  "groundFar": 0.8,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.82,
+      "y": 0.8
+    }
+  ],
+  "twin": "bg_flat_cafe_out"
+}

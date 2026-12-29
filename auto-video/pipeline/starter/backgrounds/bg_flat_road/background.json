@@ -17,5 +17,6 @@
   "groundFar": 0.74,
   "heightNear": 0.6,
   "seats": [],
-  "rev": 2
+  "rev": 2,
+  "twin": "bg_flat_road_night"
 }

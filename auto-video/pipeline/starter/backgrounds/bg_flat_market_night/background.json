@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_market_night",
+  "file": "backgrounds/bg_flat_market_night/image.jpg",
+  "name": "Flat: market street (night)",
+  "place": "market",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "market",
+    "bazaar",
+    "street",
+    "road",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.95,
+  "groundFar": 0.79,
+  "heightNear": 0.6,
+  "seats": [],
+  "twin": "bg_flat_market"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "bg_flat_aangan_night",
+  "file": "backgrounds/bg_flat_aangan_night/image.jpg",
+  "name": "Flat: village house aangan (courtyard, charpai, chulha) (night)",
+  "place": "village_house_out",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "village",
+    "gaon",
+    "aangan",
+    "courtyard",
+    "ghar",
+    "charpai",
+    "stickman",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.78,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.43,
+      "y": 0.86
+    },
+    {
+      "type": "seat",
+      "x": 0.55,
+      "y": 0.86
+    },
+    {
+      "type": "door",
+      "x": 0.14,
+      "y": 0.76
+    }
+  ],
+  "twin": "bg_flat_aangan"
+}

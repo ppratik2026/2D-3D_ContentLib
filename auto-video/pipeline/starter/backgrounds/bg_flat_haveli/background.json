@@ -1,0 +1,33 @@
+{
+  "id": "bg_flat_haveli",
+  "file": "backgrounds/bg_flat_haveli/image.jpg",
+  "name": "Flat: old haveli inside",
+  "twin": "bg_flat_haveli_night",
+  "place": "haveli_inside",
+  "time": "day",
+  "indoor": true,
+  "tags": [
+    "flat",
+    "haveli",
+    "bhootiya",
+    "khandar",
+    "cobweb"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.87,
+  "heightNear": 0.62,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.13,
+      "y": 0.86,
+      "face": 1
+    },
+    {
+      "type": "seat",
+      "x": 0.25,
+      "y": 0.86,
+      "face": -1
+    }
+  ]
+}

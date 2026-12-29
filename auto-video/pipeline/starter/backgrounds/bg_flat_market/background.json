@@ -16,5 +16,6 @@
   "groundFar": 0.79,
   "heightNear": 0.6,
   "seats": [],
-  "rev": 2
+  "rev": 2,
+  "twin": "bg_flat_market_night"
 }

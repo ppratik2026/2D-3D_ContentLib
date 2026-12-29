@@ -1,0 +1,34 @@
+{
+  "id": "bg_flat_village_night",
+  "file": "backgrounds/bg_flat_village_night/image.jpg",
+  "name": "Flat: village (night)",
+  "place": "village_street",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "village",
+    "gaon",
+    "hut",
+    "farm",
+    "kids",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.95,
+  "groundFar": 0.76,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.35,
+      "y": 0.84
+    },
+    {
+      "type": "seat",
+      "x": 0.43,
+      "y": 0.84
+    }
+  ],
+  "twin": "bg_flat_village"
+}

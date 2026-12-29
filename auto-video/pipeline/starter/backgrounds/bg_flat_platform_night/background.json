@@ -1,0 +1,22 @@
+{
+  "id": "bg_flat_platform_night",
+  "file": "backgrounds/bg_flat_platform_night/image.jpg",
+  "name": "Flat: railway platform (night)",
+  "place": "railway",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "railway",
+    "station",
+    "platform",
+    "train",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.95,
+  "groundFar": 0.76,
+  "heightNear": 0.6,
+  "seats": [],
+  "twin": "bg_flat_platform"
+}

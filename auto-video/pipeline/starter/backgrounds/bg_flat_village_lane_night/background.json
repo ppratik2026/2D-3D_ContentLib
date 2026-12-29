@@ -1,0 +1,31 @@
+{
+  "id": "bg_flat_village_lane_night",
+  "file": "backgrounds/bg_flat_village_lane_night/image.jpg",
+  "name": "Flat: village lane (fence, path, logs) (night)",
+  "place": "village_street",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "village",
+    "gaon",
+    "lane",
+    "fence",
+    "path",
+    "house",
+    "stickman",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.8,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.88,
+      "y": 0.85
+    }
+  ],
+  "twin": "bg_flat_village_lane"
+}

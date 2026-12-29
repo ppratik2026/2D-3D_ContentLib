@@ -1,0 +1,33 @@
+{
+  "id": "bg_chalk_jungle_night",
+  "file": "backgrounds/bg_chalk_jungle_night/image.jpg",
+  "name": "Chalk doodle: jungle — night",
+  "twin": "bg_chalk_jungle",
+  "place": "forest",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "jungle",
+    "forest",
+    "jangal",
+    "van",
+    "trees",
+    "outside",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.33,
+      "y": 0.88,
+      "face": 1
+    }
+  ]
+}

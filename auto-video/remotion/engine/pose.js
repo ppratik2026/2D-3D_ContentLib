@@ -138,6 +138,10 @@ export const POSE_PRESETS = {
   idea: { label: '💡 Got an idea! (bulb)', anim: 'idea', armF: { ang: 135, ext: 0.85 }, handF: 'point', emotion: 'idea', jump: 0.25 },
   awkward: { label: '🦗 Awkward silence (blink, look around)', anim: 'awkward', hands: 'clasp', armF: { ang: 70, ext: 0.4 }, armB: { ang: 70, ext: 0.4 }, emotion: 'awkward' },
   facepalm: { label: '🤦 Facepalm (slow)', anim: 'facepalm', spotF: 'brow', armF: { ang: 160, ext: 0.35 }, handF: 'palm', nod: 0.35, emotion: 'gloomy' },
+  // v1.78 reactions to an important line
+  hand_mouth: { label: '🫢 Hand on the mouth (bad news)', hands: 'mouth', armF: { ang: 122, ext: 0.38 }, armB: { ang: 122, ext: 0.38 }, handF: 'palm', handB: 'palm', lean: -0.12, browUp: 0.6, browTilt: -0.7, eyes: 'wide', emotion: 'worried' },
+  scared_face: { label: '😱 Scared (hands on the cheeks)', hands: 'cheeks', armF: { ang: 118, ext: 0.5 }, armB: { ang: 118, ext: 0.5 }, lean: -0.4, crouch: 0.2, browUp: 0.8, eyes: 'wide', emotion: 'scared', sweat: 1, mouth: 0.6 },
+  step_back: { label: '😧 Shrinks back', hands: 'clasp', armF: { ang: 100, ext: 0.5 }, armB: { ang: 100, ext: 0.5 }, handF: 'palm', handB: 'palm', lean: -0.35, browTilt: -0.5, emotion: 'worried' },
   // v1.56.3 comic poses (made for the Stickman, work for every 2D style)
   laugh_point: { label: '🤣 Laugh and point at someone', anim: 'laugh', armF: { ang: 92, ext: 1 }, handF: 'point', armB: { ang: 40, ext: 0.36 }, lean: -0.22, tilt: -0.12, emotion: 'laugh', mouth: 0.85, eyes: 'closed' },
   laugh_bend: { label: '😂 Laughing, bent over (hands on the belly)', anim: 'laugh', hands: 'belly', armF: { ang: 55, ext: 0.35 }, armB: { ang: 55, ext: 0.35 }, lean: 0.55, nod: 0.2, emotion: 'laugh', mouth: 0.85, eyes: 'closed' },

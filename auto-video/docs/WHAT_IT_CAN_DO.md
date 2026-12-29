@@ -11,6 +11,17 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.78.0 — 🎭 Big moments, real places, better 3D
+
+- **🎭 Big moments** — the app finds the lines a story turns on (bad news, the truth comes out, "somebody is there", good news, love, a threat). First a short silence, then the face changes, then the camera comes near, then the listener reacts: hands over the mouth, hands on the cheeks, a step back. Nobody smiles right after bad news. *Studio → ✨ Finishing → Big moments*: on / off, the list of found lines (▶ Play, change the kind, take out) and **Make the line at the playhead a big moment**.
+- **📞 On the phone** — write `Raka (phone par): …` and Raka is only heard, with a thin phone voice. The other person holds the phone to the ear.
+- **🏛 The place is heard in the voice** — echo in an old haveli, open outside, a small room inside. **🎼 Music follows the story** — it grows slowly before a scary line, stops at a reveal, swells at good news. Both have a slider in *Finishing → Sound*.
+- **🌙 New places** — jungle and old haveli (inside) for Flat and Bean, and night pictures for the outdoor Flat places. "Purani haveli" in the story now opens an old haveli and not a normal living room.
+- **🧍 Nobody stands in anybody** — two people who come in together stay side by side. Somebody who faints falls to the free side, the others step away, the nearest one kneels down and the camera shows both.
+- **🧊 3D** — feet stay on the ground while walking (they were 4–9 cm above it), feet of sitting people stand on the floor and the knees come out of the sofa, the lips follow the words also on a scared or happy face, a phone is held at the ear and a cup is really held and drunk from.
+- **🙂 Faces follow the words** — in a story written without feelings the words decide the face ("Mujhe darr lag raha hai" → scared, "Main bahut khush hoon" → happy); a feeling you write yourself always stays. Stickmen talk with a normal mouth now: the wide laughing mouth is only for laughing and happy lines.
+- Videos made before this version stay as they are; open one and press **🪄 Do it for me** to switch the new things on (the short silence before a line is only made in new videos).
+
 ## v1.77.0 — ✨ Finishing: sounds and looks finished, all in one panel
 
 Studio → **✨ Finishing** (tab on the right; also in the Export step). Everything can be changed and taken back with Ctrl+Z.

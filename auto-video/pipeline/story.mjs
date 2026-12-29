@@ -138,7 +138,7 @@ export function normalizeBeats(beats, chars, sc) {
     if (b.type === 'line' || b.hindi || b.hinglish) {
       const hindi = String(b.hindi || b.hinglish || '').trim(), hinglish = String(b.hinglish || b.hindi || '').trim();
       if (!hindi) continue;
-      out.push({ type: 'line', char, emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.camChar && matchId(b.camChar, chars) ? { camChar: matchId(b.camChar, chars) } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}), ...(b.look ? { look: String(b.look).slice(0, 60) } : {}), ...(b.camera2 ? { camera2: String(b.camera2), at: Math.min(0.85, Math.max(0.2, Number(b.at) || 0.55)) } : {}), ...(b.camChar2 && matchId(b.camChar2, chars) ? { camChar2: matchId(b.camChar2, chars) } : {}) });
+      out.push({ type: 'line', char, ...(b.via === 'phone' ? { via: 'phone' } : {}), emotion: String(b.emotion || 'neutral'), hindi, hinglish, english: String(b.english || hinglish), ...(b.camera ? { camera: String(b.camera), camLabel: String(b.camLabel || '') } : {}), ...(b.camChar && matchId(b.camChar, chars) ? { camChar: matchId(b.camChar, chars) } : {}), ...(b.how ? { how: String(b.how).slice(0, 80) } : {}), ...(b.look ? { look: String(b.look).slice(0, 60) } : {}), ...(b.camera2 ? { camera2: String(b.camera2), at: Math.min(0.85, Math.max(0.2, Number(b.at) || 0.55)) } : {}), ...(b.camChar2 && matchId(b.camChar2, chars) ? { camChar2: matchId(b.camChar2, chars) } : {}) });
     } else if (ACTIONS.includes(b.action)) {
       const a = { type: 'action', char, action: b.action, target: matchId(b.target, chars) || null };
       if (b.vehicle) a.vehicle = VEHICLES.includes(b.vehicle) ? b.vehicle : 'car';
@@ -243,7 +243,8 @@ Reply with ONLY this JSON (no other text):
  "characters":[{"id":"short_id","name":"Indian name","gender":"male|female","age":"child|young|adult|old","role":"role","top_color":"#hex","bottom_color":"#hex","hair_color":"#hex","look":"skin tone and hair in a few words","hat":"none|beanie|cap","personality":"few words","model":"actor id"}],${series ? '\n "episode_summary":"…","next_hook":"…",' : ''}
  "scenes":[{${stage ? `"background":"${bgMode === 'new' ? 'new: description' : 'background id'}"` : '"location":"key"'},"time_of_day":"${TIMES_OF_DAY.join('|')}","weather":"none|rain|storm|fog|wind|snow","present":["character ids at the start"],"summary":"what happens","seconds":30,
    "beats":[{"type":"action","char":"id","action":"enter"},
-            {"type":"line","char":"id","emotion":"neutral|happy|sad|angry|surprised|scared","hindi":"देवनागरी","hinglish":"Roman Hinglish","english":"English"}]}]}`;
+            {"type":"line","char":"id","emotion":"neutral|happy|sad|angry|surprised|scared","hindi":"देवनागरी","hinglish":"Roman Hinglish","english":"English"}]}]}
+If somebody is only heard on the phone in a scene (not seen there), add "via":"phone" to that person's lines and leave them out of "present".`;
 }
 // characters picked from the library keep their saved look / voice even if the AI changed a colour
 export function keepCast(st, fixed = []) { keepPicked(st, fixed); return keepCast0(st, fixed); }

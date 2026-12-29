@@ -71,7 +71,7 @@ export function buildSet(name, kit) {
     b.box(0.06, 0.8, 1.4, M({ color: 0x111111 }), -5.4, 1.4, -1.0); b.box(0.5, 0.5, 1.8, M({ color: 0x5b3e28 }), -5.2, 0.25, -1.0);
     b.plane(1.6, 1.3, M({ map: T.window(), emissive: 0x99bbcc, emissiveIntensity: 0.25 }), 1.5, 1.7, -4.49); b.plant(-4.6, -3.8); b.plant(4.8, 3.6);
     S.lamps.push(b.lamp(-2.0, 2.4, -2.8), b.lamp(2.2, 2.4, 0.2));
-    slot(-0.7, -1.9, 0, [-0.55, -2.55, 0]); slot(0.7, -1.9, 0, [0.55, -2.55, 0]); slot(1.7, -0.6, -Math.PI / 2, [2.25, -1.2, -Math.PI / 2]); slot(-1.8, 0.2, Math.PI * 0.7);
+    slot(-0.7, -1.9, 0, [-0.55, -2.36, 0]); slot(0.7, -1.9, 0, [0.55, -2.36, 0]); slot(1.7, -0.6, -Math.PI / 2, [2.25, -1.2, -Math.PI / 2]); slot(-1.8, 0.2, Math.PI * 0.7);
     S.entrance = { pos: V3(5.0, 0, 1.6), yaw: -Math.PI / 2 }; S.wide = { pos: V3(-0.3, 1.65, 3.0), look: V3(0, 0.8, -1.6) };
   } else if (name === 'kitchen') { // v1.77 cooking: a counter with the stove in front, everything else on the back wall
     b.room(9, 9, 3.1, M({ map: T.tiles(), color: 0xe6ddcf }), [M({ color: 0xcfe0d6 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 }), M({ color: 0xf0e8d8 })]);
@@ -152,7 +152,7 @@ export function buildSet(name, kit) {
 // The piece is built around (0,0,0) facing +z; seats are local spots where a person sits (yaw 0 = facing +z).
 export const PIECES = ['chair', 'stool', 'bench', 'sofa', 'bed', 'dining', 'table', 'table_sq', 'desk', 'counter', 'cupboard', 'plant', 'lamp'];
 // seats: [x, z, local yaw (0 = facing +z), 'side' = stand up to the side (chairs at a table) instead of in front]
-export const PIECE_SEATS = { chair: [[0, 0]], stool: [[0, 0]], bench: [[-0.38, 0], [0.38, 0]], sofa: [[-0.38, 0.05], [0.38, 0.05]], bed: [[-0.25, 0.3], [0.45, 0.3]],
+export const PIECE_SEATS = { chair: [[0, 0]], stool: [[0, 0]], bench: [[-0.38, 0], [0.38, 0]], sofa: [[-0.38, 0.17], [0.38, 0.17]], bed: [[-0.25, 0.3], [0.45, 0.3]],
   dining: [[-0.3, -0.7, 0, 'side'], [0.3, -0.7, 0, 'side'], [-0.3, 0.7, Math.PI, 'side'], [0.3, 0.7, Math.PI, 'side']] };
 export const PIECE_SEAT_H = SEAT_H;
 export function buildPiece(type, kit, color) {
@@ -161,7 +161,7 @@ export function buildPiece(type, kit, color) {
   if (type === 'chair') { b.chair(0, 0, 0, wood); seats.push([0, 0]); }
   else if (type === 'stool') { b.cyl(0.2, 0.2, 0.05, wood, 0, SEAT_H, 0); for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]]) b.box(0.035, SEAT_H, 0.035, wood, x, SEAT_H / 2, z); seats.push([0, 0]); }
   else if (type === 'bench') { b.box(1.5, 0.06, 0.42, wood, 0, SEAT_H, 0); for (const x of [-0.65, 0.65]) b.box(0.06, SEAT_H, 0.36, wood, x, SEAT_H / 2, 0); seats.push([-0.38, 0], [0.38, 0]); }
-  else if (type === 'sofa') { const c = M({ color: color ? new THREE.Color(color) : 0x5d6f8a }); b.box(1.7, 0.36, 0.75, c, 0, 0.2, 0); b.box(1.7, 0.08, 0.6, c, 0, SEAT_H - 0.02, 0.05); b.box(1.7, 0.5, 0.18, c, 0, 0.62, -0.3); for (const x of [-0.8, 0.8]) b.box(0.14, 0.26, 0.75, c, x, 0.55, 0); seats.push([-0.38, 0.05], [0.38, 0.05]); }
+  else if (type === 'sofa') { const c = M({ color: color ? new THREE.Color(color) : 0x5d6f8a }); b.box(1.7, 0.36, 0.75, c, 0, 0.2, 0); b.box(1.7, 0.08, 0.6, c, 0, SEAT_H - 0.02, 0.05); b.box(1.7, 0.5, 0.18, c, 0, 0.62, -0.3); for (const x of [-0.8, 0.8]) b.box(0.14, 0.26, 0.75, c, x, 0.55, 0); seats.push([-0.38, 0.17], [0.38, 0.17]); }
   else if (type === 'bed') { const sheet = M({ color: color ? new THREE.Color(color) : 0xdfe6f0 }); b.box(2.0, 0.3, 1.0, wood, 0, 0.15, 0); b.box(1.95, 0.17, 0.95, sheet, 0, 0.385, 0); b.box(0.08, 0.95, 1.0, wood, -1.0, 0.475, 0); b.box(0.32, 0.1, 0.62, M({ color: 0xffffff }), -0.75, 0.52, 0); }
   else if (type === 'dining') { b.box(1.2, 0.05, 0.8, wood, 0, 0.76, 0); for (const [x, z] of [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]]) b.box(0.05, 0.74, 0.05, wood, x, 0.37, z); for (const [x, z, r] of [[-0.3, -0.7, 0], [0.3, -0.7, 0], [-0.3, 0.7, Math.PI], [0.3, 0.7, Math.PI]]) b.chair(x, z, r, wood); }
   else if (type === 'counter') { b.box(1.8, 0.95, 0.6, wood, 0, 0.475, 0); b.box(1.9, 0.05, 0.66, M({ color: 0x2a2a2a }), 0, 0.975, 0); }

@@ -8,7 +8,7 @@ import { CATEGORIES, STYLES, LOOKS, SUBTITLE_STYLES } from './config.mjs';
 import { ROOT, JOBS, OUTPUT, STATE } from './paths.mjs';
 import { writeStory, normalizeBeats } from './story.mjs';
 import { castVoices, speakAll, voiceKinds } from './tts.mjs';
-import { senseScenes } from './scenesense.mjs';
+import { senseScenes, pauseBig, feelLines } from './scenesense.mjs';
 import { writeWav } from './wav.mjs';
 import { buildTimeline, finalize } from './timeline.mjs';
 import { adaptStory, keepCast } from './story.mjs';
@@ -87,7 +87,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
       actors: actorsFor(style).map((a) => ({ id: a.id, gender: a.gender, age: a.age, tags: a.tags })), onLog: (m) => step('story', m), onProgress: (d, n, label) => stage('story', d, n, label) });
   }
   check();
-  if (!opts.approved && !opts.demo && !opts.manualStory && opts.sense !== false) { try { senseScenes(story, { stage: isStage, bean: style === 'bean2d', backgrounds: isStage ? listBackgrounds().filter((b) => !b.tall) : [], log: (m) => step('story', m) }); } catch (e) { step('story', '⚠ ' + e.message); } } /* v1.77 dark / outside the door / kitchen */
+  if (!opts.approved && !opts.demo && !opts.manualStory && opts.sense !== false) { try { senseScenes(story, { stage: isStage, bean: style === 'bean2d', backgrounds: isStage ? listBackgrounds().filter((b) => !b.tall) : [], log: (m) => step('story', m) }); } catch (e) { step('story', '⚠ ' + e.message); } try { const f_ = feelLines(story); if (f_) step('story', `Feelings from the words: ${f_} lines`); } catch (e) { step('story', '⚠ ' + e.message); } try { if (opts.finish?.drama !== 0) pauseBig(story, { log: (m) => step('story', m) }); } catch (e) { step('story', '⚠ ' + e.message); } } /* v1.77 dark / outside the door / kitchen; v1.78 big moments */
   story.category = category;
   const actorStyle = isStage ? 'toon' : style;
   const cast = assignActors(story.characters, actorStyle);
@@ -146,7 +146,7 @@ export async function makeVideo(opts, report = () => {}, { signal } = {}) {
   if (tl.story?.sceneProps?.length && !opts.restore) { seedProps(); tl.edits = { ...(tl.edits || {}), props: [...(tl.edits?.props || []), ...tl.story.sceneProps.map(({ auto, ...p }) => p)] }; step('voice', `Scene objects from the script: ${[...new Set(tl.story.sceneProps.map((p) => p.name))].join(', ')}`); } /* v1.54.32 */
   if (story?.tallBy && opts.shape === '9:16') { const T = {}; for (const [i, id] of Object.entries(story.tallBy)) { const sc = tl.scenes[+i]; if (sc) T[sc.index ?? +i] = id; } tl.edits = { ...(tl.edits || {}), bgTall: { ...(tl.edits?.bgTall || {}), ...T } }; step('voice', `Tall 9:16 pictures in ${Object.keys(T).length} scene(s)`); }
   if (opts.shape === 'both' || opts.shape === '9:16') tl.edits = { ...(tl.edits || {}), render: { ...(tl.edits?.render || {}), vertical: true, shape: opts.shape } }; /* v1.54.65 the video shape chosen when the story was made: 16:9, 9:16 or both */
-  if (!opts.restore) tl.edits = { ...(tl.edits || {}), finish: { room: 1, steps: 1, ...(tl.edits?.finish || {}) } }; /* v1.77 new videos: soft room sound + footsteps (✨ Finishing in the editor changes it) */
+  if (!opts.restore) tl.edits = { ...(tl.edits || {}), finish: { room: 1, steps: 1, drama: 1, space: 1, flow: 1, ...(tl.edits?.finish || {}) } }; /* v1.77 new videos: soft room sound + footsteps; v1.78 big moments, the sound of the place, music that follows the story (✨ Finishing in the editor changes it) */
   if (opts.autoCamOff) tl.edits = { ...(tl.edits || {}), autoCam: false }; /* v1.53 Make it yourself: no automatic zooms — only the camera you add */
   tl.mix = { ...(tl.mix || {}), bgOn: opts.bgMusic === 'auto' || opts.bgMusic === 'lib' || !!opts.musicLib }; /* v1.50 no background music unless you chose it */
   if (opts.musicLib) { const m = musicFor(CATEGORIES[category]?.mood); if (m) { tl.mix = { ...(tl.mix || {}), musicWav: m.file, musicName: m.name }; step('voice', `Music from your library: ${m.name}`); } else step('voice', '⚠ No library music for this mood — using generated music'); }

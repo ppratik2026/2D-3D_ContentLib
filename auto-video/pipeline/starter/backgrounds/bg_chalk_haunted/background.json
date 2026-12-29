@@ -1,0 +1,28 @@
+{
+  "id": "bg_chalk_haunted",
+  "file": "backgrounds/bg_chalk_haunted/image.jpg",
+  "name": "Chalk doodle: old haveli outside",
+  "twin": "bg_chalk_haunted_night",
+  "place": "haunted",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "bean",
+    "doodle",
+    "chalk",
+    "haunted",
+    "horror",
+    "bhoot",
+    "graveyard"
+  ],
+  "groundNear": 0.91,
+  "groundFar": 0.874,
+  "heightNear": 0.4,
+  "seats": [
+    {
+      "type": "door",
+      "x": 0.5,
+      "y": 0.88
+    }
+  ]
+}

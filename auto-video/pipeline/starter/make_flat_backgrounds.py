@@ -566,10 +566,73 @@ def doorstep():
         lay = Image.new('RGBA', (W, H), (18, 26, 74, 118)); d = ImageDraw.Draw(lay); d.rectangle([p.X(0.1), p.Y(0.28), p.X(0.29), p.Y(0.55)], fill=(0, 0, 0, 0)); d.rectangle([p.X(0.695), p.Y(0.25), p.X(0.725), p.Y(0.31)], fill=(0, 0, 0, 0)); p.im.alpha_composite(lay); p.glow(0.71, 0.3, 0.2, '#ffd98a', 60)
     p.save('bg_flat_doorstep' + ('_night' if NT else ''), {'name': 'Flat: outside the front door' + (' (night)' if NT else ''), 'twin': 'bg_flat_doorstep' + ('' if NT else '_night'), 'place': 'house_out', 'time': 'night' if NT else 'day', 'indoor': False, 'tags': ['flat', 'doorstep', 'darwaza', 'door', 'gate', 'bahar'], 'groundNear': 0.97, 'groundFar': 0.885, 'heightNear': 0.62, 'seats': [{'type': 'doorside', 'x': 0.47, 'y': 0.925, 'face': 1}]})
 
-ALL = [kitchen, doorstep, cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital, village_lane, khet, aangan]
+def jungle():
+    n = NT; p = Pic('#1c2450' if n else '#c9ecd6'); c = (lambda d, k: k if n else d)
+    if n: [p.circ(random.Random(i).random(), random.Random(i + 99).random() * 0.3, 0.0022, '#f3efd8', ol=False) for i in range(50)]; p.glow(0.56, 0.14, 0.13, '#cfd8ff', 60); p.circ(0.56, 0.14, 0.04, '#f7f1d4', ol=False)
+    else: p.glow(0.55, 0.12, 0.3, '#fff6c8', 120)
+    r = random.Random(8)
+    for i in range(16): x = i / 15; h = r.uniform(0.12, 0.3); p.circ(x, 0.42 - h * 0.3, r.uniform(0.13, 0.19), c('#a5d3ae', '#263a63'), ol=False)
+    p.rect(-0.01, 0.42, 1.01, 0.8, c('#a5d3ae', '#263a63'), ol=False)
+    for i in range(12): x = 0.03 + i * 0.087 + r.uniform(-0.02, 0.02); p.rect(x, 0.12, x + r.uniform(0.012, 0.02), 0.76, c('#7fb08c', '#1e3055'), ol=False)
+    for i in range(11): x = i / 10; p.circ(x, r.uniform(0.02, 0.1), r.uniform(0.13, 0.18), c('#6fae7d', '#1b3a4c'), ol=False)
+    p.rect(-0.01, 0.76, 1.01, 1.01, c('#8fbf63', '#24443f'), ol=False); p.line([(0, 0.76), (1, 0.76)])
+    p.poly([(0.44, 0.762), (0.56, 0.762), (0.86, 1.01), (0.12, 1.01)], c('#d2ae78', '#4a4a5c'), ol=False)
+    tr, bk, l1, l2, l3 = (c('#7d5136', '#3a3048'), c('#5f3c28', '#2c2440'), c('#2f8550', '#1c4a4c'), c('#3f9b5a', '#235653'), c('#58b56f', '#2d665d'))
+    for x, k in [(0.07, 1.25), (0.255, 0.8), (0.78, 0.85), (0.94, 1.3)]:
+        w = 0.024 * k; y = 0.8 if k > 1 else 0.772
+        p.poly([(x - w, -0.02), (x + w, -0.02), (x + w * 1.05, y - 0.06), (x + w * 2.1, y), (x - w * 2.1, y), (x - w * 1.05, y - 0.06)], tr)
+        for q in range(5): yy = 0.3 + q * 0.09; p.line([(x - w * 0.5, yy), (x - w * 0.35, yy + 0.045)], bk, 7); p.line([(x + w * 0.4, yy + 0.03), (x + w * 0.5, yy + 0.07)], bk, 7)
+        for dx, dy, rr, col in [(-0.07, 0.1, 0.12, l1), (0.07, 0.09, 0.125, l1), (0, 0.02, 0.14, l2), (-0.02, 0.13, 0.09, l3)]: p.circ(x + dx * k, dy * k, rr * k, col)
+    for x0, x1, dy in [(0.1, 0.25, 0.2), (0.78, 0.92, 0.22)]: p.line([(x0 + (x1 - x0) * q / 20, 0.24 + math.sin(math.pi * q / 20) * dy) for q in range(21)], c('#3f7a45', '#1f4a45'), 13)
+    for x, k in [(0.17, 1.2), (0.34, 0.9), (0.68, 1.0), (0.86, 1.3), (0.01, 1.2)]:
+        for a in (-60, -35, -12, 12, 35, 60): ex = x + math.sin(math.radians(a)) * 0.05 * k; ey = 0.8 - math.cos(math.radians(a)) * 0.13 * k; p.poly([(x - 0.004, 0.805), ((x + ex) / 2 - 0.007, (0.8 + ey) / 2 - 0.02), (ex, ey), ((x + ex) / 2 + 0.007, (0.8 + ey) / 2)], l3 if a % 2 else l2, ow=5)
+    p.ell(0.62, 0.79, 0.68, 0.835, c('#a9adb0', '#4a5070')); p.ell(0.655, 0.805, 0.7, 0.838, c('#bfc3c5', '#565d80')); p.rect(0.285, 0.8, 0.4, 0.845, tr, r=0.02); p.ell(0.388, 0.8, 0.41, 0.845, c('#d9a66c', '#6b5a68')); p.ell(0.394, 0.812, 0.404, 0.833, c('#b9824d', '#54465a'), ow=4)
+    if n:
+        for x, y in [(0.3, 0.6), (0.47, 0.52), (0.61, 0.64), (0.72, 0.5), (0.4, 0.7), (0.55, 0.72)]: p.glow(x, y, 0.02, '#e8f08a', 150); p.circ(x, y, 0.0035, '#f8ffb0', ol=False)
+    p.save('bg_flat_jungle' + ('_night' if n else ''), {'name': 'Flat: jungle' + (' (night)' if n else ''), 'twin': 'bg_flat_jungle' + ('' if n else '_night'), 'place': 'forest', 'time': 'night' if n else 'day', 'indoor': False, 'tags': ['flat', 'jungle', 'forest', 'jangal', 'van', 'trees', 'outside'] + (['night', 'raat'] if n else []), 'groundNear': 0.97, 'groundFar': 0.83, 'heightNear': 0.6, 'seats': [{'type': 'seat', 'x': 0.343, 'y': 0.86, 'face': 1}]})
+
+def haveli_in():
+    n = NT; p = Pic('#5b4b5e' if n else '#a8937f'); wall = '#54465a' if n else '#a08a76'
+    for i in range(9): p.rect(i * 0.125, 0.0, i * 0.125 + 0.0625, 0.62, wall, ol=False)
+    p.rect(-0.01, 0.6, 1.01, 0.8, '#4a3440' if n else '#7a5542', ol=False); p.line([(0, 0.6), (1, 0.6)]); [p.rect(0.012 + i * 0.11, 0.63, 0.1 + i * 0.11, 0.77, '#533b48' if n else '#875f4a', ow=5) for i in range(9)]
+    for pts in [[(0.3, 0.0), (0.315, 0.09), (0.3, 0.15), (0.325, 0.24)], [(0.9, 0.2), (0.885, 0.29), (0.905, 0.36), (0.89, 0.44)], [(0.55, 0.42), (0.56, 0.5), (0.55, 0.56)]]: p.line(pts, INK, 7)
+    for x, y in [(0.27, 0.36), (0.62, 0.1), (0.94, 0.5)]: p.poly([(x, y), (x + 0.045, y - 0.015), (x + 0.06, y + 0.04), (x + 0.02, y + 0.06)], '#74586a' if n else '#b5674a', ow=4); p.line([(x + 0.005, y + 0.02), (x + 0.058, y + 0.02)], INK, 4)
+    # tall broken window
+    sky = '#26356b' if n else '#cfe3e6'; p.rect(0.42, 0.1, 0.58, 0.55, '#6d4a34', r=0.02); p.rect(0.432, 0.125, 0.568, 0.53, sky, ow=5)
+    if n: p.circ(0.52, 0.22, 0.034, '#f7f1d4', ol=False); [p.circ(0.445 + q * 0.027, 0.17 + (q * 37 % 11) * 0.02, 0.003, '#f3efd8', ol=False) for q in range(5)]
+    p.line([(0.5, 0.125), (0.5, 0.53)], w=11); p.line([(0.432, 0.32), (0.568, 0.32)], w=11); p.poly([(0.505, 0.33), (0.565, 0.33), (0.55, 0.4), (0.53, 0.37), (0.515, 0.43)], '#8fa3c4' if n else '#eef6f6', ow=4); p.poly([(0.44, 0.27), (0.57, 0.21), (0.572, 0.245), (0.442, 0.305)], '#6d4a34')
+    for sg, x in [(1, 0.405), (-1, 0.595)]: p.poly([(x, 0.085), (x + sg * 0.05, 0.085), (x + sg * 0.03, 0.3), (x + sg * 0.036, 0.44), (x + sg * 0.018, 0.41), (x + sg * 0.012, 0.52), (x, 0.47)], '#6b2a3c' if n else '#9b3b4a')
+    p.rect(0.385, 0.07, 0.615, 0.09, '#6d4a34')
+    # old portrait, clock, stairs, fireplace, broken sofa
+    p.rect(0.2, 0.16, 0.29, 0.4, '#a87b32' if not n else '#80602f'); p.rect(0.212, 0.185, 0.278, 0.375, '#3b3a45'); p.circ(0.245, 0.255, 0.03, '#c8b6a0', ow=5); p.poly([(0.218, 0.372), (0.225, 0.31), (0.265, 0.31), (0.272, 0.372)], '#5b2f3a', ow=5); [p.circ(0.237 + q * 0.016, 0.252, 0.004, '#d9432f' if n else '#2b2b3a', ol=False) for q in range(2)]
+    p.rect(0.645, 0.24, 0.71, 0.8, '#5e3d2b' if not n else '#47303a'); p.circ(0.6775, 0.31, 0.034, '#e2d6b8' if not n else '#a89f98'); p.line([(0.6775, 0.31), (0.6775, 0.285)]); p.line([(0.6775, 0.31), (0.69, 0.32)]); p.rect(0.657, 0.38, 0.698, 0.62, '#2f2530'); p.line([(0.6775, 0.38), (0.683, 0.54)], '#c9a24a', 7); p.circ(0.683, 0.55, 0.016, '#c9a24a')
+    for i in range(6): p.rect(0.76 + i * 0.042, 0.745 - i * 0.075, 1.02, 0.8 - i * 0.075 + 0.02, ['#6f4a37', '#7b5340'][i % 2] if not n else ['#4d3843', '#573f4a'][i % 2])
+    for i in range(6): p.rect(0.772 + i * 0.042, 0.58 - i * 0.075, 0.78 + i * 0.042, 0.745 - i * 0.075, '#4a2f25', ow=4)
+    p.line([(0.766, 0.575), (0.998, 0.16)], '#4a2f25', 26)
+    p.rect(-0.01, 0.8, 1.01, 1.01, '#4c3b46' if n else '#8a6a52', ol=False); p.line([(0, 0.8), (1, 0.8)])
+    for i in range(-3, 14): p.line([(i * 0.1, 0.8), (i * 0.16 - 0.3, 1.0)], '#3d2f3b' if n else '#6f5340', 6)
+    p.poly([(0.33, 0.87), (0.37, 0.862), (0.43, 0.88), (0.4, 0.9), (0.35, 0.895)], '#241c28' if n else '#4a3528', ow=5)
+    p.rect(0.045, 0.56, 0.33, 0.72, '#5d3345' if n else '#8c4552', r=0.03); p.rect(0.035, 0.7, 0.34, 0.795, '#6b3c50' if n else '#9d5060', r=0.02); [p.rect(x, 0.795, x + 0.012, 0.835, '#4a2f25', ow=5) for x in (0.05, 0.31)]; [p.rect(x, 0.64, x + 0.035, 0.8, '#5d3345' if n else '#8c4552', r=0.02) for x in (0.022, 0.318)]; p.poly([(0.13, 0.6), (0.17, 0.585), (0.19, 0.64), (0.15, 0.66)], '#d8cbb0' if not n else '#8f8790', ow=5); p.line([(0.155, 0.62), (0.17, 0.6), (0.178, 0.625)], '#8a8a8a', 6)
+    # cobwebs
+    def web(cx, cy, sx, sy, k):
+        col = (235, 235, 245, 150); a = [q * math.pi / 8 for q in range(5)]; asp = 9 / 16
+        for q in a: p.line([(cx, cy), (cx + sx * math.cos(q) * k * asp, cy + sy * math.sin(q) * k)], col, 4)
+        for rr in (0.35, 0.6, 0.85): p.line([(cx + sx * math.cos(a[0] + (a[-1] - a[0]) * t / 16) * k * asp * rr * (1 - 0.08 * abs(math.sin(t / 16 * 4 * math.pi))), cy + sy * math.sin(a[0] + (a[-1] - a[0]) * t / 16) * k * rr * (1 - 0.08 * abs(math.sin(t / 16 * 4 * math.pi)))) for t in range(17)], col, 4)
+    web(0, 0, 1, 1, 0.3); web(1, 0, -1, 1, 0.24); web(0.71, 0.24, 1, 1, 0.12); web(0.022, 0.64, 1, -1, 0.14)
+    # chandelier + candles
+    p.line([(0.355, 0), (0.355, 0.1)], '#7a6030', 9); p.ell(0.305, 0.1, 0.405, 0.135, '#8f6f35'); [(p.rect(x, 0.062, x + 0.009, 0.105, '#efe6cf', ow=4)) for x in (0.312, 0.35, 0.388)]
+    for x, y in [(0.6, 0.795), (0.618, 0.8), (0.735, 0.79)]: p.rect(x, y - 0.05, x + 0.012, y, '#efe6cf', ow=4)
+    if n:
+        lay = Image.new('RGBA', (W, H), (12, 14, 48, 82)); d = ImageDraw.Draw(lay); d.rectangle([p.X(0.432), p.Y(0.125), p.X(0.568), p.Y(0.53)], fill=(0, 0, 0, 0)); p.im.alpha_composite(lay); p.d = ImageDraw.Draw(p.im); p.shade([(0.44, 0.8), (0.56, 0.8), (0.66, 1.0), (0.42, 1.0)], 0); L2 = Image.new('RGBA', (W, H), None); ImageDraw.Draw(L2).polygon([(p.X(a), p.Y(b)) for a, b in [(0.44, 0.8), (0.56, 0.8), (0.64, 1.0), (0.4, 1.0)]], fill=(150, 170, 255, 34)); p.im.alpha_composite(L2); p.d = ImageDraw.Draw(p.im)
+    for x, y in [(0.606, 0.735), (0.624, 0.74), (0.741, 0.73)]:
+        if n: p.glow(x, y, 0.15, '#ffb84d', 62)
+        p.ell(x - 0.005, y - 0.022, x + 0.005, y + 0.008, '#ffcf5a', ow=3)
+    p.save('bg_flat_haveli' + ('_night' if n else ''), {'name': 'Flat: old haveli inside' + (' (night)' if n else ''), 'twin': 'bg_flat_haveli' + ('' if n else '_night'), 'place': 'haveli_inside', 'time': 'night' if n else 'day', 'indoor': True, 'tags': ['flat', 'haveli', 'bhootiya', 'khandar', 'cobweb'] + (['night', 'raat'] if n else []), 'groundNear': 0.97, 'groundFar': 0.87, 'heightNear': 0.62, 'seats': [{'type': 'seat', 'x': 0.13, 'y': 0.86, 'face': 1}, {'type': 'seat', 'x': 0.25, 'y': 0.86, 'face': -1}]})
+
+ALL = [jungle, haveli_in, kitchen, doorstep, cafe_out, cafe_in, market, court, train_in, platform, home_in, village, road, police, haunted, school, office, park, hospital, village_lane, khet, aangan]
 only = sys.argv[2:]
 for f in ALL:
     if not only or f.__name__ in only:
         f(); print('ok', f.__name__)
-        if f in (kitchen, doorstep, home_in): NT = True; f(); NT = False; print('ok night')
+        if f in (jungle, haveli_in, kitchen, doorstep, home_in): NT = True; f(); NT = False; print('ok night')
 

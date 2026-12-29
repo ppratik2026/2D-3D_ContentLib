@@ -36,7 +36,7 @@ export function hitMoments(ev) { const out = []; const nm = (e) => (e.kind === '
     else if (k === 'push') out.push({ t: e.t0 + d * 0.5, who: e.target || null, by: e.char, kind: 'push' });
     else if (k === 'fight' || k === 'beat') for (let x = e.t0 + d * 0.4, i = 0; x < e.t1 - 0.3; x += 0.68, i++) out.push({ t: x, who: i % 2 ? e.char : e.target || null, by: i % 2 ? e.target : e.char, kind: 'fight' });
     else if (k === 'knockback') { out.push({ t: e.t0 + 0.05, who: e.char, by: e.target || null, kind: 'punch' }); out.push({ t: e.t0 + d * 0.22, who: e.char, by: null, kind: 'fall', fall: true }); }
-    else if (k === 'faint' || k === 'slip') out.push({ t: e.t0 + 0.6, who: e.char, by: null, kind: 'fall', fall: true });
+    else if (k === 'faint' || k === 'slip') out.push(/* v1.78 fainting is no joke: no comic word */ k === 'faint' ? { t: e.t0 + 0.6, who: e.char, by: null, kind: 'fall', fall: true, quiet: true } : { t: e.t0 + 0.6, who: e.char, by: null, kind: 'fall', fall: true });
     else if (k === 'high_five') out.push({ t: e.t0 + d * 0.55, who: e.target || null, by: e.char, kind: 'high_five' });
     else if (k === 'punch' || k === 'kick') for (let x = e.t0 + 0.35; x < e.t1 - 0.1; x += 0.7) out.push({ t: x, who: e.target || null, by: e.char, kind: k }); }
   return out.sort((a, b) => a.t - b.t); }

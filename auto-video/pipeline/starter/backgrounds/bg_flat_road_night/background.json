@@ -1,0 +1,23 @@
+{
+  "id": "bg_flat_road_night",
+  "file": "backgrounds/bg_flat_road_night/image.jpg",
+  "name": "Flat: city road (night)",
+  "place": "city_street",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "road",
+    "street",
+    "city",
+    "highway",
+    "lane",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.95,
+  "groundFar": 0.74,
+  "heightNear": 0.6,
+  "seats": [],
+  "twin": "bg_flat_road"
+}

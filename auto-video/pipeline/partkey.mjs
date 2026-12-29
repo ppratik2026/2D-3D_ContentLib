@@ -5,11 +5,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { transIn } from '../remotion/engine/camfx.js';
+import { bigLines } from '../remotion/engine/drama.js';
 
 const MARGIN = 0.4; // seconds: lines, shots and camera moves this close to a part are counted in it too (a transition cover is 0.35 s)
 const NO_PICTURE = new Set(['mix', 'voicesMap', 'voiceDir', 'subsPreset']); // sound / subtitles: added after the pictures
-const NO_PICTURE_EDITS = new Set(['music', 'mix', 'subs', 'subsOn']);
-const NO_PICTURE_FINISH = new Set(['loud', 'level', 'room', 'steps', 'lip', 'qc']); // v1.77 Finishing: sound settings do not change the pictures
+const NO_PICTURE_EDITS = new Set(['music', 'mix', 'subs', 'subsOn', 'big']); /* big: keyed by line, counted below as the big moments of the part */
+const NO_PICTURE_FINISH = new Set(['loud', 'level', 'room', 'steps', 'lip', 'qc', 'space', 'flow']); // v1.77 Finishing: sound settings do not change the pictures
 const num = (v) => v !== null && v !== '' && v !== undefined && Number.isFinite(+v);
 
 // parts: one per scene; short scenes are joined until a part is at least minSec long; nothing is longer than maxF frames
@@ -41,7 +42,7 @@ export function partSnapshot(tl, a, b, fps) {
   const first = own.length ? own[0][1] : -1, last = own.length ? own[own.length - 1][1] : -1; const edge = {};
   if (first > 0) { edge.in = transIn(tl, first); if (edge.in === 'match') scIdx.add(idx(S[first - 1], first - 1)); }
   if (last >= 0 && last + 1 < S.length) edge.out = transIn(tl, last + 1);
-  const snap = { __edge: edge };
+  const snap = { __edge: edge }; { const B_ = bigLines(tl).filter((b) => scIdx.has(+b.sc)).map((b) => [b.id, b.kind, b.listener]); if (B_.length) snap.__big = B_; }
   for (const [k, v] of Object.entries({ ...tl, edits: tl.edits || {} })) { /* no edits yet = empty edits */
     if (NO_PICTURE.has(k)) continue;
     if (k === 'scenes') snap.scenes = S.filter((s, i) => scIdx.has(idx(s, i)));

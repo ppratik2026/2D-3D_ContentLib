@@ -1,0 +1,23 @@
+{
+  "id": "bg_flat_parking_night",
+  "file": "backgrounds/bg_flat_parking_night/image.jpg",
+  "name": "Flat: parking lot (night)",
+  "place": "parking",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "parking",
+    "car park",
+    "lot",
+    "outside",
+    "street",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.96,
+  "groundFar": 0.82,
+  "heightNear": 0.6,
+  "seats": [],
+  "twin": "bg_flat_parking"
+}

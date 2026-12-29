@@ -1,3 +1,4 @@
+import { bigLines } from '../remotion/engine/drama.js';
 import { lufs, toLoudness } from './loudness.mjs';
 import fs from 'fs';
 import path from 'path';
@@ -103,7 +104,7 @@ function owl() { const o = new Float32Array(Math.floor(1.6 * SR)); for (const [s
 function heartbeat() { const o = new Float32Array(Math.floor(1.6 * SR)); for (const s of [0, 0.28, 0.8, 1.08]) add(o, tone(55, 0.25, { attack: 0.005, decay: 18, harm: 0.8 }), s, 0.9); return o; }
 function crickets(dur) { const o = new Float32Array(Math.ceil(dur * SR)); for (let t = 0; t < dur; t += 0.7 + rnd() * 0.5) for (let k = 0; k < 4; k++) add(o, tone(4300 + rnd() * 300, 0.04, { decay: 50 }), t + k * 0.06, 0.03); return o; }
 function birds(dur) { const o = new Float32Array(Math.ceil(dur * SR)); for (let t = 1; t < dur; t += 2 + rnd() * 4) for (let k = 0; k < 3; k++) add(o, tone(2600 + rnd() * 1800, 0.12, { decay: 25 }), t + k * 0.13, 0.03); return o; }
-const PLACE_AMB = { house_out: 'village', kitchen: 'home', village_street: 'village', village_house_out: 'village', field: 'village', temple: 'village', river: 'village', forest: 'forest', haunted: 'haunted', graveyard: 'haunted', road_night: 'haunted',
+const PLACE_AMB = { house_out: 'village', kitchen: 'home', village_street: 'village', village_house_out: 'village', field: 'village', temple: 'village', river: 'village', forest: 'forest', haunted: 'haunted', haveli_inside: 'haunted', graveyard: 'haunted', road_night: 'haunted',
   market: 'street', city_street: 'street', railway: 'street', house_inside: 'home', rich_house: 'home', police: 'office', office: 'office', school: 'office', hospital: 'office', cafe: 'cafe', palace: 'office',
   jail: 'haunted', court: 'office', lab: 'office', bank: 'office', restaurant: 'cafe', hotel: 'home', shop: 'street', highway: 'street', lane: 'street', bus_stand: 'street', college: 'office', village_inside: 'home' };
 function stageAmbience(kind, night, dur) {
@@ -222,10 +223,33 @@ function slideWhistle(up = true) { const d = 0.45, n = Math.floor(d * SR), o = n
 function rubSnd(d = 0.6) { const n = Math.floor(d * SR), x = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; x[i] = noise() * (0.5 + 0.5 * Math.abs(Math.sin(2 * Math.PI * 7 * t))) * Math.min(1, t / 0.04, (d - t) / 0.12); } const a = reson(x, 2400, 1.2), b = lowpass(x.slice(), 0.25); for (let i = 0; i < n; i++) a[i] = a[i] * 3 + b[i] * 0.8; return scale(a, 0.5); }
 function ripSnd(d = 0.5) { const n = Math.floor(d * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; const dens = 0.25 + 0.6 * Math.sin(Math.PI * t / d); o[i] = (rnd() < dens * 0.08 ? noise() * 2 : noise() * 0.25) * Math.min(1, t / 0.02, (d - t) / 0.06); } let p = 0; for (let i = 0; i < n; i++) { const h = o[i] - p; p = o[i]; o[i] = h; } return scale(o, 0.5); }
 function popSnd() { const n = Math.floor(0.12 * SR), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = Math.sin(2 * Math.PI * (900 - 3500 * t) * t) * Math.exp(-t * 45); } return o; }
+// v1.78 the voice sounds like the place it is spoken in: a long echo in an old haveli or an empty hall, a little room in a room, nothing around it outside, thin on the phone
+export const SPACES = { hall: { t: 1.9, wet: 0.34, pre: 0.028, damp: 0.42 }, big: { t: 1.1, wet: 0.2, pre: 0.018, damp: 0.35 }, room: { t: 0.38, wet: 0.09, pre: 0.006, damp: 0.5 }, open: null };
+export function spaceOf(tl, sc) { if (!sc) return null; const b = tl.backgrounds?.[sc.background]; const p = b?.place || sc.location || ''; if (/haveli_inside|corridor|warehouse|factory|parking$/.test(p) && (b ? b.indoor !== false : true)) return 'hall'; if (/^(jail|court|palace|interrogation)$/.test(p)) return 'big'; if (sc.old && p === 'home') return 'hall';
+  const inside = b ? !!(b.indoor || (b.builder && !b.builder.out) || /^(house_inside|rich_house|home|hotel|office|police|hospital|school|college|bank|restaurant|shop|lab|control_room)$/.test(p)) : ['home', 'kitchen', 'office', 'cafe', 'police', 'classroom'].includes(p); return inside ? 'room' : 'open'; }
+function reverb(x, S) { const N = x.length + Math.floor((S.t + 0.1) * SR), w = new Float32Array(N), pre = Math.floor(S.pre * SR); const src = new Float32Array(N); let hp = 0; for (let i = 0; i < x.length; i++) { hp += 0.03 * (x[i] - hp); src[i] = x[i] - hp; } /* no boom in the echo */
+  for (const d of [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0613]) { const D = Math.floor(d * SR), g = Math.pow(0.001, d / S.t), y = new Float32Array(N); let lp = 0; for (let i = pre; i < N; i++) { const b = i >= D ? y[i - D] : 0; lp += (1 - S.damp) * (b - lp); y[i] = src[i - pre] + g * lp; } for (let i = 0; i < N; i++) w[i] += y[i] / 6; }
+  for (const d of [0.005, 0.0017]) { const D = Math.floor(d * SR), B = new Float32Array(D); for (let i = 0; i < N; i++) { const q = B[i % D], v = w[i] + 0.7 * q; w[i] = q - 0.7 * v; B[i % D] = v; } } return w; }
+function biquad(x, type, f, q = 0.707) { const w = (2 * Math.PI * f) / SR, c = Math.cos(w), a = Math.sin(w) / (2 * q); const [b0, b1, b2] = type === 'hp' ? [(1 + c) / 2, -(1 + c), (1 + c) / 2] : [(1 - c) / 2, 1 - c, (1 - c) / 2]; const a0 = 1 + a, o = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const y = (b0 * x[i] + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - a) * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; o[i] = y; } return o; }
+const rms = (x) => { let e = 1e-12; for (const v of x) e += v * v; return Math.sqrt(e / Math.max(1, x.length)); };
+export function placeVoice(s, kind, amount = 1) { if (!(amount > 0) || !kind) return s; const r0 = rms(s);
+  if (kind === 'phone') { let y = biquad(biquad(biquad(biquad(s, 'hp', 380), 'hp', 380), 'lp', 3000), 'lp', 3000); const g = r0 / rms(y); for (let i = 0; i < y.length; i++) { const v = y[i] * g; y[i] = Math.tanh(v * 2.2) / 1.9; } y = biquad(y, 'lp', 3400); const k = (0.85 * r0) / rms(y); for (let i = 0; i < y.length; i++) y[i] *= k; return y; }
+  if (kind === 'open') { const y = biquad(s, 'hp', 140), D = Math.floor(0.19 * SR), o = new Float32Array(s.length + 2 * D); const far = lowpass(y.slice(), 0.12); for (let i = 0; i < s.length; i++) { o[i] += y[i]; o[i + D] += far[i] * 0.07 * amount; } return o; }
+  const S = SPACES[kind]; if (!S) return s; const w = reverb(s, S), g = (S.wet * amount * r0) / Math.max(1e-9, rms(w.subarray(0, s.length))); for (let i = 0; i < w.length; i++) w[i] = w[i] * g + (i < s.length ? s[i] : 0); return w; }
+// v1.78 the music follows the story: it creeps up before something frightening and stops dead when it is said; it stops for the truth and comes back softly; it opens up on good news and love
+export function storyGain(tl, n, amount = 1) { const g = new Float32Array(n).fill(1); if (!(amount > 0)) return { g, hits: [], risers: [] }; const hits = [], risers = []; const at = (t) => Math.max(0, Math.min(n, Math.floor(t * SR))); const ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; const A = Math.min(1.5, amount);
+  for (const b of bigLines(tl)) { const sc = tl.scenes.find((s) => s.index === b.sc); const s = b.l.start, e = b.l.end; const pause = Math.max(0.15, Math.min(0.6, Number(b.l.pause) || 0.25));
+    if (b.kind === 'fear' || b.kind === 'truth' || b.kind === 'bad') { const up = b.kind === 'fear' ? 11 : 6, a = Math.max(sc.start, s - pause - up), z = s - pause; if (z - a > 1.5) { for (let i = at(a); i < at(z); i++) g[i] *= 1 + (b.kind === 'fear' ? 0.9 : 0.35) * A * ss((i / SR - a) / (z - a)); if (b.kind === 'fear') risers.push([Math.max(a, z - 5), z]); }
+      const back = e + (b.kind === 'fear' ? 0.3 : 0.9); for (let i = at(z - 0.06); i < at(back + 3); i++) { const t = i / SR; const q = t < back ? Math.min(1, (t - z + 0.06) / 0.1) : 1 - ss((t - back) / 3); g[i] *= 1 - Math.min(1, A) * 0.97 * q; } hits.push([b.kind, b.kind === 'fear' ? e - 0.1 : b.hit]); }
+    else if (b.kind === 'good' || b.kind === 'love') for (let i = at(s); i < at(e + 5); i++) { const t = i / SR; g[i] *= 1 + 0.55 * A * ss((t - s) / 1.5) * (1 - ss((t - e - 2) / 3)); }
+    else for (let i = at(s - pause - 0.1); i < at(e + 1.5); i++) { const t = i / SR; g[i] *= 1 - 0.7 * Math.min(1, A) * ss((t - s + pause + 0.1) / 0.3) * (1 - ss((t - e) / 1.5)); } }
+  return { g, hits, risers }; }
+function riser(d) { const n = Math.floor(d * SR), o = new Float32Array(n); let p1 = 0, p2 = 0; for (let i = 0; i < n; i++) { const t = i / SR, q = t / d; const f = 110 * Math.pow(2, 1.2 * q); p1 += f / SR; p2 += (f * 1.012) / SR; const tr = 0.65 + 0.35 * Math.sin(2 * Math.PI * (4 + 7 * q) * t); o[i] = (Math.sin(2 * Math.PI * p1) + Math.sin(2 * Math.PI * p2) + 0.5 * Math.sin(4 * Math.PI * p1) + noise() * 0.25 * q) * q * q * tr * Math.min(1, (d - t) / 0.03); } return lowpass(o, 0.35); }
+function bigThud() { const n = Math.floor(1.8 * SR), o = new Float32Array(n); let p = 0; for (let i = 0; i < n; i++) { const t = i / SR; p += (38 + 45 * Math.exp(-t * 9)) / SR; o[i] = Math.sin(2 * Math.PI * p) * Math.exp(-t * 2.4) * Math.min(1, t / 0.008); } return o; }
 // tl.mix (timeline editor): { voice, music, sfx: volumes 0..1.5 (0 = mute), mutedLines: [line ids], lineVol: {id: v}, mood, musicWav: file, musicFrom, sceneMusic: {i: wav or "none"}, sfxList: [{t, gen or file, vol}] }
 export function mixAll(tl, mood, outFile) {
   const dur = tl.duration, n = Math.ceil(dur * SR), mix = new Float32Array(n); const MX = tl.mix || {}; const vol = (k) => (MX[k] == null ? 1 : Math.max(0, Math.min(1.5, Number(MX[k]))));
-  if (MX.mood) mood = MX.mood; const FIN = tl.edits?.finish || {}; const LIP = Math.max(-0.3, Math.min(0.3, (Number(FIN.lip) || 0) / 1000)); /* v1.77 the Finishing panel */
+  if (MX.mood) mood = MX.mood; const FIN = tl.edits?.finish || {}; const LIP = Math.max(-0.3, Math.min(0.3, (Number(FIN.lip) || 0) / 1000)); /* v1.77 the Finishing panel */ const SPC = Math.max(0, Math.min(2, Number(FIN.space) || 0)), FLOW = MX.bgOn === false && !tl.edits?.music?.length ? 0 : Math.max(0, Math.min(1.5, Number(FIN.flow) || 0));
   // dialogue + duck curve
   const duck = new Float32Array(n).fill(1);
   for (const l of tl.lines) {
@@ -234,7 +258,8 @@ export function mixAll(tl, mood, outFile) {
     for (let i = 0; i < s.length; i++) s[i] = w.samples[Math.floor(i * ratio)];
     if ((MX.mutedLines || []).includes(l.id)) continue;
     const even = FIN.level === false ? 1 : (() => { const L = lufs(s, SR); return Number.isFinite(L) ? Math.max(0.4, Math.min(4, Math.pow(10, (-20 - L) / 20))) : 1; })(); /* v1.77 every voice equally loud */
-    add(mix, s, l.start + LIP, 0.95 * even * vol('voice') * (MX.lineVol?.[l.id] ?? 1));
+    const sp_ = SPC > 0 ? (l.via === 'phone' ? 'phone' : spaceOf(tl, tl.scenes.find((q) => l.start >= q.start - 0.01 && l.start < q.end))) : null; /* v1.78 */
+    add(mix, sp_ ? placeVoice(s, sp_, SPC) : s, l.start + LIP, 0.95 * even * vol('voice') * (MX.lineVol?.[l.id] ?? 1));
     const a = Math.floor((l.start - 0.25) * SR), b = Math.floor((l.end + 0.35) * SR);
     for (let i = Math.max(0, a); i < Math.min(n, b); i++) duck[i] = 0.32;
   }
@@ -254,7 +279,9 @@ export function mixAll(tl, mood, outFile) {
   for (const c of tl.edits?.music || []) { const a = Math.max(0, Math.floor(c.t0 * SR)), b = Math.min(n, Math.floor(c.t1 * SR)); if (b <= a) continue; const fd = Math.max(0.02, Math.min(0.6, (c.t1 - c.t0) / 4)); const v = Math.max(0, Math.min(2, Number(c.vol ?? (c.kind === 'vol' ? 0.4 : 1))));
     const L = c.kind === 'track' && c.file ? loadLoop(c.file) : null; const off = Math.floor((Number(c.from) || 0) * SR);
     for (let i = a; i < b; i++) { const f = Math.min(1, (i - a) / SR / fd, (b - i) / SR / fd); if (c.kind === 'cut') music[i] *= 1 - f; else if (c.kind === 'vol') music[i] *= 1 - f + f * v; else if (L) { const own = L.s[Math.floor(((i - a + off) % L.len) * L.r)] * 0.7 * v; music[i] = music[i] * (1 - f) + own * f; } } }
-  for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv; }
+  const SG = storyGain(tl, n, FLOW);
+  for (let i = 0; i < n; i++) { const t = i / SR; const fade = Math.min(1, t / 1.5, (dur - t) / 2.5); mix[i] += music[i] * duck[i] * fade * 0.8 * mv * SG.g[i]; }
+  if (FLOW > 0) { for (const [a, b] of SG.risers) add(mix, riser(b - a), a, 0.05 * FLOW * Math.min(1, mv)); for (const [k, t] of SG.hits) add(mix, bigThud(), t, (k === 'fear' ? 0.34 : 0.22) * FLOW * Math.min(1, mv)); }
   const fvol = vol('sfx'); const base = fvol !== 1 ? mix.slice() : null; /* everything added after this line is ambience / effects */
   comicSnd: // v1.54.17 comedy sounds that come with the comic effects (Life & motion → Comic effects, 0 = off; kept in clean sound like the breaths)
   { const CM = Math.max(0, Number(tl.edits?.life?.comicSfx ?? 1)); { const g_ = vol('sfx') * CM;

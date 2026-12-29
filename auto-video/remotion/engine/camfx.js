@@ -12,7 +12,13 @@ export function styleShot(tl, x) { const st = tl.edits?.camStyle; if (!st || st 
   if (st === 'talk') return who && x.type !== 'wide' ? { ...x, type: 'cu' } : x;
   if (st === 'drama') return x.type === 'two' && who && x.listener ? { ...x, type: 'ots' } : x;
   return x; }
-export function autoShots(tl) { if (tl.edits?.autoCam === false) return []; const hid = tl.edits?.hideShots; const L = hid?.length ? (tl.shots || []).filter((x) => !hid.includes(shotKey(x))) : tl.shots || []; return tl.edits?.camStyle && tl.edits.camStyle !== 'auto' ? L.map((x) => styleShot(tl, x)) : L; }
+import { bigLines } from './drama.js';
+const PLAIN = new Set(['wide', 'two', 'speaker', 'ots', 'cu', 'react']); const BS = new WeakMap();
+// v1.78 big moments: the camera goes slowly nearer to the speaker, then shows who hears it (never over a camera the script or you chose)
+function withBig(tl, L) { if (!(Number(tl.edits?.finish?.drama) > 0) || tl.edits?.camStyle === 'calm') return L; const B = bigLines(tl); if (!B.length) return L; const c = BS.get(tl); if (c && c.B === B && c.S === tl.shots && c.n === (tl.shots || []).length && !tl.edits?.hideShots?.length && !tl.edits?.camStyle) return c.out;
+  const add = B.flatMap((b) => b.shots).filter((s) => !(tl.shots || []).some((x) => x.t0 < s.t1 - 0.05 && x.t1 > s.t0 + 0.05 && (x.speed || !PLAIN.has(x.type)))); const out = add.length ? [...L, ...add] : L; BS.set(tl, { B, S: tl.shots, n: (tl.shots || []).length, out }); return out; }
+export function autoShots(tl) { return withBig(tl, autoShots0(tl)); }
+function autoShots0(tl) { if (tl.edits?.autoCam === false) return []; const hid = tl.edits?.hideShots; const L = hid?.length ? (tl.shots || []).filter((x) => !hid.includes(shotKey(x))) : tl.shots || []; return tl.edits?.camStyle && tl.edits.camStyle !== 'auto' ? L.map((x) => styleShot(tl, x)) : L; }
 export function rawShot(tl, t) { let s = null; for (const x of autoShots(tl)) if (t >= x.t0 && t < x.t1) s = x; for (const x of tl.edits?.cams || []) if (t >= x.t0 && t < x.t1) s = x; return s; }
 export function shotAt(tl, t) { if (tl._forceWide) return { type: 'wide' };
   const S = tl.scenes || []; for (let i = 1; i < S.length; i++) { const sc = S[i]; if (t < sc.start || t >= sc.start + 1.6) continue; if (transIn(tl, i) !== 'match') break; // match cut: copy the last framing of the previous scene

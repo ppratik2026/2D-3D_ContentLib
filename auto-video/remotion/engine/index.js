@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { makeKit, buildSet, buildPiece, PIECE_SEATS, PIECE_SEAT_H } from './sets.js';
-import { loadActorKit, createActor, poseActor, headPos, handPos, dirs } from './actors.js';
+import { loadActorKit, createActor, poseActor, headPos, handPos, palmAt, sipUp, dirs } from './actors.js';
 import { setupMoves, isMove } from './moves.js';
 export { loadActorKit, createActor, poseActor, headPos } from './actors.js';
 
@@ -17,6 +17,7 @@ import { storyEvents } from './storyev.js';
 import { fitMarks } from './marks.js';
 import { createStageEngine } from './stage.js';
 import { shotAt as sharedShot, warpTime } from './camfx.js';
+import { bigReact, bigFace } from './drama.js';
 import { emphAt, talkKind, startle } from './acting.js';
 import { spanOf, poseAt, poseTurn } from './pose.js';
 // every engine: the picture's clock bends for slow motion / speed ramp / freeze frame
@@ -339,20 +340,20 @@ async function createEngineRaw({ canvas, width, height, tl, url, view = null, li
       const g = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && t >= e.t0 && t < e.t1 && !isMove(e.name)).pop();
       { const ml = MV.movesFor(a, mvNow.filter((e) => e.char === id), t); if (ml) s.moves = ml; }
       { const fe = faceAt(sc, id, t); if (fe?.emotion) s.emotion = fe.emotion; if (fe?.lookDir) { s.lookDir = fe.lookDir; s.look = fe.lookDir === 'camera' ? camera.position.clone() : null; } if (fe?.lookAt && st[fe.lookAt]?.visible) s.look = headPos(actors[fe.lookAt]).clone(); }
-      { const pz = poseAt(tl, sc, id, t); if (pz) { s.pose = pz; if (pz.sit && !((s.sit || 0) > 0.05) && !s.walk && !s.run && !(s.fall > 0)) { s.sit = Math.min(1, pz.w ?? 1); if (pz.sit === 'floor') { s.floorSit = true; s.drop = Math.max(0.2, (a.hipY || 0.9) - 0.09); } else { s.chair = true; s.drop = Math.max(0.2, (a.hipY || 0.9) - 0.5); } } /* v1.76 sitting poses (floor / chair) in the 3D sets too: before, the person stayed standing */ if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
+      { const bf = bigFace(tl, sc, id, t); if (bf) s.emotion = bf; } { const pz = poseAt(tl, sc, id, t) || (!speaking && !s.walk && !s.run && !(s.fall > 0) && !g ? bigReact(tl, sc, id, t) : null); if (pz) { s.pose = pz; if (pz.sit && !((s.sit || 0) > 0.05) && !s.walk && !s.run && !(s.fall > 0)) { s.sit = Math.min(1, pz.w ?? 1); if (pz.sit === 'floor') { s.floorSit = true; s.drop = Math.max(0.2, (a.hipY || 0.9) - 0.09); } else { s.chair = true; s.drop = Math.max(0.2, (a.hipY || 0.9) - 0.5); } } /* v1.76 sitting poses (floor / chair) in the 3D sets too: before, the person stayed standing */ if (pz.emotion && pz.w > 0.5) s.emotion = pz.emotion; if (pz.mouth && !speaking) s.mouth = Math.max(s.mouth || 0, pz.mouth * pz.w);
         { const deg = poseTurn(pz, sc, t); if (deg != null) { const cp = camera.position.clone().sub(s.pos); const toCam = Math.atan2(cp.x, cp.z); s.yaw = toCam + ((deg * Math.PI) / 180) * Math.min(1, pz.w * 1.5) + (1 - Math.min(1, pz.w * 1.5)) * 0; } }
         if (pz.facing && pz.w > 0.5 && poseTurn(pz, sc, t) == null) { const turn = { back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2, front: 0 }[pz.facing] || 0; if (pz.facing === 'front') { const cp = camera.position.clone().sub(s.pos); s.yaw = Math.atan2(cp.x, cp.z); } else s.yaw = (s.yaw || 0) + turn * pz.w; } } }
       for (const h_ of holdsNow(sc, t)) if (h_.who === id) { if (h_.hand === 'B') s.carryB = h_.reach || 1; else s.carryF = h_.reach || 1; } /* v1.54.50 the arm comes up to hold it */
-      if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)) }; { const GL = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && !isMove(e.name) && !e.speed).sort((p_, q_) => p_.t0 - q_.t0); for (let i = 0; i + 1 < GL.length; i++) { const A = GL[i], B = GL[i + 1], gap = B.t0 - A.t1; if (gap < -0.05 || gap > 0.4 || A.name === B.name) continue; const tA = A.t1 - Math.min(0.3 * (A.t1 - A.t0), 0.45), tB = B.t0 + Math.min(0.3 * (B.t1 - B.t0), 0.45); if (t < tA || t > tB) continue; const u = sm(tA, tB, t); s.gesture = { name: A.name, k: 1 - u }; s.gesture2 = { name: B.name, k: u }; break; } } /* v1.69.4 3D: a move flows into the next one (no drop to the rest pose in between) */
+      if (g) s.gesture = { name: g.name, k: sm(g.t0, g.t0 + 0.3, t) * (1 - sm(g.t1 - 0.3, g.t1, t)), ph: (t - g.t0) / Math.max(0.1, g.t1 - g.t0) }; { const GL = evOf(sc).filter((e) => e.kind === 'gesture' && e.char === id && !isMove(e.name) && !e.speed).sort((p_, q_) => p_.t0 - q_.t0); for (let i = 0; i + 1 < GL.length; i++) { const A = GL[i], B = GL[i + 1], gap = B.t0 - A.t1; if (gap < -0.05 || gap > 0.4 || A.name === B.name) continue; const tA = A.t1 - Math.min(0.3 * (A.t1 - A.t0), 0.45), tB = B.t0 + Math.min(0.3 * (B.t1 - B.t0), 0.45); if (t < tA || t > tB) continue; const u = sm(tA, tB, t); s.gesture = { name: A.name, k: 1 - u, ph: Math.min(1, (t - A.t0) / Math.max(0.1, A.t1 - A.t0)) }; s.gesture2 = { name: B.name, k: u, ph: Math.max(0, (t - B.t0) / Math.max(0.1, B.t1 - B.t0)) }; break; } } /* v1.69.4 3D: a move flows into the next one (no drop to the rest pose in between) */
       { s.slopeLean = 0; if (!(s.sit > 0.05) && !s.lie) { const L3 = st3Lift(sc, s.pos); if (L3) { s.pos = s.pos.clone(); s.pos.y += L3.y; const mv_ = Math.min(1, (s.walk || 0) + (s.run || 0)); if (L3.on && mv_ > 0.05) { const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); s.slopeLean = (fx * L3.up.x + fz * L3.up.y > 0 ? 0.2 : -0.08) * mv_; } } } } /* v1.70 on stairs / a slope */
       if (s.fall != null) { if (s.fallG) s.gesture = s.fallG; else delete s.gesture; delete s.gesture2; if (s.fall > 0.5) { s.lie = 1; s.emotion = 'shocked'; } }
       poseActor(a, t, s); if (s.fall > 0 || s.fallAir > 0) { const R_ = V3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).cross(V3(0, 1, 0)).normalize(); a.o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(R_, (Math.PI / 2) * s.fall)); a.o.position.y += (s.fallAir || 0) + 0.11 * s.fall; a.o.updateMatrixWorld(true); } MV.placeProps(id, a, s.visible === false ? null : s.moves, s.pos, s.yaw);
     }
     // props in hand
     cup.visible = phone.visible = false;
-    for (const [id, s] of Object.entries(st)) { if (!s.gesture || !s.visible) continue; const hp = handPos(actors[id]);
-      if (s.gesture.name === 'drink') { cup.visible = true; cup.position.copy(hp).add(V3(0, 0.03, 0)); }
-      if (s.gesture.name === 'phone') { phone.visible = true; phone.position.copy(hp); phone.rotation.set(0, s.yaw, 0.3); } }
+    for (const [id, s] of Object.entries(st)) { if (!s.gesture || !s.visible) continue; const G_ = [s.gesture, s.gesture2].find((g) => g && ['drink', 'sip', 'phone'].includes(g.name) && g.k > 0.35); if (!G_) continue; const hp = handPos(actors[id]); const pm = palmAt(actors[id]);
+      if (G_.name !== 'phone') { cup.visible = true; if (pm) { const yaw_ = s.yaw, up = sipUp(G_.ph ?? 0.5); cup.position.copy(pm.pos).addScaledVector(pm.n, 0.042); cup.rotation.set(0, 0, 0); cup.quaternion.setFromAxisAngle(V3(Math.sin(yaw_), 0, Math.cos(yaw_)).cross(V3(0, 1, 0)).normalize(), 0.5 * up * up); } else cup.position.copy(hp).add(V3(0, 0.03, 0)); }
+      else { phone.visible = true; if (pm) { phone.position.copy(pm.pos).addScaledVector(pm.n, 0.022); const x_ = pm.f.clone().cross(pm.n).normalize(); phone.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x_, pm.f, x_.clone().cross(pm.f).normalize())); } else { phone.position.copy(hp); phone.rotation.set(0, s.yaw, 0.3); } } }
     camera_(sc, t, st);
     /* v1.54.51 a person standing right where a close-up camera is would show as a big blurry arm or hair strand at the edge: hide them for that shot */
     for (const id of Object.keys(st)) { const a = actors[id]; if (!a?.o.visible || !st[id].visible) continue; const p = st[id].pos; const dx = camera.position.x - p.x, dz = camera.position.z - p.z; if (Math.hypot(dx, dz) < 0.5 && camera.position.y < 2.2) a.o.visible = false; }

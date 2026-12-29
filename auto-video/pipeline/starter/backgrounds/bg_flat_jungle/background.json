@@ -1,0 +1,29 @@
+{
+  "id": "bg_flat_jungle",
+  "file": "backgrounds/bg_flat_jungle/image.jpg",
+  "name": "Flat: jungle",
+  "twin": "bg_flat_jungle_night",
+  "place": "forest",
+  "time": "day",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "jungle",
+    "forest",
+    "jangal",
+    "van",
+    "trees",
+    "outside"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.83,
+  "heightNear": 0.6,
+  "seats": [
+    {
+      "type": "seat",
+      "x": 0.343,
+      "y": 0.86,
+      "face": 1
+    }
+  ]
+}

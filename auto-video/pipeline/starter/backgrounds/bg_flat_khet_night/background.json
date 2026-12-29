@@ -1,0 +1,25 @@
+{
+  "id": "bg_flat_khet_night",
+  "file": "backgrounds/bg_flat_khet_night/image.jpg",
+  "name": "Flat: khet (field, scarecrow, tube well) (night)",
+  "place": "field",
+  "time": "night",
+  "indoor": false,
+  "tags": [
+    "flat",
+    "village",
+    "gaon",
+    "field",
+    "khet",
+    "farm",
+    "kisan",
+    "stickman",
+    "night",
+    "raat"
+  ],
+  "groundNear": 0.97,
+  "groundFar": 0.8,
+  "heightNear": 0.6,
+  "seats": [],
+  "twin": "bg_flat_khet"
+}
