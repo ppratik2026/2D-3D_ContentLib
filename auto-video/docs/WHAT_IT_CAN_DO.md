@@ -11,6 +11,11 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.12 — Bean: the right leg in front
+
+- **Near leg:** a Bean turned to a side had the near arm on one side and the front leg on the other. Now the leg under the near arm is the front leg: it passes in front of the other one when walking, running and sitting.
+- **Far leg:** the leg on the far side is a little darker and passes behind.
+
 ## v1.80.11 — Bean legs come out at both sides
 
 - **Legs:** when a Bean walks, runs, sneaks or comes towards the camera, the legs come out at both sides of the round body, as when standing. Before, they moved to the middle and came out of one spot.
