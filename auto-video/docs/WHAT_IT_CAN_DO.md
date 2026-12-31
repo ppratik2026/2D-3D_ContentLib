@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.9 — Bean arms like a real person
+
+- **One arm on each side:** a Bean turned to a side had both arms at the front edge of the body. Now one arm hangs from the left shoulder and one from the right, like a real person — standing, talking, walking, running and sitting.
+- **Talking:** the front arm does the talking and the other one hangs, so nothing lies over the shirt.
+- **Two-hand moves:** namaste, clapping, reading, cooking, hands up, shock, hands on hips and scratching the head have bent elbows and a hand on each side; no arm lies straight across the chest or the face.
+
 ## v1.80.8 — hands in the right place
 
 - **A talking or listening Bean:** the elbow no longer folds back over the shirt buttons, and an arm that hangs down stays beside them too.
