@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.7 — sitting looks like sitting
+
+- **Seen from the front:** in Bean, Flat 2D and Stickman a person on a sofa or chair used to look as if standing in front of it. Now the thighs and round knees are drawn, the knees are apart, a hand rests on each knee, and a saree, lehenga or kurta lies over the lap.
+- **Sitting down:** from the front the person now goes down smoothly; the legs no longer cross for a moment. When two people sit down together, each one keeps the own place; nobody jumps to another place.
+- **Seen from the side:** Flat 2D has fuller thighs and the two hands rest apart on the legs.
+- **Bean:** a sitting Bean's arm comes from the side of the body to the lap, not across the shirt buttons; while talking or listening the hand works in front of the body, so the buttons stay visible.
+
 ## v1.80.6 — the “Working…” note never blocks a button
 
 - **Save, Close and Export stay clickable:** the small “Working…” note sat at the bottom right and could cover the Save button in a small window. It is now in the middle at the bottom and clicks go through it.

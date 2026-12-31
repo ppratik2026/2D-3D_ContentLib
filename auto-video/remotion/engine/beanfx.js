@@ -47,7 +47,7 @@ export function beanPost(a, t, st, face, gait, seat) { const P = a.parts, LF = s
   if (S.det !== det) { S.det = det; for (const m of a._det || []) m.visible = det; for (const m of a._plain || []) m.visible = !det; } if (!det && a._teeth) a._teeth.visible = false; if (!soft && a._mouthC) a._mouthC.m.visible = false; { const h = (LF.bnHands ?? 1) > 0; for (const A of [P.armF, P.armB]) if (A.wrist) A.wrist.visible = h; }
   const curve = (LF.bnCurve ?? 1) > 0; for (const A of [P.armF, P.armB, P.legF, P.legB]) bendLimb(A, curve);
   /* standing and walking: the legs come out from under the belly; sitting: the thighs are in front */
-  if (!a._pet) { const f = seat > 0.35 || st.lie || st.ride > 0.3 || st.pose?.kneel || st.pose?.sit; if (!(face === 0 && st.pose?.legs === 'cross')) P.legF.top.position.z = f ? 0.04 : -0.012; P.legB.top.position.z = f && face === 0 ? 0.036 : -0.03; }
+  if (!a._pet && !a._frontG) { const f = seat > 0.35 || st.lie || st.ride > 0.3 || st.pose?.kneel || st.pose?.sit; if (!(face === 0 && st.pose?.legs === 'cross')) P.legF.top.position.z = f ? 0.04 : -0.012; P.legB.top.position.z = f && face === 0 ? 0.036 : -0.03; }
   for (const [nm, A, sd] of [['F', P.armF, 1], ['B', P.armB, -1]]) { if (!A.wrist) continue; const w = P.body.rotation.z + A.top.rotation.z + A.knee.rotation.z; let hs = null; for (const n in A.hands) if (A.hands[n].visible) hs = n;
     for (const n of UPR) if (A.hands[n]) A.hands[n].rotation.z = n === hs ? Math.PI - w : 0;
     /* which side the thumb is on: up, or towards the body when the hand hangs / is raised in front of us. It turns over like a real wrist. */
