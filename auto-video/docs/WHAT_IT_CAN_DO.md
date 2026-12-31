@@ -11,6 +11,12 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.8 — hands in the right place
+
+- **A talking or listening Bean:** the elbow no longer folds back over the shirt buttons, and an arm that hangs down stays beside them too.
+- **Bean namaste, prayer and anger from the side:** the hands now meet in front of the body instead of one arm lying across the chest.
+- **Namaste and clapping from the front:** in Bean, Flat 2D and Stickman both palms now meet in the middle of the chest (before, the arms crossed or the clap was beside the body), and the arm goes softly from the move before into it.
+
 ## v1.80.7 — sitting looks like sitting
 
 - **Seen from the front:** in Bean, Flat 2D and Stickman a person on a sofa or chair used to look as if standing in front of it. Now the thighs and round knees are drawn, the knees are apart, a hand rests on each knee, and a saree, lehenga or kurta lies over the lap.
