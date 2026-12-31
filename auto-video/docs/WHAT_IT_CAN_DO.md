@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.4 — people sit the way we sit
+
+- **Sitting from the side:** in Flat 2D, Stickman and Bean both hands now rest on the person's own legs. Before, both arms hung in the air in front of the body.
+- **Arms on the right side:** when a person is turned to the left or right, the near arm is on the near side of the body and the other arm is behind it (Flat 2D and Stickman). The same goes for the legs in Flat 2D.
+- **Ear:** in Flat 2D the ear is now at the back of the head, not in front of the face.
+- **Hands in side view:** namaste, clap, phone, wave, hands up and salute were set again for the side view; in a handshake the two hands now meet in the middle.
+
 ## v1.80.3 — cleaner close-ups
 
 - **Smooth background blur:** on close shots of the 2D styles the background is now softly blurred. Before, thin chalk lines showed up as many stripes. It is also lighter for the computer.
