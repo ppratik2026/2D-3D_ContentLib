@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.11 — Bean legs come out at both sides
+
+- **Legs:** when a Bean walks, runs, sneaks or comes towards the camera, the legs come out at both sides of the round body, as when standing. Before, they moved to the middle and came out of one spot.
+- **Start and stop:** the legs no longer hop inwards when a walk starts and outwards when it ends.
+- **Sneaking:** the near arm is bent, not straight across the chest.
+- **Dadi / dada:** with a hand on the hip, the other hand keeps holding the walking stick.
+
 ## v1.80.10 — Bean: moves, face and clothes tidied
 
 - **Arms:** punch, hug, push, serve and dance have bent elbows and a hand on each side; shrug shows both palms with the elbows down; crossed arms really cross in front of the chest.
