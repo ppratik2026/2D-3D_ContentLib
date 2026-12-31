@@ -11,6 +11,13 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.10 — Bean: moves, face and clothes tidied
+
+- **Arms:** punch, hug, push, serve and dance have bent elbows and a hand on each side; shrug shows both palms with the elbows down; crossed arms really cross in front of the chest.
+- **Sitting to the side:** both elbows are visible, one on each side of the body.
+- **Face:** the front eye always stays inside the face (it used to slide over the edge when looking ahead).
+- **Saree and kurta:** no trousers show at the waist of a saree, and the thin line across the kurta is gone.
+
 ## v1.80.9 — Bean arms like a real person
 
 - **One arm on each side:** a Bean turned to a side had both arms at the front edge of the body. Now one arm hangs from the left shoulder and one from the right, like a real person — standing, talking, walking, running and sitting.
