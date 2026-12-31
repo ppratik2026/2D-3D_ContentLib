@@ -31,6 +31,7 @@ try {
       const r = await page.evaluate(async () => { const out = []; const wait = (m) => new Promise((k) => setTimeout(k, m)); const add = (c, m) => out.push([!!c, m]);
         const reach = (b) => { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const q = b.getBoundingClientRect(); if (q.width < 8 || q.height < 8) return 'no size'; const x = q.left + q.width / 2, y = q.top + q.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return `outside the window (${Math.round(x)},${Math.round(y)})`; const e = document.elementFromPoint(x, y); return e && (b.contains(e) || e.contains(b)) ? '' : `covered by ${e?.id || e?.className || e?.tagName}`; };
         const shown = (b) => { const c = getComputedStyle(b); return b.offsetParent !== null && c.visibility !== 'hidden' && !b.closest('[hidden]'); };
+        { const st = document.createElement('style'); st.textContent = '#avLoader[hidden]{display:block!important}'; document.head.appendChild(st); } /* v1.80.6 the “Working…” note is kept on: it must never take a click away from a button */
         // pages
         const tabs = [...new Set([...document.querySelectorAll('.side [data-tab], nav [data-tab], [data-tab]')].filter((b) => shown(b) && !b.closest('.modal')).map((b) => b.dataset.tab))];
         add(tabs.length >= 8, `pages found: ${tabs.join(', ')}`);

@@ -11,6 +11,10 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.6 — the “Working…” note never blocks a button
+
+- **Save, Close and Export stay clickable:** the small “Working…” note sat at the bottom right and could cover the Save button in a small window. It is now in the middle at the bottom and clicks go through it.
+
 ## v1.80.5 — sitting and shaking hands, finished in every style
 
 - **Walking stick:** dadi / dada who sit now hold their stick in the hand. While that hand is busy the stick leans on the knee (Bean, Flat 2D, Stickman).
