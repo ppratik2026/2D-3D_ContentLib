@@ -51,6 +51,7 @@ const SEAT_H = 0.45, PI_ = Math.PI;
 export function buildSet(name, kit) {
   const group = new THREE.Group(); group.name = name; const b = builder(kit, group); const { M, T } = kit; seed = 7 + name.length * 13;
   const S = { name, group, indoor: true, lamps: [], tick: [], slots: [], entrance: { pos: V3(-4, 0, 1.5), yaw: Math.PI / 2 }, wide: { pos: V3(0, 1.65, 3.6), look: V3(0, 0.95, -0.8) }, sky: 0x10141c };
+  S.blocks = name === 'cafe' ? [[0, -0.5, 0.42, 0.42]] : name === 'office' ? [[0, -1.3, 0.9, 0.38]] : name === 'home' ? [[0, -1.4, 0.6, 0.3]] : []; /* v1.80.5 tables in the middle: two people never meet inside one */
   const slot = (x, z, yaw, seat) => S.slots.push({ stand: { pos: V3(x, 0, z), yaw }, seat: seat ? { pos: V3(seat[0], 0, seat[1]), yaw: seat[2] ?? yaw } : null });
   if (name === 'cafe') {
     b.room(12, 10, 3.6, M({ map: T.wood(), color: 0xffffff }), [M({ map: T.brick() }), M({ color: 0xe6dccb }), M({ color: 0xe6dccb }), M({ color: 0xe6dccb })]);

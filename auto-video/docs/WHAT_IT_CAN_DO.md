@@ -11,6 +11,16 @@ The story AI uses these automatically. You can also write them yourself in a pas
 
 
 
+## v1.80.5 — sitting and shaking hands, finished in every style
+
+- **Walking stick:** dadi / dada who sit now hold their stick in the hand. While that hand is busy the stick leans on the knee (Bean, Flat 2D, Stickman).
+- **Shaking hands:** the two hands meet also when one person is bent, old or small. In the 3D rooms two people on one sofa or bench shake hands sitting; when they sit apart they get up, meet and go back to their seat.
+- **Two-person moves in 3D rooms:** hug, high five, hand on the shoulder, touching the feet, give, slap and push now really happen. They do not stand inside the table of the cafe or the desk of the office.
+- **Saree and long skirts:** when a person sits side-on, the cloth lies over the thighs and falls from the knees (Flat 2D, Stickman, Bean).
+- **Hands on the lap in 3D:** in 2D Cartoon Stage and 3D the palms rest on the thighs, and come back there after a gesture.
+- **Legs on a sofa:** on a sofa or armchair of a 3D room a person turned to the side keeps the legs in front of the seat; the upper body and head turn.
+- **Talking hands:** in Flat 2D the hand no longer jumps when a line starts or when a word gesture begins.
+
 ## v1.80.4 — people sit the way we sit
 
 - **Sitting from the side:** in Flat 2D, Stickman and Bean both hands now rest on the person's own legs. Before, both arms hung in the air in front of the body.
